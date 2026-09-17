@@ -1,0 +1,33 @@
+package scan
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type SourceType string
+
+const (
+	ESP32  SourceType = "ESP32"
+	UPLOAD SourceType = "Upload"
+)
+
+type Scan struct {
+	ScanID          uint       `gorm:"primaryKey"`
+	UserID          uuid.UUID  `gorm:"type:char(36);not null;index"`
+	ImageURL        string     `gorm:"type:varchar(512);not null" validate:"required,url"`
+	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload"`
+	Latitude        *float64   `validate:"omitempty,latitude"`
+	Longitude       *float64   `validate:"omitempty,longitude"`
+	ConfirmedFoodID *uint      `gorm:"index"`
+	ConfirmedAt     *time.Time
+	CreatedAt       time.Time
+	ScanResults     []ScanResult `gorm:"foreignKey:ScanID;references:ScanID;constraint:OnDelete:CASCADE"`
+}
+type ScanResult struct {
+	ScanID     uint    `gorm:"primaryKey"`
+	Rank       uint    `gorm:"primaryKey"`
+	FoodID     uint    `gorm:"not null;index"`
+	Confidence float64 `gorm:"not null" validate:"min=0,max=1"`
+}
