@@ -1,0 +1,33 @@
+$kind: http-request
+description: Cần token admin (biến token). Chạy request này trước các request lỗi bên dưới.
+url: "{{baseUrl}}/stores"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Quán Test",
+      "address": "1 Lê Duẩn, Đà Nẵng",
+      "latitude": 16.0544,
+      "longitude": 108.2022,
+      "open_time": "06:00",
+      "close_time": "22:00",
+      "place_id": "{{placeId}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // mỗi lần chạy dùng place_id mới để không bị trùng
+      pm.collectionVariables.set("placeId", "test-" + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      const res = pm.response.json();
+      pm.test("Có store_id", () => pm.expect(res.store_id).to.be.a("number"));
+      pm.test("Giờ trả về dạng HH:MM", () => pm.expect(res.open_time).to.eql("06:00"));
+      pm.collectionVariables.set("storeId", res.store_id);
+    language: text/javascript
+order: 1000

@@ -1,0 +1,14 @@
+$kind: collection
+description: |-
+  API server PBL4. Chọn environment 'PBL4 Local' trước khi chạy.
+  Token admin: cd Server && go run ./cmd/devtoken
+  Token user thường: go run ./cmd/devtoken user
+variables:
+  placeId: ""
+  storeId: ""
+auth:
+  - id: 2e3752f1-8dda-4050-8df0-46f99b124f53
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

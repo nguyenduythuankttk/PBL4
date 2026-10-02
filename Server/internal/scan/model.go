@@ -14,8 +14,9 @@ const (
 )
 
 type Scan struct {
-	ScanID          uint       `gorm:"primaryKey"`
-	UserID          uuid.UUID  `gorm:"type:char(36);not null;index"`
+	ScanID          uint      `gorm:"primaryKey"`
+	UserID          uuid.UUID `gorm:"type:char(36);not null;index"`
+	DeviceID        *uint
 	ImageURL        string     `gorm:"type:varchar(512);not null" validate:"required,url"`
 	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload"`
 	Latitude        *float64   `validate:"omitempty,latitude"`

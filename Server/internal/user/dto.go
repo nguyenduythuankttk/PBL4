@@ -1,1 +1,20 @@
 package user
+
+type LoginRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+type UpdateRequest struct {
+	Username  *string `json:"username"   binding:"omitempty,min=3,max=255"`
+	Email     *string `json:"email"      binding:"omitempty,email"`
+	Phone     *string `json:"phone"      binding:"omitempty,e164"`
+	AvatarURL *string `json:"avatar_url" binding:"omitempty,url"`
+}
+
+type Profile struct {
+	Username string  `json:"username"`
+	Email    string  `json:"email"`
+	Phone    *string `json:"phone"`
+	Role     string  `json:"role"`
+}

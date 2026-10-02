@@ -1,0 +1,3 @@
+# Postman: file environment chứa token, không commit.
+# Mẫu không có token nằm ở docs/postman/PBL4-Local.postman_environment.json
+postman/environments/*.environment.json
