@@ -1,0 +1,33 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Phở bò test",
+      "label": "{{foodLabel}}",
+      "search_key": ["pho", "pho bo"],
+      "description": "Món test từ Postman",
+      "image_urls": ["https://example.com/pho-1.jpg", "https://example.com/pho-2.jpg"],
+      "sizes": ["S", "M", "L"]
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // label là unique: mỗi lần chạy dùng label mới
+      pm.collectionVariables.set("foodLabel", "pho_test_" + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      const res = pm.response.json();
+      pm.test("Có food_id", () => pm.expect(res.food_id).to.be.a("number"));
+      pm.test("Có 2 ảnh", () => pm.expect(res.images.length).to.eql(2));
+      pm.test("Có 3 size", () => pm.expect(res.sizes).to.eql(["S", "M", "L"]));
+      pm.collectionVariables.set("foodId", res.food_id);
+    language: text/javascript
+order: 1000

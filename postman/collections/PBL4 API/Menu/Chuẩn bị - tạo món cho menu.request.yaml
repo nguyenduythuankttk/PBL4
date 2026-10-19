@@ -1,0 +1,27 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Bún bò test",
+      "label": "{{menuFoodLabel}}",
+      "search_key": ["bun bo"],
+      "image_urls": ["https://example.com/bun-bo.jpg"],
+      "sizes": ["S", "M", "L"]
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set("menuFoodLabel", "bun_bo_test_" + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      pm.collectionVariables.set("menuFoodId", pm.response.json().food_id);
+    language: text/javascript
+order: 1000

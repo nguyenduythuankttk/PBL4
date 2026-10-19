@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods/{{foodId}}"
+method: PATCH
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Phở bò tái",
+      "search_key": ["pho", "pho tai"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Tên đã đổi", () => pm.expect(pm.response.json().name).to.eql("Phở bò tái"));
+    language: text/javascript
+order: 3000

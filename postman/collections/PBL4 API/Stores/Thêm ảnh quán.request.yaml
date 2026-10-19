@@ -1,0 +1,25 @@
+$kind: http-request
+description: Tối đa 10 URL mỗi lần. Quán chưa có ảnh thì ảnh đầu tiên là ảnh bìa.
+url: "{{baseUrl}}/admin/stores/{{storeId}}/images"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "urls": ["https://example.com/quan-1.jpg", "https://example.com/quan-2.jpg"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      const res = pm.response.json();
+      pm.test("Trả về 2 ảnh có image_id", () => {
+        pm.expect(res).to.have.lengthOf(2);
+        res.forEach((img) => pm.expect(img.image_id).to.be.a("number"));
+      });
+      pm.test("sort_order tăng dần", () => pm.expect(res[1].sort_order).to.be.above(res[0].sort_order));
+      pm.collectionVariables.set("storeImageId", res[0].image_id);
+    language: text/javascript
+order: 1400

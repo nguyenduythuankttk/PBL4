@@ -1,0 +1,24 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/stores"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Quán Test",
+      "address": "1 Lê Duẩn, Đà Nẵng",
+      "latitude": 16.0544,
+      "longitude": 108.2022,
+      "open_time": "06:00",
+      "close_time": "22:00"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test("Trả 401 Unauthorized", () => pm.response.to.have.status(401));
+    language: text/javascript
+order: 6000

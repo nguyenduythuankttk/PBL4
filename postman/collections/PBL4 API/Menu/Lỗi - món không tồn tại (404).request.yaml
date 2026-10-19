@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/stores/{{storeId}}/menu"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "food_id": 999999999,
+      "size": "S",
+      "price": 45000
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 404 Not Found", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 9000

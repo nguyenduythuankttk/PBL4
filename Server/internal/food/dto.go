@@ -1,1 +1,36 @@
 package food
+
+type CreateRequest struct{
+	Name        string   `json:"name" binding:"required,max=255"`
+	Label       string  `json:"label" binding:"required,max=255"`
+	SearchKey   []string `json:"search_key" binding:"required,max=255"`
+	Description *string  `json:"description"`
+	ImageURLs   []string `json:"image_urls" binding:"required,min=1,dive,url"`
+	Sizes       []string `json:"sizes" binding:"required,min=1,unique,dive,required"`
+}
+
+type UpdateRequest struct{
+	Name        *string  `json:"name" binding:"omitempty,min=1,max=255"`
+	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"`
+	SearchKey   []string `json:"search_key"` 
+	Description *string  `json:"description"`
+}
+type AddPictureRequest struct{
+	URL string `json:"url" binding:"required,url"`
+}
+type Response struct{
+	FoodID      uint     `json:"food_id" binding:"required"`
+	Name        string   `json:"name" binding:"required,max=255"`
+	Label       string  `json:"label" binding:"required,max=255"`
+	SearchKey   []string `json:"search_key" binding:"required,max=255"`
+	Description *string  `json:"description"`
+	ImageURLs   []string `json:"images"`
+	Sizes       []string `json:"sizes"`
+}
+type ImageResponse struct {
+	ImageID   uint   `json:"image_id"`
+	URL       string `json:"url"`
+	IsCover   bool   `json:"is_cover"`
+	SortOrder int    `json:"sort_order"`
+} 
+ 

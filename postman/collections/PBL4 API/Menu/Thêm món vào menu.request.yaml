@@ -1,0 +1,23 @@
+$kind: http-request
+description: "price gửi số hay chuỗi đều được; is_available không gửi thì mặc định true."
+url: "{{baseUrl}}/admin/stores/{{storeId}}/menu"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "food_id": {{menuFoodId}},
+      "size": "M",
+      "price": 45000
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      const res = pm.response.json();
+      pm.test("Giá trả về dạng chuỗi", () => pm.expect(res.price).to.eql("45000"));
+      pm.test("Mặc định đang bán", () => pm.expect(res.is_available).to.eql(true));
+    language: text/javascript
+order: 2000

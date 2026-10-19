@@ -17,8 +17,9 @@ type User struct {
 	Role         string    `gorm:"type:varchar(20);not null;default:user" validate:"omitempty,oneof=user admin"`
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
-
+func (User) TableName() string { return "users" }
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.UserID == uuid.Nil {
 		u.UserID = uuid.New()

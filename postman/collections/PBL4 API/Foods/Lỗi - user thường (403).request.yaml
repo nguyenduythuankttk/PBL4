@@ -1,0 +1,24 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Không có quyền",
+      "label": "khong_quyen",
+      "search_key": ["x"]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{userToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 403 Forbidden", () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 9000

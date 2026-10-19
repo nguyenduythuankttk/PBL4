@@ -1,1 +1,305 @@
 package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+
+	"github.com/nguyenduythuankttk/PBL4/server/config"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/oauth"
+)
+
+const maxPasswordBytes = 72
+
+const oauthTimeout = 10 * time.Second
+
+var (
+	ErrEmailTaken         = errors.New("email already in use")
+	ErrPhoneTaken         = errors.New("phone already in use")
+	ErrPasswordTooLong    = errors.New("password must be at most 72 bytes")
+	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrInvalidRefresh     = errors.New("invalid or expired refresh token")
+
+	ErrUnknownProvider  = errors.New("unsupported provider")
+	ErrEmailMissing     = errors.New("provider account has no email")
+	ErrEmailNotVerified = errors.New("email not verified")
+	ErrExchangeFailed   = errors.New("cannot exchange authorization code")
+	ErrAdminOAuth       = errors.New("admin must sign in with email and password")
+)
+
+type Service struct {
+	repo      *Repository
+	users     *user.Repository
+	jwt       config.JWTConfig
+	providers map[string]oauth.Provider
+}
+
+func NewService(repo *Repository, users *user.Repository, jwt config.JWTConfig, providers []oauth.Provider) *Service {
+	m := make(map[string]oauth.Provider, len(providers))
+	for _, p := range providers {
+		m[p.Name()] = p
+	}
+	return &Service{repo: repo, users: users, jwt: jwt, providers: m}
+}
+
+func (s *Service) Register(req *RegisterRequest) (*TokenResponse, error) {
+	if len(req.Password) > maxPasswordBytes {
+		return nil, ErrPasswordTooLong
+	}
+	taken, err := s.users.EmailTaken(req.Email, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	if taken {
+		return nil, ErrEmailTaken
+	}
+	if req.Phone != nil {
+		taken, err := s.users.PhoneTaken(*req.Phone, uuid.Nil)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, ErrPhoneTaken
+		}
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	passwordHash := string(hash)
+	u := &user.User{
+		UserName:     req.Username,
+		Email:        req.Email,
+		Phone:        req.Phone,
+		PasswordHash: &passwordHash,
+		Role:         "user",
+	}
+	if err := s.users.Create(u); err != nil {
+		return nil, err
+	}
+	return s.issueTokens(u)
+}
+
+func (s *Service) Login(req *LoginRequest) (*TokenResponse, error) {
+	u, err := s.users.FindByEmail(req.Email)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrInvalidCredentials
+	}
+	if err != nil {
+		return nil, err
+	}
+	if u.PasswordHash == nil ||
+		bcrypt.CompareHashAndPassword([]byte(*u.PasswordHash), []byte(req.Password)) != nil {
+		return nil, ErrInvalidCredentials
+	}
+	return s.issueTokens(u)
+}
+
+func (s *Service) Refresh(raw string) (*TokenResponse, error) {
+	t, err := s.repo.ConsumeRefreshToken(hashToken(raw), time.Now())
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrInvalidRefresh
+	}
+	if err != nil {
+		return nil, err
+	}
+	u, err := s.users.FindByID(t.UserID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrInvalidRefresh
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.issueTokens(u)
+}
+
+func (s *Service) Logout(raw string) error {
+	return s.repo.RevokeRefreshToken(hashToken(raw), time.Now())
+}
+
+func (s *Service) provider(name string) (oauth.Provider, error) {
+	p, ok := s.providers[name]
+	if !ok {
+		return nil, ErrUnknownProvider
+	}
+	return p, nil
+}
+
+func (s *Service) OAuthURL(providerName, state, verifier string) (string, error) {
+	p, err := s.provider(providerName)
+	if err != nil {
+		return "", err
+	}
+	return p.AuthCodeURL(state, verifier), nil
+}
+
+func (s *Service) OAuthCallback(ctx context.Context, providerName, code, verifier string) (*TokenResponse, error) {
+	p, err := s.provider(providerName)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, oauthTimeout)
+	defer cancel()
+
+	tok, err := p.Exchange(ctx, code, verifier)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrExchangeFailed, err)
+	}
+	info, err := p.FetchUser(ctx, tok)
+	if err != nil {
+		return nil, err
+	}
+	if info.Email == "" {
+		return nil, ErrEmailMissing
+	}
+	if !info.EmailVerified {
+		return nil, ErrEmailNotVerified
+	}
+
+	u, err := s.findOrCreateUser(p.Name(), info)
+	if err != nil {
+		return nil, err
+	}
+	if u.Role == "admin" {
+		return nil, ErrAdminOAuth
+	}
+	return s.issueTokens(u)
+}
+
+func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user.User, error) {
+	acc, err := s.repo.FindOAuthAccount(provider, info.ProviderUserID)
+	if err == nil {
+		return s.users.FindByID(acc.UserID)
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+	acc = &OAuthAccount{Provider: provider, ProviderUserID: info.ProviderUserID}
+
+	u, err := s.users.FindByEmail(info.Email)
+	if err == nil {
+		if u.Role == "admin" {
+			return nil, ErrAdminOAuth
+		}
+		acc.UserID = u.UserID
+		if err := s.repo.CreateOAuthAccount(acc); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
+			return nil, err
+		}
+		return u, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	u = &user.User{
+		UserName: displayName(info),
+		Email:    info.Email,
+		Role:     "user",
+	}
+	if info.AvatarURL != "" {
+		avatar := info.AvatarURL
+		u.Avatar = &avatar
+	}
+	if err := s.repo.CreateUserWithOAuth(u, acc); err != nil {
+		if !errors.Is(err, gorm.ErrDuplicatedKey) {
+			return nil, err
+		}
+		if acc, err2 := s.repo.FindOAuthAccount(provider, info.ProviderUserID); err2 == nil {
+			return s.users.FindByID(acc.UserID)
+		}
+		return nil, ErrEmailTaken
+	}
+	return u, nil
+}
+
+func displayName(info *oauth.UserInfo) string {
+	if info.UserName != "" {
+		return info.UserName
+	}
+	name, _, _ := strings.Cut(info.Email, "@")
+	return name
+}
+
+func SeedAdmin(users *user.Repository, a config.AdminSeed) error {
+	if a.Email == "" {
+		return nil
+	}
+	u, err := users.FindByEmail(a.Email)
+	if err == nil {
+		if u.Role != "admin" {
+			return fmt.Errorf("ADMIN_EMAIL %s đã thuộc tài khoản role %q", a.Email, u.Role)
+		}
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	if len(a.Password) < 6 {
+		return errors.New("ADMIN_PASSWORD phải có ít nhất 6 ký tự")
+	}
+	if len(a.Password) > maxPasswordBytes {
+		return ErrPasswordTooLong
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(a.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	passwordHash := string(hash)
+	return users.Create(&user.User{
+		UserName:     a.Name,
+		Email:        a.Email,
+		PasswordHash: &passwordHash,
+		Role:         "admin",
+	})
+}
+
+func (s *Service) issueTokens(u *user.User) (*TokenResponse, error) {
+	now := time.Now()
+	claims := middleware.Claims{
+		Role: u.Role,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   u.UserID.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(s.jwt.Access)),
+		},
+	}
+	access, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.jwt.Secert))
+	if err != nil {
+		return nil, err
+	}
+
+	raw := rand.Text()
+	err = s.repo.CreateRefreshToken(&RefreshToken{
+		UserID:    u.UserID,
+		TokenHash: hashToken(raw),
+		ExpiresAt: now.Add(s.jwt.Refesh),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &TokenResponse{
+		AccessToken:  access,
+		RefreshToken: raw,
+		TokenType:    "Bearer",
+		ExpiresIn:    int64(s.jwt.Access.Seconds()),
+	}, nil
+}
+
+func hashToken(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}

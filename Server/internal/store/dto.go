@@ -1,1 +1,62 @@
 package store
+
+import "github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
+
+type CreateRequest struct {
+	PlaceID   *string      `json:"place_id"   binding:"omitempty,max=255"`
+	Name      string       `json:"name"       binding:"required,max=255"`
+	Address   string       `json:"address"    binding:"required,max=255"`
+	Phone     *string      `json:"phone"      binding:"omitempty,max=20"`
+	ImageURLs []string     `json:"image_urls" binding:"omitempty,dive,url"`
+	Latitude  *float64     `json:"latitude"   binding:"required,latitude"`
+	Longitude *float64     `json:"longitude"  binding:"required,longitude"`
+	OpenTime  *clock.Clock `json:"open_time"  binding:"required"`
+	CloseTime *clock.Clock `json:"close_time" binding:"required"`
+}
+
+type Response struct {
+	StoreID     uint        `json:"store_id"`
+	PlaceID     *string     `json:"place_id"`
+	Name        string      `json:"name"`
+	Address     string      `json:"address"`
+	Phone       *string     `json:"phone"`
+	ImageURLs   []string    `json:"images"`
+	Latitude    float64     `json:"latitude"`
+	Longitude   float64     `json:"longitude"`
+	OpenTime    clock.Clock `json:"open_time"`
+	CloseTime   clock.Clock `json:"close_time"`
+	IsOpen      bool        `json:"is_open"`
+	Rating      float64 `json:"rating"`
+	RatingCount int     `json:"rating_count"`
+}
+type UpdateRequest struct {
+	PlaceID   *string      `json:"place_id" binding:"omitempty,max=255"`
+	Name      *string      `json:"name" binding:"omitempty,min=1,max=255"`
+	Address   *string      `json:"address" binding:"omitempty,min=1,max=255"`
+	Phone     *string      `json:"phone" binding:"omitempty,max=20"`
+	Latitude  *float64     `json:"latitude" binding:"omitempty,latitude" `
+	Longitude *float64     `json:"longitude" binding:"omitempty,longitude"`
+	OpenTime  *clock.Clock `json:"open_time"`
+	CloseTime *clock.Clock `json:"close_time"`
+}
+type ListQuery struct {
+	Page int    `form:"page,default=1" binding:"min=1"`
+	Size int    `form:"size,default=20" binding:"min=1,max=30"`
+	Q    string `form:"q"`
+}
+type ListResponse struct {
+	Items []Response `json:"items"`
+	Total int64      `json:"total"`
+	Page  int        `json:"page"`
+	Size  int        `json:"size"`
+}
+type ImageResponse struct {
+	ImageID   uint   `json:"image_id"`
+	URL       string `json:"url"`
+	IsCover   bool   `json:"is_cover"`
+	SortOrder int    `json:"sort_order"`
+}
+
+type AddImagesRequest struct {
+	URLs []string `json:"urls" binding:"required,min=1,max=10,dive,url"`
+}

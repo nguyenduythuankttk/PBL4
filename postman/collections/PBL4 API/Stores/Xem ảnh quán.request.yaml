@@ -1,0 +1,15 @@
+$kind: http-request
+description: Công khai (app). Ảnh bìa đứng đầu.
+url: "{{baseUrl}}/stores/{{storeId}}/images"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Có ít nhất 2 ảnh", () => pm.expect(res.length).to.be.at.least(2));
+      pm.test("Ảnh đầu là ảnh bìa", () => pm.expect(res[0].is_cover).to.eql(true));
+    language: text/javascript
+order: 1500

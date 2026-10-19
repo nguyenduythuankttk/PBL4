@@ -1,0 +1,10 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/stores/{{storeId}}/images/{{storeImageId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 404 Not Found", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 1700

@@ -1,0 +1,28 @@
+$kind: collection
+description: |-
+  API server PBL4. Chọn environment 'PBL4 Local' trước khi chạy.
+  Route /admin/* dành cho web admin (cần token role admin), các route còn lại dành cho app.
+  Token admin (biến token): cd Server && go run ./cmd/devtoken
+  Token user thường (biến userToken): request Auth/Đăng ký hoặc Auth/Đăng nhập tự lưu.
+  Chạy cả collection bằng Run collection theo đúng thứ tự: Health → Auth → Users → Stores → Foods → Menu.
+variables:
+  placeId: ""
+  storeId: ""
+  storeImageId: ""
+  deleteStoreId: ""
+  email: ""
+  testToken: ""
+  refreshToken: ""
+  oldRefreshToken: ""
+  userId: ""
+  foodLabel: ""
+  foodId: ""
+  imageId: ""
+  menuFoodLabel: ""
+  menuFoodId: ""
+auth:
+  - id: 2e3752f1-8dda-4050-8df0-46f99b124f53
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

@@ -1,0 +1,13 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/stores/{{storeId}}/menu/{{menuFoodId}}/M"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Có tên món", () => pm.expect(pm.response.json().food_name).to.eql("Bún bò test"));
+    language: text/javascript
+order: 4000

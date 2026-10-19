@@ -1,0 +1,19 @@
+$kind: http-request
+description: "Public, không cần token. Chỉ trả username + avatar_url. userId do Auth/Đăng ký lưu lại."
+url: "{{baseUrl}}/users/{{userId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Có username", () => pm.expect(res.username).to.be.a("string"));
+      pm.test("Không lộ email, phone, role", () => {
+        pm.expect(res).to.not.have.property("email");
+        pm.expect(res).to.not.have.property("phone");
+        pm.expect(res).to.not.have.property("role");
+      });
+    language: text/javascript
+order: 6000

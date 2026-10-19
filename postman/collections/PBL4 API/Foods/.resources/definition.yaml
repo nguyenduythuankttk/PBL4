@@ -1,0 +1,3 @@
+$kind: collection
+description: "Thêm/sửa/xoá nằm dưới /admin, cần token admin (biến token, tạo bằng: cd Server && go run ./cmd/devtoken). Xem món thì public."
+order: 3000

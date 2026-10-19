@@ -1,0 +1,9 @@
+$kind: collection
+description: |-
+  Đăng ký / đăng nhập bằng email. Chạy theo thứ tự từ trên xuống: request Đăng ký tạo user mới (email ngẫu nhiên) và tự lưu token vào biến môi trường userToken.
+
+  Đăng nhập Google/Facebook không test được trong Postman (cần trình duyệt giữ cookie). Mở bằng trình duyệt:
+  http://localhost:8080/api/v1/auth/oauth/google/login
+  http://localhost:8080/api/v1/auth/oauth/facebook/login
+  rồi copy access_token trên thanh địa chỉ dán vào biến userToken.
+order: 1500
