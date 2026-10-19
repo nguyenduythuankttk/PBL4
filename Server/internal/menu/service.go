@@ -13,21 +13,17 @@ import (
 var (
 	ErrMenuNotFound = errors.New("menu item not found")
 	ErrInvalidPrice = errors.New("price must be greater than 0")
-	ErrInvalidSize  = errors.New("size must be S, M or L")
+	ErrInvalidSize  = errors.New("food is not sold in this size")
 )
 
 type Service struct {
 	repo   *Repository
-	stores *store.Reponsitory // kiểm tra quán tồn tại
-	foods  *food.Reponsitory  // kiểm tra món tồn tại
+	stores *store.Reponsitory
+	foods  *food.Reponsitory
 }
 
 func NewService(repo *Repository, stores *store.Reponsitory, foods *food.Reponsitory) *Service {
 	return &Service{repo: repo, stores: stores, foods: foods}
-}
-
-func validSize(size SizeEnum) bool {
-	return size == S || size == M || size == L
 }
 
 func (s *Service) ensureStore(storeID uint) error {
@@ -41,7 +37,6 @@ func (s *Service) ensureStore(storeID uint) error {
 	return nil
 }
 
-// Create thêm 1 món (theo size) vào menu của quán
 func (s *Service) Create(storeID uint, req *CreateRequest) (*Item, error) {
 	if !req.Price.GreaterThan(decimal.Zero) {
 		return nil, ErrInvalidPrice
@@ -64,17 +59,16 @@ func (s *Service) Create(storeID uint, req *CreateRequest) (*Item, error) {
 		Price:       req.Price,
 		IsAvailable: req.IsAvailable == nil || *req.IsAvailable,
 	}
-	// đã có (cùng món + size) -> gorm.ErrDuplicatedKey -> handler trả 409
 	if err := s.repo.Create(m); err != nil {
+		if errors.Is(err, gorm.ErrForeignKeyViolated) {
+			return nil, ErrInvalidSize
+		}
 		return nil, err
 	}
 	return s.repo.FindByID(storeID, m.FoodID, m.Size)
 }
 
-func (s *Service) Get(storeID, foodID uint, size SizeEnum) (*Item, error) {
-	if !validSize(size) {
-		return nil, ErrInvalidSize
-	}
+func (s *Service) Get(storeID, foodID uint, size string) (*Item, error) {
 	it, err := s.repo.FindByID(storeID, foodID, size)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrMenuNotFound
@@ -91,15 +85,12 @@ func (s *Service) List(storeID uint) ([]Item, error) {
 		return nil, err
 	}
 	if items == nil {
-		items = []Item{} // JSON trả [] thay vì null
+		items = []Item{}
 	}
 	return items, nil
 }
 
-func (s *Service) Update(storeID, foodID uint, size SizeEnum, req *UpdateRequest) (*Item, error) {
-	if !validSize(size) {
-		return nil, ErrInvalidSize
-	}
+func (s *Service) Update(storeID, foodID uint, size string, req *UpdateRequest) (*Item, error) {
 	m, err := s.repo.find(storeID, foodID, size)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrMenuNotFound
@@ -122,10 +113,7 @@ func (s *Service) Update(storeID, foodID uint, size SizeEnum, req *UpdateRequest
 	return s.repo.FindByID(storeID, foodID, size)
 }
 
-func (s *Service) Delete(storeID, foodID uint, size SizeEnum) error {
-	if !validSize(size) {
-		return ErrInvalidSize
-	}
+func (s *Service) Delete(storeID, foodID uint, size string) error {
 	err := s.repo.Delete(storeID, foodID, size)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrMenuNotFound

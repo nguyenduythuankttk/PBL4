@@ -1,0 +1,22 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "name": "Trùng label",
+      "label": "{{foodLabel}}",
+      "search_key": ["pho"],
+      "image_urls": ["https://example.com/pho-1.jpg"],
+      "sizes": ["M"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 409 Conflict", () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 7000

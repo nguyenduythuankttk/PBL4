@@ -1,0 +1,27 @@
+$kind: http-request
+description: Chỉ gửi trường cần đổi. place_id / phone gửi "" để xoá giá trị cũ.
+url: "{{baseUrl}}/admin/stores/{{storeId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Quán Test (đã sửa)",
+      "close_time": "23:30",
+      "phone": ""
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Đã đổi tên và giờ đóng cửa", () => {
+        pm.expect(res.name).to.eql("Quán Test (đã sửa)");
+        pm.expect(res.close_time).to.eql("23:30");
+      });
+      pm.test("Giờ mở cửa giữ nguyên", () => pm.expect(res.open_time).to.eql("06:00"));
+      pm.test("phone rỗng lưu thành null", () => pm.expect(res.phone).to.eql(null));
+    language: text/javascript
+order: 1300

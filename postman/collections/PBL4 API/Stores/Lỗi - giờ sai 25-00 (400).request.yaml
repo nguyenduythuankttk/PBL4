@@ -1,7 +1,7 @@
 $kind: http-request
 name: Lỗi - giờ sai 25:00 (400)
 description: ""
-url: "{{baseUrl}}/stores"
+url: "{{baseUrl}}/admin/stores"
 method: POST
 headers:
   Content-Type: application/json

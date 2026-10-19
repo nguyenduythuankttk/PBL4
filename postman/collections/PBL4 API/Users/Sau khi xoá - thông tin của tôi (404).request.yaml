@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/users/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{testToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 404 Not Found", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 10000

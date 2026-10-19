@@ -100,9 +100,9 @@ Ví dụ response của `GET /devices/1/members`:
 1. Thêm `UPLOAD_DIR`, `AI_URL` vào `.env.example` và `.env`, thêm 2 field vào `config/config.go` (mục 6.1).
 2. `internal/food/repository.go`: thêm `FindByLabels`, `FindByIDs` (mục 6.1).
 3. `pkg/storage/storage.go`, `pkg/aiclient/aiclient.go` (mục 6.2).
-4. Module device: `model.go` → `dto.go` → `repository.go` → `service.go` → `handler.go`, rồi `routes/device.go` (mục 6.3).
-5. Module scan: `model.go` (chỉ thêm `DeviceID`) → `dto.go` → `repository.go` → `service.go` → `handler.go`, rồi `routes/scan.go` (mục 6.4).
-6. `routes/routes.go` và `cmd/api/main.go`: đăng ký route + AutoMigrate (mục 6.1).
+4. Module device: `model.go` → `dto.go` → `repository.go` → `service.go` → `handler.go`, rồi `routes/app/device.go` (mục 6.3).
+5. Module scan: `model.go` (chỉ thêm `DeviceID`) → `dto.go` → `repository.go` → `service.go` → `handler.go`, rồi `routes/app/scan.go` (mục 6.4).
+6. `routes/routes.go`, `routes/app/app.go` và `cmd/api/main.go`: đăng ký route + AutoMigrate (mục 6.1).
 7. Chạy `go build ./...`, rồi `go run ./cmd/api` và test (mục 9).
 
 So với mục 13 trong file docx: `Device.UserID` đổi thành `OwnerID`, thêm mã chia sẻ và bảng `DeviceMember`, `RequireKey` gắn `OwnerID` vào context.
@@ -138,17 +138,18 @@ type Config struct{
 	}
 ```
 
-**`Server/routes/routes.go`**
+**`Server/routes/routes.go`**: thêm dòng `r.Static` ngay trước `api := ...`
 
 ```go
 	r.Static("/uploads", cfg.UploadDir) // ảnh scan: /uploads/<file>
 	api := r.Group("/api/v1")
+```
 
-	registerAuth(api, db, cfg)
-	registerUser(api,db,cfg)
-	registerStore(api, db, cfg)
-	registerFood(api, db, cfg)
-	registerMenu(api, db, cfg)
+**`Server/routes/app/app.go`**: device và scan là route của app mobile (và ESP32), nên đăng ký ở đây chứ không phải trong `routes/admin/`
+
+```go
+	registerFood(api, db)
+	registerMenu(api, db)
 	registerDevice(api, db, cfg)
 	registerScan(api, db, cfg)
 ```
@@ -1000,10 +1001,10 @@ func (h *Handler) RemoveMember(c *gin.Context) {
 }
 ```
 
-**`Server/routes/device.go`** (file mới)
+**`Server/routes/app/device.go`** (file mới)
 
 ```go
-package routes
+package app
 
 import (
 	"github.com/gin-gonic/gin"
@@ -1636,10 +1637,10 @@ func (h *Handler) Confirm(c *gin.Context) {
 }
 ```
 
-**`Server/routes/scan.go`** (file mới)
+**`Server/routes/app/scan.go`** (file mới)
 
 ```go
-package routes
+package app
 
 import (
 	"log"

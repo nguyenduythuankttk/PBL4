@@ -1,6 +1,6 @@
 $kind: http-request
 description: Cần token admin (biến token). Chạy request này trước các request lỗi bên dưới.
-url: "{{baseUrl}}/stores"
+url: "{{baseUrl}}/admin/stores"
 method: POST
 headers:
   Content-Type: application/json

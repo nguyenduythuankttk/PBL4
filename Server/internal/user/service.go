@@ -12,10 +12,11 @@ func NewService(repo *Repository) *Service {
 
 func toProfile(u *User) *Profile {
 	return &Profile{
-		Username: u.UserName,
-		Email:    u.Email,
-		Phone:    u.Phone,
-		Role:     u.Role,
+		Username:  u.UserName,
+		Email:     u.Email,
+		Phone:     u.Phone,
+		AvatarURL: u.Avatar,
+		Role:      u.Role,
 	}
 }
 
@@ -25,6 +26,14 @@ func (s *Service) GetProfile(id uuid.UUID) (*Profile, error) {
 		return nil, err
 	}
 	return toProfile(u), nil
+}
+
+func (s *Service) GetPublicProfile(id uuid.UUID) (*PublicProfile, error) {
+	u, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	return &PublicProfile{Username: u.UserName, AvatarURL: u.Avatar}, nil
 }
 
 func (s *Service) UpdateMe(id uuid.UUID, req UpdateRequest) (*Profile, error) {

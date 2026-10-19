@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -26,21 +26,38 @@ type DBConfig struct{
 type OAuthProviderConfig struct {
 	ClientID     string
 	ClientSecret string
-	RedirectURL  string // phải khớp với redirect URI đã khai báo trên Google/Facebook
+	RedirectURL  string
 }
 
 type OAuthConfig struct {
 	Google       OAuthProviderConfig
 	Facebook     OAuthProviderConfig
-	FrontendURL  string // web nhận token sau khi đăng nhập
-	CookieSecure bool   // bật khi chạy https
+	FrontendURL  string
+	CookieSecure bool
+}
+
+type AdminSeed struct {
+	Email    string
+	Password string
+	Name     string
+}
+
+type R2Config struct {
+	AccountID string
+	AccessKey string
+	SecretKey string
+	Bucket    string
+	PublicURL string
 }
 
 type Config struct{
 	Port string
+	Admin AdminSeed
 	DB DBConfig
 	JWT JWTConfig
 	OAuth OAuthConfig
+	AdminWebURLs []string
+	R2 R2Config
 }
 func getENV(key,defaultValue string) string{
 	value  := os.Getenv(key)
@@ -57,16 +74,14 @@ func getMustENV(key string) string{
 	}
 	return value
 }
-func getIntENV(key string, defaultValue int) int{
-	value := os.Getenv(key);
-	if value   ==  ""{
-		return defaultValue
+func getListENV(key, defaultValue string) []string{
+	var list []string
+	for _, v := range strings.Split(getENV(key, defaultValue), ","){
+		if v = strings.TrimRight(strings.TrimSpace(v), "/"); v != ""{
+			list = append(list, v)
+		}
 	}
-	v,err := strconv.Atoi(value)
-	if (err!=nil){
-		log.Fatalf("Loi doc bien moi truong %q", key)
-	}
-	return v
+	return list
 }
 func getDurationENV(key string, defaultValue time.Duration) time.Duration{
 	if value  := os.Getenv(key); value == ""{
@@ -97,7 +112,6 @@ func Load() *Config{
 			Access: getDurationENV("JWT_ACCESS",15*time.Minute),
 			Refesh: getDurationENV("JWT_REFESH",168*time.Hour),
 		},
-		// Không bắt buộc: provider nào thiếu CLIENT_ID thì không bật đăng nhập bằng provider đó
 		OAuth: OAuthConfig{
 			Google: OAuthProviderConfig{
 				ClientID:     getENV("GOOGLE_CLIENT_ID", ""),
@@ -109,8 +123,21 @@ func Load() *Config{
 				ClientSecret: getENV("FACEBOOK_APP_SECRET", ""),
 				RedirectURL:  getENV("FACEBOOK_REDIRECT_URL", "http://localhost:8080/api/v1/auth/oauth/facebook/callback"),
 			},
-			FrontendURL:  getENV("FRONTEND_URL", "http://localhost:5173"),
+			FrontendURL:  getENV("FRONTEND_URL", "http://localhost:8000"),
 			CookieSecure: getENV("COOKIE_SECURE", "false") == "true",
+		},
+		AdminWebURLs: getListENV("ADMIN_WEB_URL", "http://localhost:8000"),
+		Admin: AdminSeed{
+			Email:    getENV("ADMIN_EMAIL", ""),
+			Password: getENV("ADMIN_PASSWORD", ""),
+			Name:     getENV("ADMIN_NAME", "admin"),
+		},
+		R2: R2Config{
+			AccountID: getENV("R2_ACCOUNT_ID", ""),
+			AccessKey: getENV("R2_ACCESS_KEY_ID", ""),
+			SecretKey: getENV("R2_SECRET_ACCESS_KEY", ""),
+			Bucket:    getENV("R2_BUCKET", ""),
+			PublicURL: strings.TrimRight(getENV("R2_PUBLIC_URL", ""), "/"),
 		},
 	}
 }

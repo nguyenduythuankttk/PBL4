@@ -16,14 +16,11 @@ const (
 	ContextRole   = "role"
 )
 
-// Claims là payload bên trong JWT. Service auth khi sign token cũng dùng struct này.
 type Claims struct {
 	Role                 string `json:"role"`
-	jwt.RegisteredClaims        // chứa Subject (user id), ExpiresAt, IssuedAt...
+	jwt.RegisteredClaims
 }
 
-// RequireAuth chặn request không có access token hợp lệ.
-// Token gửi qua header:  Authorization: Bearer <token>
 func RequireAuth(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tokenStr, err := extractBearer(c.GetHeader("Authorization"))
@@ -50,7 +47,12 @@ func RequireAuth(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
-// RequireRole chỉ cho phép user có role nằm trong danh sách. Dùng sau RequireAuth.
+func UserID(c *gin.Context) (uuid.UUID, bool) {
+	v, _ := c.Get(ContextUserID)
+	id, ok := v.(uuid.UUID)
+	return id, ok
+}
+
 func RequireRole(roles ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role, _ := c.Get(ContextRole)
@@ -64,11 +66,9 @@ func RequireRole(roles ...string) gin.HandlerFunc {
 	}
 }
 
-// ParseToken verify chữ ký + hạn dùng và trả về claims.
 func ParseToken(tokenStr, secret string) (*Claims, error) {
 	claims := &Claims{}
 	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
-		// chỉ chấp nhận HMAC, tránh bị đổi alg sang "none" hoặc RSA
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}

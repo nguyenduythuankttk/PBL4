@@ -1,0 +1,23 @@
+$kind: http-request
+description: "Chỉ field được gửi lên mới bị sửa."
+url: "{{baseUrl}}/users/me"
+method: PATCH
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "username": "tester_doi_ten"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{userToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Tên đã đổi", () => pm.expect(pm.response.json().username).to.eql("tester_doi_ten"));
+    language: text/javascript
+order: 4000

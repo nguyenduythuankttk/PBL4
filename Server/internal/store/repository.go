@@ -57,7 +57,7 @@ func (r *Reponsitory) ImageStats (id uint) (count int64, maxSort int64, err erro
 		Count int64
 		MaxSort int64
 	}
-	err = r.db.Model(Store{}).Select("Count(*) as count, COALESCE(MAX(sort_order), -1) AS max_sort").Where("store_id =?",id).Scan(&s).Error
+	err = r.db.Model(&StoreImage{}).Select("COUNT(*) AS count, COALESCE(MAX(sort_order), -1) AS max_sort").Where("store_id = ?", id).Scan(&s).Error
 	return s.Count, s.MaxSort, err
 }
 

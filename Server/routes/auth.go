@@ -11,7 +11,6 @@ import (
 )
 
 func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
-	// chỉ bật provider đã cấu hình trong .env
 	var providers []oauth.Provider
 	if g := cfg.OAuth.Google; g.ClientID != "" {
 		providers = append(providers, oauth.NewGoogle(g.ClientID, g.ClientSecret, g.RedirectURL))

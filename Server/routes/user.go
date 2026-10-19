@@ -14,10 +14,8 @@ func registerUser(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config){
 
 	users := rg.Group("/users")
 	{
-		// public
 		users.GET("/:id", h.GetProfile)
 
-		// cần đăng nhập
 		auth := users.Group("", middleware.RequireAuth(cfg))
 		{
 			auth.GET("/me", h.GetMe)

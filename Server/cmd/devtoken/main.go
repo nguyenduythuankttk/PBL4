@@ -1,8 +1,3 @@
-// devtoken tạo access token để test API khi chưa làm module auth.
-// CHỈ dùng khi dev, không deploy.
-//
-//	go run ./cmd/devtoken          → token role admin
-//	go run ./cmd/devtoken user     → token role user
 package main
 
 import (
@@ -30,7 +25,7 @@ func main() {
 	claims := middleware.Claims{
 		Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   uuid.NewString(), // user id giả
+			Subject:   uuid.NewString(),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(24 * time.Hour)),
 		},

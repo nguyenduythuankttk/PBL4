@@ -16,7 +16,7 @@ import (
 const (
 	cookieState    = "oauth_state_"
 	cookieVerifier = "oauth_verifier_"
-	cookieMaxAge   = 10 * 60 // giây: thời gian tối đa để người dùng đăng nhập xong bên Google/Facebook
+	cookieMaxAge   = 10 * 60
 
 	
 	frontendCallbackPath = "/auth/callback"
@@ -26,7 +26,7 @@ const (
 type Handler struct {
 	svc          *Service
 	frontendURL  string
-	secureCookie bool // true khi chạy https
+	secureCookie bool
 }
 
 func NewHandler(svc *Service, frontendURL string, secureCookie bool) *Handler {
@@ -40,7 +40,6 @@ func respondError(c *gin.Context, err error) {
 	case errors.Is(err, ErrEmailTaken), errors.Is(err, ErrPhoneTaken):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
-		// 2 request đăng ký trùng gửi cùng lúc, lọt qua bước kiểm tra trước
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
 	case errors.Is(err, ErrPasswordTooLong):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -52,7 +51,6 @@ func respondError(c *gin.Context, err error) {
 
 
 
-// POST /auth/register
 func (h *Handler) Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -67,7 +65,6 @@ func (h *Handler) Register(c *gin.Context) {
 	c.JSON(http.StatusCreated, res)
 }
 
-// POST /auth/login
 func (h *Handler) Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -82,7 +79,6 @@ func (h *Handler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// POST /auth/refresh: access token hết hạn (API trả 401) thì client gọi để lấy cặp token mới
 func (h *Handler) Refresh(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -97,7 +93,6 @@ func (h *Handler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// POST /auth/logout: thu hồi refresh token -> 204
 func (h *Handler) Logout(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -111,13 +106,9 @@ func (h *Handler) Logout(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// ================= đăng nhập bằng Google/Facebook =================
-
-// GET /auth/oauth/:provider/login
-// Web mở link này (dùng thẻ <a>, không dùng fetch) -> server chuyển trình duyệt sang trang đăng nhập của provider.
 func (h *Handler) OAuthLogin(c *gin.Context) {
 	provider := c.Param("provider")
-	state := rand.Text() // chống CSRF: callback phải trả về đúng giá trị này
+	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
 	authURL, err := h.svc.OAuthURL(provider, state, verifier)
@@ -130,17 +121,14 @@ func (h *Handler) OAuthLogin(c *gin.Context) {
 	c.Redirect(http.StatusFound, authURL)
 }
 
-// GET /auth/oauth/:provider/callback?code=&state=
-// Provider chuyển trình duyệt về đây sau khi người dùng đồng ý (hoặc bấm huỷ).
 func (h *Handler) OAuthCallback(c *gin.Context) {
 	provider := c.Param("provider")
 	savedState, _ := c.Cookie(cookieState + provider)
 	verifier, _ := c.Cookie(cookieVerifier + provider)
-	// cookie chỉ dùng 1 lần
 	h.setCookie(c, cookieState+provider, "", -1)
 	h.setCookie(c, cookieVerifier+provider, "", -1)
 
-	if c.Query("error") != "" { // người dùng bấm huỷ trên trang của provider
+	if c.Query("error") != "" {
 		h.redirectError(c, "access_denied")
 		return
 	}
@@ -157,7 +145,6 @@ func (h *Handler) OAuthCallback(c *gin.Context) {
 		return
 	}
 
-	// token để sau dấu #: trình duyệt không gửi phần này lên server, không lọt vào log
 	frag := url.Values{
 		"access_token":  {res.AccessToken},
 		"refresh_token": {res.RefreshToken},
@@ -168,7 +155,6 @@ func (h *Handler) OAuthCallback(c *gin.Context) {
 }
 
 func (h *Handler) setCookie(c *gin.Context, name, value string, maxAge int) {
-	// Lax: cookie vẫn được gửi khi provider chuyển hướng về callback
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(name, value, maxAge, "/", "", h.secureCookie, true)
 }
@@ -177,7 +163,6 @@ func (h *Handler) redirectError(c *gin.Context, code string) {
 	c.Redirect(http.StatusFound, h.frontendURL+frontendLoginPath+"?error="+url.QueryEscape(code))
 }
 
-// mã lỗi gửi cho web, không gửi nguyên văn lỗi nội bộ
 func errorCode(err error) string {
 	switch {
 	case errors.Is(err, ErrUnknownProvider):
@@ -188,6 +173,8 @@ func errorCode(err error) string {
 		return "email_not_verified"
 	case errors.Is(err, ErrEmailTaken):
 		return "email_taken"
+	case errors.Is(err, ErrAdminOAuth):
+		return "admin_oauth_disabled"
 	default:
 		return "login_failed"
 	}

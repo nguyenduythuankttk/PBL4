@@ -15,6 +15,19 @@ type Food struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Images      []FoodImage `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+	Variants    []FoodVariant `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+}
+
+type Size struct {
+	Code      string `gorm:"type:varchar(10);primaryKey" json:"code"`
+	Name      string `gorm:"type:varchar(50);not null" json:"name"`
+	SortOrder int    `gorm:"not null;default:0" json:"sort_order"`
+}
+
+type FoodVariant struct {
+	FoodID   uint   `gorm:"primaryKey"`
+	SizeCode string `gorm:"column:size;type:varchar(10);primaryKey"`
+	Size     Size   `gorm:"foreignKey:SizeCode;references:Code" json:"-"`
 }
 
 type FoodImage struct {

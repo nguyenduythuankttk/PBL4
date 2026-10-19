@@ -1,0 +1,17 @@
+$kind: http-request
+description: "Món tạo ở bước Chuẩn bị chỉ có 1 ảnh (ảnh bìa), món luôn phải còn ít nhất 1 ảnh nên không xoá được."
+url: "{{baseUrl}}/admin/foods/{{menuFoodId}}/images/{{menuFoodImageId}}"
+method: DELETE
+scripts:
+  - type: beforeRequest
+    code: |-
+      // lấy id ảnh duy nhất của món
+      pm.sendRequest(pm.variables.replaceIn("{{baseUrl}}/foods/{{menuFoodId}}/images"), (err, res) => {
+        pm.collectionVariables.set("menuFoodImageId", res.json()[0].image_id);
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 400 Bad Request", () => pm.response.to.have.status(400));
+    language: text/javascript
+order: 1100

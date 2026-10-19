@@ -5,16 +5,16 @@ type CreateRequest struct{
 	Label       string  `json:"label" binding:"required,max=255"`
 	SearchKey   []string `json:"search_key" binding:"required,max=255"`
 	Description *string  `json:"description"`
-	ImageURLs   []string `json:"image_urls" binding:"omitempty,dive,url"`
+	ImageURLs   []string `json:"image_urls" binding:"required,min=1,dive,url"`
+	Sizes       []string `json:"sizes" binding:"required,min=1,unique,dive,required"`
 }
-// Chỉ sửa field được gửi lên (con trỏ nil = giữ nguyên)
+
 type UpdateRequest struct{
 	Name        *string  `json:"name" binding:"omitempty,min=1,max=255"`
 	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"`
-	SearchKey   []string `json:"search_key"` // không gửi = giữ nguyên, gửi [] = xoá hết
+	SearchKey   []string `json:"search_key"` 
 	Description *string  `json:"description"`
 }
-// POST /foods/:id/images: food_id lấy từ đường dẫn, người upload lấy từ token
 type AddPictureRequest struct{
 	URL string `json:"url" binding:"required,url"`
 }
@@ -25,6 +25,7 @@ type Response struct{
 	SearchKey   []string `json:"search_key" binding:"required,max=255"`
 	Description *string  `json:"description"`
 	ImageURLs   []string `json:"images"`
+	Sizes       []string `json:"sizes"`
 }
 type ImageResponse struct {
 	ImageID   uint   `json:"image_id"`

@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/stores/{{storeId}}/menu"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Có món vừa thêm", () => {
+        const id = Number(pm.collectionVariables.get("menuFoodId"));
+        pm.expect(pm.response.json().some(i => i.food_id === id && i.size === "M")).to.eql(true);
+      });
+    language: text/javascript
+order: 3000

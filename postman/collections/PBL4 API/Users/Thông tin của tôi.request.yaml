@@ -1,0 +1,19 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/users/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{userToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Có email và role", () => {
+        pm.expect(res.email).to.be.a("string");
+        pm.expect(res.role).to.be.a("string");
+      });
+    language: text/javascript
+order: 1000

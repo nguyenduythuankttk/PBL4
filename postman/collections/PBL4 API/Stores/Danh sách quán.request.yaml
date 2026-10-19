@@ -1,0 +1,20 @@
+$kind: http-request
+description: Công khai (app). q tìm theo tên hoặc địa chỉ; size tối đa 30.
+url: "{{baseUrl}}/stores?q=Quán Test&page=1&size=5"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Có items, total, page, size", () => {
+        pm.expect(res.items).to.be.an("array");
+        pm.expect(res.total).to.be.at.least(1);
+        pm.expect(res.page).to.eql(1);
+        pm.expect(res.size).to.eql(5);
+      });
+      pm.test("Số quán trong trang không quá size", () => pm.expect(res.items.length).to.be.at.most(5));
+    language: text/javascript
+order: 1100

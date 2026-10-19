@@ -4,28 +4,22 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
-	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 )
 
-func registerFood(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
-	repo := food.NewRepository(db)
-	svc := food.NewService(repo)
-	h := food.NewHandler(svc)
+func registerFood(api, admin *gin.RouterGroup, db *gorm.DB) {
+	h := food.NewHandler(food.NewService(food.NewRepository(db)))
 
-	foods := rg.Group("/foods")
+	api.GET("/sizes", h.ListSizes)
+	api.GET("/foods/:id", h.GetFood)
+	api.GET("/foods/:id/images", h.ListImages)
+
+	foods := admin.Group("/foods")
 	{
-		// public
-		foods.GET("/:id", h.GetFood)
-
-		admin := foods.Group("", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
-		{
-			admin.POST("", h.CreateFood)
-			admin.PATCH("/:id", h.UpdateFood)
-			admin.DELETE("/:id", h.DeleteFood)
-			admin.POST("/:id/images", h.AddPicture)
-			admin.DELETE("/:id/images/:image_id", h.DeleteImage)
-		}
+		foods.POST("", h.CreateFood)
+		foods.PATCH("/:id", h.UpdateFood)
+		foods.DELETE("/:id", h.DeleteFood)
+		foods.POST("/:id/images", h.AddPicture)
+		foods.DELETE("/:id/images/:image_id", h.DeleteImage)
 	}
 }

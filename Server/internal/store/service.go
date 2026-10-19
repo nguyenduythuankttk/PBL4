@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
@@ -21,6 +22,18 @@ type Service struct {
 func NewService(repo *Reponsitory) *Service {
 	return &Service{repo: repo}
 }
+
+func nullable(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	v := strings.TrimSpace(*s)
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
 func isOpen(open, close clock.Clock, now time.Time) bool {
 	cur := clock.Clock(now.Hour()*60 + now.Minute())
 	if open <= close {
@@ -55,10 +68,10 @@ func (svc *Service) CreateStore(req *CreateRequest) (*Response, error) {
 		images = append(images, StoreImage{URL: url, IsCover: i == 0, SortOrder: i})
 	}
 	st := &Store{
-		PlaceID:     req.PlaceID,
+		PlaceID:     nullable(req.PlaceID),
 		Name:        req.Name,
 		Address:     req.Address,
-		Phone:       req.Phone,
+		Phone:       nullable(req.Phone),
 		Images:      images,
 		Latitude:    *req.Latitude,
 		Longitude:   *req.Longitude,
@@ -81,14 +94,14 @@ func toImageResponse(img *StoreImage) ImageResponse {
 		SortOrder: img.SortOrder,
 	}
 }
-func(svc *Service) findStore(storeid uint) (*Store,error){
-	st, err := svc.repo.FindByID(storeid)
-	if (errors.Is(err,gorm.ErrRecordNotFound)) {
-		return nil, err
+func (svc *Service) findStore(storeID uint) (*Store, error) {
+	st, err := svc.repo.FindByID(storeID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrStoreNotFound
 	}
-	return  st, nil
-} 
-func (svc *Service) ensureStore(storeID uint) error{ // ktra store co ton tai
+	return st, err
+}
+func (svc *Service) ensureStore(storeID uint) error{
 	b, err := svc.repo.StoreExist(storeID)
 	if (err != nil) {
 		return err
@@ -105,24 +118,21 @@ func (svc *Service) GetStore(storeID uint) (*Response,error){
 	}
 	return toResponse(st), nil
 }
-func (svc *Service) ListStore (q ListQuery) (*ListResponse, error){
-	store, total, err := svc.repo.List(q.Q, (q.Page-1)*q.Size , q.Size)
-	if err != nil{
-		return nil,err
+func (svc *Service) ListStore(q ListQuery) (*ListResponse, error) {
+	stores, total, err := svc.repo.List(strings.TrimSpace(q.Q), (q.Page-1)*q.Size, q.Size)
+	if err != nil {
+		return nil, err
 	}
-	if total == 0 {
-		return nil,ErrStoreNotFound;
-	}
-	item := make([]Response, total)
-	for i := range total{
-		item[i] = *toResponse(&store[i])
+	items := make([]Response, len(stores))
+	for i := range stores {
+		items[i] = *toResponse(&stores[i])
 	}
 	return &ListResponse{
-		Items: item,
+		Items: items,
 		Total: total,
-		Page: q.Page,
-		Size: q.Size,
-	},nil
+		Page:  q.Page,
+		Size:  q.Size,
+	}, nil
 }
 
 func (svc *Service) UpdateStore(id uint, req *UpdateRequest) (*Response, error) {
@@ -131,7 +141,7 @@ func (svc *Service) UpdateStore(id uint, req *UpdateRequest) (*Response, error) 
 		return nil, err
 	}
 	if req.PlaceID != nil {
-		st.PlaceID = req.PlaceID
+		st.PlaceID = nullable(req.PlaceID)
 	}
 	if req.Name != nil {
 		st.Name = *req.Name
@@ -140,7 +150,7 @@ func (svc *Service) UpdateStore(id uint, req *UpdateRequest) (*Response, error) 
 		st.Address = *req.Address
 	}
 	if req.Phone != nil {
-		st.Phone = req.Phone
+		st.Phone = nullable(req.Phone)
 	}
 	if req.Latitude != nil {
 		st.Latitude = *req.Latitude

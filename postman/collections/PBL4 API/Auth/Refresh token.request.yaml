@@ -1,0 +1,30 @@
+$kind: http-request
+description: "Đổi refresh token lấy cặp token mới. Refresh token cũ bị thu hồi ngay (mỗi token chỉ dùng được 1 lần)."
+url: "{{baseUrl}}/auth/refresh"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "refresh_token": "{{refreshToken}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set("oldRefreshToken", pm.collectionVariables.get("refreshToken"));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Refresh token mới khác token cũ", () =>
+        pm.expect(res.refresh_token === pm.collectionVariables.get("oldRefreshToken")).to.eql(false));
+      pm.environment.set("userToken", res.access_token);
+      pm.collectionVariables.set("testToken", res.access_token);
+      pm.collectionVariables.set("refreshToken", res.refresh_token);
+    language: text/javascript
+order: 7000

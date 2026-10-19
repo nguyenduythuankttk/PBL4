@@ -15,7 +15,6 @@ const (
 	ProviderFacebook = "facebook"
 )
 
-// UserInfo là thông tin chung lấy được từ mọi provider
 type UserInfo struct {
 	ProviderUserID string
 	Email          string

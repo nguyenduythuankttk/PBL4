@@ -9,7 +9,6 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// Phải trùng với phiên bản API trong App settings → Advanced của app Facebook
 const facebookGraphVersion = "v26.0"
 
 const facebookUserURL = "https://graph.facebook.com/" + facebookGraphVersion +
@@ -55,14 +54,12 @@ func (f *Facebook) FetchUser(ctx context.Context, tok *oauth2.Token) (*UserInfo,
 	return &UserInfo{
 		ProviderUserID: raw.ID,
 		Email:          raw.Email,
-		// Facebook không trả cờ verified; Graph API chỉ trả email mà Facebook coi là hợp lệ.
 		EmailVerified: raw.Email != "",
 		UserName:      raw.Name,
 		AvatarURL:     raw.Picture.Data.URL,
 	}, nil
 }
 
-// appsecret_proof = HMAC-SHA256(access_token, app_secret), chứng minh request đến từ server có App Secret
 func (f *Facebook) appSecretProof(accessToken string) string {
 	mac := hmac.New(sha256.New, []byte(f.cfg.ClientSecret))
 	mac.Write([]byte(accessToken))

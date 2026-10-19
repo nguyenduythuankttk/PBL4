@@ -1,0 +1,15 @@
+$kind: http-request
+description: Công khai (app).
+url: "{{baseUrl}}/stores/{{storeId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("Đúng quán", () => pm.expect(res.store_id).to.eql(Number(pm.collectionVariables.get("storeId"))));
+      pm.test("Có is_open", () => pm.expect(res.is_open).to.be.a("boolean"));
+    language: text/javascript
+order: 1200

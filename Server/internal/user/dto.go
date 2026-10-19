@@ -13,8 +13,14 @@ type UpdateRequest struct {
 }
 
 type Profile struct {
-	Username string  `json:"username"`
-	Email    string  `json:"email"`
-	Phone    *string `json:"phone"`
-	Role     string  `json:"role"`
+	Username  string  `json:"username"`
+	Email     string  `json:"email"`
+	Phone     *string `json:"phone"`
+	AvatarURL *string `json:"avatar_url"`
+	Role      string  `json:"role"`
+}
+
+type PublicProfile struct {
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatar_url"`
 }

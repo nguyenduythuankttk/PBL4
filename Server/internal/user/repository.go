@@ -41,8 +41,6 @@ func (r *Repository) FindByEmail(email string) (*User, error) {
 	}
 	return &u, nil
 }
-// EmailTaken: email đã thuộc user khác chưa. Unscoped vì user đã xoá mềm vẫn giữ
-// email trong unique index, không kiểm tra thì insert sẽ lỗi trùng.
 func (r *Repository) EmailTaken(email string, exceptID uuid.UUID) (bool, error) {
 	var n int64
 	err := r.db.Unscoped().Model(&User{}).Where("email = ? AND user_id <> ?", email, exceptID).Count(&n).Error

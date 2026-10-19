@@ -1,0 +1,13 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/foods/{{foodId}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Đúng label", () => pm.expect(pm.response.json().label).to.eql(pm.collectionVariables.get("foodLabel")));
+    language: text/javascript
+order: 2000

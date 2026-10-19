@@ -1,0 +1,21 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/foods/{{foodId}}/images"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "url": "https://example.com/pho-3.jpg"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      const res = pm.response.json();
+      pm.test("Có image_id", () => pm.expect(res.image_id).to.be.a("number"));
+      pm.collectionVariables.set("imageId", res.image_id);
+    language: text/javascript
+order: 4000

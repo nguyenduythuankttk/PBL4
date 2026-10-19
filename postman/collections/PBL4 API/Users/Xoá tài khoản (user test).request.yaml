@@ -1,0 +1,14 @@
+$kind: http-request
+description: "Chỉ xoá user test do Auth/Đăng ký tạo (biến testToken)."
+url: "{{baseUrl}}/users/me"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{testToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 204 No Content", () => pm.response.to.have.status(204));
+    language: text/javascript
+order: 9000

@@ -4,21 +4,25 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
-	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 )
 
-func registerStore(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
-	repo := store.NewRepository(db)
-	svc := store.NewService(repo)
-	h := store.NewHandler(svc)
+func registerStore(api, admin *gin.RouterGroup, db *gorm.DB) {
+	h := store.NewHandler(store.NewService(store.NewRepository(db)))
 
-	stores := rg.Group("/stores")
+	pub := api.Group("/stores")
 	{
-		admin := stores.Group("", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
-		{
-			admin.POST("", h.CreateStore)
-		}
+		pub.GET("", h.ListStores)
+		pub.GET("/:id", h.GetStore)
+		pub.GET("/:id/images", h.ListImages)
+	}
+
+	stores := admin.Group("/stores")
+	{
+		stores.POST("", h.CreateStore)
+		stores.PATCH("/:id", h.UpdateStore)
+		stores.DELETE("/:id", h.DeleteStore)
+		stores.POST("/:id/images", h.AddImages)
+		stores.DELETE("/:id/images/:image_id", h.DeleteImage)
 	}
 }

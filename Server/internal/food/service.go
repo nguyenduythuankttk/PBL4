@@ -10,6 +10,8 @@ import (
 var (
 	ErrFoodNotFound  = errors.New("food not found")
 	ErrImageNotFound = errors.New("image not found")
+	ErrUnknownSize   = errors.New("unknown size")
+	ErrLastImage     = errors.New("cannot delete the last image of a food")
 )
 
 type Service struct{
@@ -24,6 +26,10 @@ func toResponse(f *Food) *Response {
 	for _, img := range f.Images {
 		urls = append(urls, img.URL)
 	}
+	sizes := make([]string, 0, len(f.Variants))
+	for _, v := range f.Variants {
+		sizes = append(sizes, v.SizeCode)
+	}
 	return &Response{
 		FoodID:      f.FoodID,
 		Name:        f.Name,
@@ -31,6 +37,7 @@ func toResponse(f *Food) *Response {
 		SearchKey:   f.SearchKey,
 		Description: f.Description,
 		ImageURLs:   urls,
+		Sizes:       sizes,
 	}
 }
 
@@ -43,7 +50,6 @@ func toImageResponse(img *FoodImage) *ImageResponse {
 	}
 }
 
-// find đổi lỗi của gorm thành lỗi của module để handler trả 404
 func (svc *Service) find(id uint) (*Food, error) {
 	f, err := svc.repo.FindByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -52,11 +58,14 @@ func (svc *Service) find(id uint) (*Food, error) {
 	return f, err
 }
 
-// label trùng -> gorm.ErrDuplicatedKey (main.go bật TranslateError) -> handler trả 409
 func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 	images := make([]FoodImage, 0, len(req.ImageURLs))
 	for i, url := range req.ImageURLs {
 		images = append(images, FoodImage{URL: url, IsCover: i == 0, SortOrder: i})
+	}
+	variants := make([]FoodVariant, 0, len(req.Sizes))
+	for _, code := range req.Sizes {
+		variants = append(variants, FoodVariant{SizeCode: code})
 	}
 	f := &Food{
 		Name:        req.Name,
@@ -64,11 +73,19 @@ func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 		SearchKey:   req.SearchKey,
 		Description: req.Description,
 		Images:      images,
+		Variants:    variants,
 	}
 	if err := svc.repo.Create(f); err != nil {
+		if errors.Is(err, gorm.ErrForeignKeyViolated) {
+			return nil, ErrUnknownSize
+		}
 		return nil, err
 	}
 	return toResponse(f), nil
+}
+
+func (svc *Service) ListSizes() ([]Size, error) {
+	return svc.repo.ListSizes()
 }
 
 func (svc *Service) GetFood(id uint) (*Response, error) {
@@ -97,14 +114,12 @@ func (svc *Service) UpdateFood(id uint, req *UpdateRequest) (*Response, error) {
 		f.Description = req.Description
 	}
 
-	// label trùng món khác -> gorm.ErrDuplicatedKey -> handler trả 409
 	if err := svc.repo.Update(f); err != nil {
 		return nil, err
 	}
 	return toResponse(f), nil
 }
 
-// Ảnh của món tự xoá theo nhờ khoá ngoài ON DELETE CASCADE (khai báo ở Food.Images)
 func (svc *Service) DeleteFood(id uint) error {
 	err := svc.repo.Delete(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -113,14 +128,35 @@ func (svc *Service) DeleteFood(id uint) error {
 	return err
 }
 
-// Ảnh mới xếp sau ảnh cuối; món chưa có ảnh thì ảnh này làm ảnh bìa
-func (svc *Service) AddPicture(foodID uint, uploaderID uuid.UUID, req *AddPictureRequest) (*ImageResponse, error) {
+func (svc *Service) ensureFood(foodID uint) error {
 	ok, err := svc.repo.FoodExist(foodID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrFoodNotFound
+	}
+	return nil
+}
+
+func (svc *Service) ListImages(foodID uint) ([]ImageResponse, error) {
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
+	}
+	images, err := svc.repo.ListImages(foodID)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, ErrFoodNotFound
+	res := make([]ImageResponse, len(images))
+	for i := range images {
+		res[i] = *toImageResponse(&images[i])
+	}
+	return res, nil
+}
+
+func (svc *Service) AddPicture(foodID uint, uploaderID uuid.UUID, req *AddPictureRequest) (*ImageResponse, error) {
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
 	}
 	count, maxSort, err := svc.repo.ImageStats(foodID)
 	if err != nil {

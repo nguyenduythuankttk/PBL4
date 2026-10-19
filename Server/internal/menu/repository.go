@@ -1,6 +1,9 @@
 package menu
 
-import "gorm.io/gorm"
+import (
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
 
 type Repository struct {
 	db *gorm.DB
@@ -10,22 +13,19 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// khoá chính gồm 3 cột nên mọi truy vấn 1 dòng đều cần đủ store_id, food_id, size
 const whereKey = "store_id = ? AND food_id = ? AND size = ?"
 
-// items: menu JOIN foods để có tên món. Mỗi lần gọi tạo query mới.
 func (r *Repository) items() *gorm.DB {
 	return r.db.Table("menus AS m").
 		Select("m.food_id, f.name AS food_name, m.size, m.price, m.is_available").
 		Joins("JOIN foods f ON f.food_id = m.food_id")
 }
 
-// Trùng (store, món, size) -> gorm.ErrDuplicatedKey
 func (r *Repository) Create(m *Menu) error {
-	return r.db.Create(m).Error
+	return r.db.Omit(clause.Associations).Create(m).Error
 }
 
-func (r *Repository) FindByID(storeID, foodID uint, size SizeEnum) (*Item, error) {
+func (r *Repository) FindByID(storeID, foodID uint, size string) (*Item, error) {
 	var it Item
 	err := r.items().Where("m.store_id = ? AND m.food_id = ? AND m.size = ?", storeID, foodID, size).Take(&it).Error
 	if err != nil {
@@ -34,8 +34,7 @@ func (r *Repository) FindByID(storeID, foodID uint, size SizeEnum) (*Item, error
 	return &it, nil
 }
 
-// find lấy nguyên dòng menus (không JOIN) để sửa rồi Save
-func (r *Repository) find(storeID, foodID uint, size SizeEnum) (*Menu, error) {
+func (r *Repository) find(storeID, foodID uint, size string) (*Menu, error) {
 	var m Menu
 	if err := r.db.Where(whereKey, storeID, foodID, size).First(&m).Error; err != nil {
 		return nil, err
@@ -43,19 +42,18 @@ func (r *Repository) find(storeID, foodID uint, size SizeEnum) (*Menu, error) {
 	return &m, nil
 }
 
-// List: toàn bộ menu của quán (thường ít dòng nên không phân trang), size theo thứ tự S, M, L
 func (r *Repository) List(storeID uint) ([]Item, error) {
 	var items []Item
-	err := r.items().Where("m.store_id = ?", storeID).
-		Order("f.name, FIELD(m.size, 'S', 'M', 'L')").Scan(&items).Error
+	err := r.items().Joins("JOIN sizes s ON s.code = m.size").Where("m.store_id = ?", storeID).
+		Order("f.name, s.sort_order").Scan(&items).Error
 	return items, err
 }
 
 func (r *Repository) Update(m *Menu) error {
-	return r.db.Save(m).Error
+	return r.db.Omit(clause.Associations).Save(m).Error
 }
 
-func (r *Repository) Delete(storeID, foodID uint, size SizeEnum) error {
+func (r *Repository) Delete(storeID, foodID uint, size string) error {
 	res := r.db.Where(whereKey, storeID, foodID, size).Delete(&Menu{})
 	if res.Error != nil {
 		return res.Error
@@ -64,4 +62,34 @@ func (r *Repository) Delete(storeID, foodID uint, size SizeEnum) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func DeleteOrphans(db *gorm.DB) (int64, error) {
+	m := db.Migrator()
+	if !m.HasTable(&Menu{}) {
+		return 0, nil
+	}
+	var deleted int64
+	for _, ref := range []struct{ field, column, table string }{
+		{"Store", "store_id", "stores"},
+		{"Food", "food_id", "foods"},
+	} {
+		if m.HasConstraint(&Menu{}, ref.field) {
+			continue
+		}
+		res := db.Exec("DELETE FROM menus WHERE " + ref.column + " NOT IN (SELECT " + ref.column + " FROM " + ref.table + ")")
+		if res.Error != nil {
+			return deleted, res.Error
+		}
+		deleted += res.RowsAffected
+	}
+	return deleted, nil
+}
+
+func BackfillVariants(db *gorm.DB) error {
+	m := db.Migrator()
+	if !m.HasTable(&Menu{}) || m.HasConstraint(&Menu{}, "Variant") {
+		return nil
+	}
+	return db.Exec("INSERT IGNORE INTO food_variants (food_id, size) SELECT DISTINCT food_id, size FROM menus").Error
 }

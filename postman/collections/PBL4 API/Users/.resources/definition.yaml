@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  Dùng userToken (do Auth/Đăng ký hoặc Đăng nhập tự lưu). Muốn test tài khoản Google/Facebook của mình thì dán access_token vào userToken.
+
+  Request Xoá tài khoản chỉ dùng testToken (user test do Đăng ký tạo), không đụng tới tài khoản thật.
+order: 1700

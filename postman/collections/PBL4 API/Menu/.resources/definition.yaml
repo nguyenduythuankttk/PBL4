@@ -1,0 +1,3 @@
+$kind: collection
+description: "Cần storeId: chạy Stores/Tạo quán trước. Folder này tự tạo 1 món riêng ở request đầu và xoá ở request cuối."
+order: 4000

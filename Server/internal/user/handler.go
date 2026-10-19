@@ -19,15 +19,6 @@ func NewHandler(svc *Service) *Handler {
 }
 
 
-func currentUserID(c *gin.Context) (uuid.UUID, bool) {
-	v, ok := c.Get(middleware.ContextUserID)
-	if !ok {
-		return uuid.Nil, false
-	}
-	id, ok := v.(uuid.UUID)
-	return id, ok
-}
-
 func respondError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
@@ -44,7 +35,7 @@ func (h *Handler) GetProfile(c *gin.Context) {
 		return
 	}
 
-	p, err := h.svc.GetProfile(id)
+	p, err := h.svc.GetPublicProfile(id)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -53,7 +44,7 @@ func (h *Handler) GetProfile(c *gin.Context) {
 }
 
 func (h *Handler) GetMe(c *gin.Context) {
-	id, ok := currentUserID(c)
+	id, ok := middleware.UserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
@@ -67,7 +58,7 @@ func (h *Handler) GetMe(c *gin.Context) {
 	c.JSON(http.StatusOK, p)
 }
 func (h *Handler) UpdateMe(c *gin.Context) {
-	id, ok := currentUserID(c)
+	id, ok := middleware.UserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
@@ -88,7 +79,7 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 }
 
 func (h *Handler) DeleteMe(c *gin.Context) {
-	id, ok := currentUserID(c)
+	id, ok := middleware.UserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return

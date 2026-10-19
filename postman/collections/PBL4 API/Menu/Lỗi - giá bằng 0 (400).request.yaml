@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/admin/stores/{{storeId}}/menu"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "food_id": {{menuFoodId}},
+      "size": "L",
+      "price": 0
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 400 Bad Request", () => pm.response.to.have.status(400));
+    language: text/javascript
+order: 8000

@@ -1,0 +1,25 @@
+$kind: http-request
+description: Tạo quán riêng để xoá, giữ nguyên storeId cho các request của Menu.
+url: "{{baseUrl}}/admin/stores"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Quán để xoá",
+      "address": "2 Lê Duẩn, Đà Nẵng",
+      "latitude": 16.0544,
+      "longitude": 108.2022,
+      "open_time": "06:00",
+      "close_time": "22:00",
+      "image_urls": ["https://example.com/xoa.jpg"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 201 Created", () => pm.response.to.have.status(201));
+      pm.collectionVariables.set("deleteStoreId", pm.response.json().store_id);
+    language: text/javascript
+order: 9000

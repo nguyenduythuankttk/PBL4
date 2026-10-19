@@ -1,0 +1,27 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "123456"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 200 OK", () => pm.response.to.have.status(200));
+      const res = pm.response.json();
+      pm.test("token_type là Bearer", () => pm.expect(res.token_type).to.eql("Bearer"));
+      pm.test("expires_in > 0", () => pm.expect(res.expires_in).to.be.above(0));
+      pm.environment.set("userToken", res.access_token);
+      pm.collectionVariables.set("testToken", res.access_token);
+      pm.collectionVariables.set("refreshToken", res.refresh_token);
+    language: text/javascript
+order: 5000

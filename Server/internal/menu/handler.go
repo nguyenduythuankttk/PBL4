@@ -35,18 +35,16 @@ func respondError(c *gin.Context, err error) {
 	}
 }
 
-// key đọc 3 phần của khoá chính trên đường dẫn: /stores/:id/menu/:food_id/:size
-func key(c *gin.Context) (storeID, foodID uint, size SizeEnum, ok bool) {
+func key(c *gin.Context) (storeID, foodID uint, size string, ok bool) {
 	if storeID, ok = httpx.ParseID(c, "id"); !ok {
 		return
 	}
 	if foodID, ok = httpx.ParseID(c, "food_id"); !ok {
 		return
 	}
-	return storeID, foodID, SizeEnum(c.Param("size")), true
+	return storeID, foodID, c.Param("size"), true
 }
 
-// POST /stores/:id/menu  (admin)
 func (h *Handler) Create(c *gin.Context) {
 	storeID, ok := httpx.ParseID(c, "id")
 	if !ok {
@@ -65,7 +63,6 @@ func (h *Handler) Create(c *gin.Context) {
 	c.JSON(http.StatusCreated, res)
 }
 
-// GET /stores/:id/menu/:food_id/:size
 func (h *Handler) Get(c *gin.Context) {
 	storeID, foodID, size, ok := key(c)
 	if !ok {
@@ -79,7 +76,6 @@ func (h *Handler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// GET /stores/:id/menu
 func (h *Handler) List(c *gin.Context) {
 	storeID, ok := httpx.ParseID(c, "id")
 	if !ok {
@@ -93,7 +89,6 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// PATCH /stores/:id/menu/:food_id/:size  (admin)
 func (h *Handler) Update(c *gin.Context) {
 	storeID, foodID, size, ok := key(c)
 	if !ok {
@@ -112,7 +107,6 @@ func (h *Handler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// DELETE /stores/:id/menu/:food_id/:size  (admin)
 func (h *Handler) Delete(c *gin.Context) {
 	storeID, foodID, size, ok := key(c)
 	if !ok {

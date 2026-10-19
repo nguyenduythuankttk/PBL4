@@ -3,7 +3,7 @@ package store
 import "github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
 
 type CreateRequest struct {
-	PlaceID   *string      `json:"place_id"`
+	PlaceID   *string      `json:"place_id"   binding:"omitempty,max=255"`
 	Name      string       `json:"name"       binding:"required,max=255"`
 	Address   string       `json:"address"    binding:"required,max=255"`
 	Phone     *string      `json:"phone"      binding:"omitempty,max=20"`
@@ -25,14 +25,14 @@ type Response struct {
 	Longitude   float64     `json:"longitude"`
 	OpenTime    clock.Clock `json:"open_time"`
 	CloseTime   clock.Clock `json:"close_time"`
-	IsOpen      bool
+	IsOpen      bool        `json:"is_open"`
 	Rating      float64 `json:"rating"`
 	RatingCount int     `json:"rating_count"`
 }
 type UpdateRequest struct {
-	PlaceID   *string      `json:"place_id"`
-	Name      *string      `json:"name" binding:"omitempty,max=255"`
-	Address   *string      `json:"address" binding:"omitempty,max=255"`
+	PlaceID   *string      `json:"place_id" binding:"omitempty,max=255"`
+	Name      *string      `json:"name" binding:"omitempty,min=1,max=255"`
+	Address   *string      `json:"address" binding:"omitempty,min=1,max=255"`
 	Phone     *string      `json:"phone" binding:"omitempty,max=20"`
 	Latitude  *float64     `json:"latitude" binding:"omitempty,latitude" `
 	Longitude *float64     `json:"longitude" binding:"omitempty,longitude"`
