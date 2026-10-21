@@ -1,0 +1,18 @@
+5 món yếu nhất:
+  Hu tieu               68.4%
+  Banh canh             75.3%
+  Bun mam               75.3%
+  Banh duc              75.8%
+  Banh bot loc          76.7%
+10 cặp nhầm nhiều nhất (thật → đoán):
+    9  Pho → Hu tieu
+    8  Hu tieu → Banh canh
+    8  Bun rieu → Bun bo Hue
+    8  Banh tet → Banh chung
+    7  Hu tieu → Pho
+    7  Bun rieu → Canh chua
+    7  Bun bo Hue → Pho
+    7  Banh canh → Hu tieu
+    6  Bun mam → Bun bo Hue
+    6  Bun bo Hue → Bun rieu
+Tự tin TB khi đúng 94.4% | khi sai 68.6% | sai mà tự tin ≥80%: 123

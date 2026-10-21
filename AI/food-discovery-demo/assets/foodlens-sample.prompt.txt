@@ -1,0 +1,7 @@
+FoodLens sample image
+File: foodlens-sample.png
+Created with the built-in imagegen tool. No reference images were supplied.
+Used as an illustrative sample, not as evidence of a recognition model's accuracy.
+
+Prompt:
+Use case: photorealistic-natural. Asset type: original sample food photograph for the FoodLens web app. Create a new landscape 3:2 food photograph of a single Japanese grilled eel rice bowl (unadon): glossy caramel-brown grilled eel slices neatly arranged over white rice, a few sesame seeds and finely sliced scallions, simple dark green ceramic bowl on a warm ivory table. The whole bowl is centered with generous margins, viewed from a natural 45-degree overhead angle, soft daylight, appetizing realistic food texture, clean uncluttered background. No text, labels, bounding boxes, logos, watermarks, people, collage, or interface. This is a brand-new image, use no reference images.

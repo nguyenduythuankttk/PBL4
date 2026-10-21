@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#205747">
+  <title>FoodLens — Nhận diện món ăn & tìm quán</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.FOOD_DEMO_CONFIG = {
+      samples: [{ id: 'foodlens-eel', dish: 'Cơm lươn', label: 'Cơm lươn · ảnh mẫu FoodLens', image: 'assets/foodlens-sample.png', resultImage: 'assets/foodlens-sample.png', confidence: 0.92 }],
+      location: { label: 'Điểm đặt ESP32 · vị trí minh họa', lat: 10.7756, lng: 106.7004 },
+      camera: {
+        baseUrl: 'http://192.168.1.14',
+        streamUrl: 'http://192.168.1.14:81/stream'
+      }
+    };
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-7 5 8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="m3 9 2-6h14l2 6M3 9v3a3 3 0 0 0 5 2 3 3 0 0 0 4 0 3 3 0 0 0 4 0 3 3 0 0 0 5-2V9H3m2 6v6h14v-6M10 21v-6h4v6"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="FoodLens trang nhận diện"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="5"/><path d="M3 6v8m3-8v8M3 10h3m-1.5 4v12M28 6v20m0-20c-4 3-4 8 0 10"/></svg></span><span>Food<span class="brand-accent">Lens</span><small>Nhận diện & khám phá</small></span></a>
+      <nav class="header-nav" aria-label="Điều hướng chính"><a href="#workspace" class="nav-current">Nhận diện</a><button id="history-open" type="button"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Lịch sử</button></nav>
+      <button id="login-open" type="button" class="button button-outline button-account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span id="user-label">Đăng nhập demo</span></button>
+    </div>
+  </header>
+  <main class="main-container" id="workspace">
+    <div class="page-heading"><div><p class="eyebrow">TỪ MÓN ĂN ĐẾN QUÁN YÊU THÍCH</p><h1>Nhận diện món ăn</h1><p>Chọn một ảnh, khám phá món ăn và tìm quán phù hợp quanh bạn.</p></div><div class="location-badge"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><div><strong>Vị trí của camera</strong><span>dùng chung với người dùng</span></div></div></div>
+    <div class="workspace-grid">
+      <section class="panel input-panel" aria-labelledby="input-title">
+        <div class="panel-heading"><div class="step-badge">01</div><h2 id="input-title">Chọn nguồn ảnh</h2><span class="panel-small">Ảnh đầu vào</span></div>
+        <div class="source-switch" role="group" aria-label="Nguồn ảnh"><button id="source-upload" type="button" class="active" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Tải ảnh từ thiết bị</button><button id="source-camera" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Camera ESP32</button></div>
+        <div id="upload-panel">
+          <div class="photo-stage">
+            <img id="upload-preview" src="assets/foodlens-sample.png" alt="Ảnh món ăn được chọn để xem thử" hidden>
+            <div id="upload-empty" class="upload-empty"><div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg></div><strong>Thêm ảnh món ăn của bạn</strong><span>Kéo thả vào đây hoặc chọn từ thiết bị</span><small>JPG, PNG, GIF, WebP · tối đa 8 MB</small></div>
+            <span class="photo-caption" id="upload-meta">Ảnh mẫu FoodLens</span>
+          </div>
+          <div class="photo-description"><span id="upload-name">Chưa chọn ảnh</span><span class="private-label">Ảnh giữ trên thiết bị</span></div>
+          <input type="file" id="file-input" class="file-input" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="file-error">
+          <div class="input-actions"><label for="file-input" class="button button-outline"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Chọn ảnh</label><button id="sample-select" class="button button-soft" type="button">Dùng ảnh mẫu</button><button id="detect-btn" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg>Nhận diện thử</button></div>
+          <p id="file-error" class="error-message" role="alert" hidden></p>
+        </div>
+        <div id="camera-panel" hidden>
+          <div class="camera-toolbar"><span class="camera-status"><span class="live-dot" id="camera-live-dot"></span><span id="camera-status" role="status">Chưa kết nối ESP32</span></span><a id="camera-device-link" class="camera-simulation" href="http://192.168.1.14" target="_blank" rel="noopener noreferrer">Mở trang ESP32 ↗</a></div>
+          <div class="photo-stage camera-stage" id="camera-frame"><img id="camera-image" alt="Hình ảnh trực tiếp từ ESP32" hidden><div id="camera-placeholder" class="camera-placeholder">Nhấn “Kết nối ESP32” để xem camera.</div><div class="viewfinder" aria-hidden="true" hidden></div><span class="camera-timestamp" id="camera-timestamp">--:--:--</span><span class="camera-frame-label">CAM 01 · ESP32</span></div>
+          <p id="camera-error" class="error-message" role="alert" hidden></p>
+          <div class="input-actions"><button id="camera-connect" type="button" class="button button-outline">Kết nối ESP32</button><button id="camera-toggle" type="button" class="button button-soft" disabled>Tạm dừng stream</button><button id="camera-capture" type="button" class="button button-primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Chụp & nhận diện thử</button></div>
+          <div class="auto-capture"><label for="capture-interval">Chụp tự động mỗi <select id="capture-interval"><option value="3">3 giây</option><option value="5" selected>5 giây</option><option value="10">10 giây</option></select></label><button id="camera-auto" type="button" class="button button-outline" disabled>Bắt đầu tự động</button></div>
+          <div class="camera-bottom"><span id="camera-count">Đã chụp: 0 ảnh</span><span id="capture-next">Tự động đang tắt</span></div>
+        </div>
+      </section>
+      <section class="panel result-panel" aria-labelledby="result-title">
+        <div class="panel-heading"><div class="step-badge">02</div><h2 id="result-title">Kết quả nhận diện</h2><span id="result-status" class="status-pill">Sẵn sàng</span></div>
+        <div id="result-empty" class="result-empty"><div class="scan-illustration" aria-hidden="true"><svg class="icon"><use href="#i-scan"/></svg></div><h3>Khám phá món ăn trong ảnh</h3><p>Chọn ảnh hoặc chụp từ camera rồi nhấn nhận diện. Kết quả và quán gợi ý sẽ hiện ngay tại đây.</p><div class="public-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Xem kết quả và quán gợi ý không cần đăng nhập</div></div>
+        <div id="progress-panel" class="progress-panel" hidden aria-live="polite"><div class="processing-ring" aria-hidden="true"></div><h3 id="progress-label">Đang chuẩn bị ảnh…</h3><p>Đang chạy luồng nhận diện minh họa</p><div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div></div>
+        <div id="result-content" hidden>
+          <div class="result-photo"><img id="result-image" src="assets/foodlens-sample.png" alt="Ảnh kết quả nhận diện minh họa"><span class="result-image-tag">KẾT QUẢ MINH HỌA</span></div>
+          <div class="dish-result"><div><span class="result-label">Món ăn nhận diện</span><h3 id="dish-name" class="dish-name" aria-live="polite">Cơm lươn</h3></div><div class="confidence-box"><strong id="confidence">92%</strong><span>Độ tin cậy mẫu</span></div></div>
+          <div class="result-metadata"><span id="result-source">Nguồn: ảnh mẫu</span><span id="result-time">--:--:--</span></div>
+          <button id="save-result" type="button" class="button button-outline save-button"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>Lưu vào lịch sử</button>
+        </div>
+      </section>
+    </div>
+    <section class="recommendations-section" aria-labelledby="restaurants-title">
+      <div class="recommendations-heading"><div><p class="eyebrow">03 · KHÁM PHÁ QUANH BẠN</p><h2 id="restaurants-title">Quán ăn gợi ý</h2><p id="restaurant-summary">Nhận diện một món ăn để xem các quán có thể phù hợp.</p></div><span class="sample-data-tag">Quán & đánh giá minh họa</span></div>
+      <div class="recommendation-toolbar" id="restaurant-filters"><div class="filter-group"><label for="radius-filter">Khoảng cách</label><select id="radius-filter"><option value="1">Trong 1 km</option><option value="3" selected>Trong 3 km</option><option value="5">Trong 5 km</option></select></div><div class="filter-group"><label for="stars-filter">Đánh giá tối thiểu</label><select id="stars-filter"><option value="4" selected>★ 4.0 trở lên</option><option value="4.5">★ 4.5 trở lên</option><option value="4.8">★ 4.8 trở lên</option></select></div><div class="filter-group"><label for="sort-filter">Sắp xếp</label><select id="sort-filter"><option value="recommended">Phù hợp nhất</option><option value="rating">Đánh giá cao</option><option value="distance">Gần nhất</option></select></div><span class="recommendations-status" id="recommendations-status">Không cần tài khoản để xem</span></div>
+      <div id="restaurant-empty" class="restaurant-empty"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg><div><strong>Quán phù hợp sẽ xuất hiện ở đây</strong><p>Thử ảnh mẫu để trải nghiệm toàn bộ luồng.</p></div></div>
+      <div id="restaurant-list" class="restaurant-grid" aria-live="polite"></div>
+    </section>
+    <footer class="site-footer"><span class="brand-footer">FoodLens</span></footer>
+  </main>
+  <dialog id="auth-dialog" class="app-dialog auth-dialog" aria-labelledby="auth-title"><button id="auth-close" class="dialog-close" type="button" aria-label="Đóng đăng nhập"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><div class="dialog-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg></div><p class="eyebrow">CHỈ ĐỂ LƯU VÀ XEM LẠI</p><h2 id="auth-title">Vào tài khoản demo</h2><p>Thử lưu ảnh và xem lịch sử riêng theo tên tài khoản trên trình duyệt này.</p><form id="auth-form"><label for="name-input">Tên hiển thị</label><input type="text" id="name-input" placeholder="Ví dụ: Linh" required maxlength="30" autocomplete="off"><button id="auth-submit" type="submit" class="button button-primary">Vào tài khoản demo<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></form><p class="dialog-footnote">Đăng nhập được mô phỏng, không có mật khẩu hay bảo mật tài khoản thật. Xem món ăn và quán gợi ý luôn miễn đăng nhập.</p></dialog>
+  <dialog id="history-dialog" class="app-dialog history-dialog" aria-labelledby="history-title"><button id="history-close" class="dialog-close" type="button" aria-label="Đóng lịch sử"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><p class="eyebrow">NHỮNG MÓN ĐÃ KHÁM PHÁ</p><h2 id="history-title">Lịch sử của bạn</h2><p>Chỉ có ảnh bạn chủ động lưu. Lịch sử demo nằm trên trình duyệt này.</p><div id="history-empty" class="history-empty"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><strong>Bạn chưa lưu kết quả nào</strong><span>Nhận diện một ảnh rồi chọn “Lưu vào lịch sử”.</span></div><div id="history-list" class="history-list"></div></dialog>
+  <dialog id="detail-dialog" class="app-dialog detail-dialog" aria-label="Chi tiết kết quả đã lưu"><button id="detail-close" class="dialog-close" type="button" aria-label="Đóng chi tiết"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><div id="detail-content"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

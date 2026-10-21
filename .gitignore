@@ -6,3 +6,9 @@ postman/environments/*.environment.json
 .playwright-cli/
 .agents/
 .claude
+
+# AI model (lay tu GitHub Releases / Drive)
+*.onnx
+*.pth
+*.zip
+__pycache__/
