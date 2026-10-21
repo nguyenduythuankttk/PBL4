@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Mail, Phone, Save, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
+import { Camera, Mail, Phone, Save, ShieldCheck } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { IMAGE_TYPES, imageFilesError } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { queryKeys } from '../api/queryKeys'
 import type { Profile, UpdateProfileInput } from '../api/types'
-import { updateMe } from '../api/users'
+import { updateAvatar, updateMe } from '../api/users'
 import { useMe } from '../auth/useMe'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
@@ -27,10 +28,6 @@ const profileSchema = z.object({
     .string()
     .trim()
     .refine((v) => !v || E164_RE.test(v), 'Dùng định dạng quốc tế, ví dụ +84901234567'),
-  avatar_url: z
-    .string()
-    .trim()
-    .refine((v) => !v || z.httpUrl().safeParse(v).success, 'URL ảnh không hợp lệ'),
 })
 type ProfileValues = z.infer<typeof profileSchema>
 
@@ -38,7 +35,6 @@ const toValues = (p: Profile): ProfileValues => ({
   username: p.username,
   email: p.email,
   phone: p.phone ?? '',
-  avatar_url: p.avatar_url ?? '',
 })
 
 export function ProfilePage() {
@@ -62,6 +58,7 @@ export function ProfilePage() {
           <Card>
             <CardBody className="flex flex-col items-center text-center">
               <Avatar name={me.username} url={me.avatar_url} className="size-20 text-xl" />
+              <AvatarUpload />
               <p className="mt-4 font-display text-xl font-extrabold text-fg">{me.username}</p>
               <Badge tone="primary" className="mt-2">
                 <ShieldCheck className="size-3.5" aria-hidden /> {me.role === 'admin' ? 'Quản trị viên' : me.role}
@@ -89,6 +86,44 @@ export function ProfilePage() {
   )
 }
 
+/** Ảnh đại diện: gửi file lên PUT /users/me/avatar, server tải lên R2 rồi lưu link */
+function AvatarUpload() {
+  const queryClient = useQueryClient()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const upload = useMutation({
+    mutationFn: updateAvatar,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.me, updated)
+      toast.success('Đã cập nhật ảnh đại diện')
+    },
+    onError: (err) => setError(errorMessage(err)),
+  })
+
+  const onFile = (list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (fileInput.current) fileInput.current.value = ''
+    if (!files.length) return
+    const invalid = imageFilesError(files, 1)
+    setError(invalid)
+    if (!invalid) upload.mutate(files[0])
+  }
+
+  return (
+    <>
+      <input ref={fileInput} type="file" accept={IMAGE_TYPES.join(',')} hidden onChange={(e) => onFile(e.target.files)} />
+      <Button size="sm" className="mt-3" loading={upload.isPending} icon={<Camera />} onClick={() => fileInput.current?.click()}>
+        Đổi ảnh đại diện
+      </Button>
+      {error && (
+        <p className="mt-2 text-xs font-medium text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  )
+}
+
 function ProfileForm({ profile }: { profile: Profile }) {
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
@@ -109,7 +144,6 @@ function ProfileForm({ profile }: { profile: Profile }) {
     if (v.username !== original.username) input.username = v.username
     if (v.email !== original.email) input.email = v.email
     if (v.phone && v.phone !== original.phone) input.phone = v.phone
-    if (v.avatar_url && v.avatar_url !== original.avatar_url) input.avatar_url = v.avatar_url
     if (!Object.keys(input).length) {
       toast.info('Không có thay đổi nào để lưu')
       return
@@ -144,12 +178,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
             >
               <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="+84…" {...register('phone')} />
             </Field>
-            <Field id="profile-avatar" label="URL ảnh đại diện" error={errors.avatar_url?.message}>
-              <Input type="url" inputMode="url" placeholder="https://…" {...register('avatar_url')} />
-            </Field>
           </div>
           <p className="text-xs text-muted">
-            Backend hiện không hỗ trợ xoá số điện thoại hoặc ảnh đại diện đã lưu: để trống ô sẽ giữ nguyên giá trị cũ.
+            Backend hiện không hỗ trợ xoá số điện thoại đã lưu: để trống ô sẽ giữ nguyên giá trị cũ.
           </p>
           <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Button onClick={() => reset(toValues(profile))} disabled={!isDirty || isSubmitting}>

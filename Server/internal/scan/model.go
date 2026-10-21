@@ -14,9 +14,11 @@ const (
 )
 
 type Scan struct {
-	ScanID          uint      `gorm:"primaryKey"`
-	UserID          uuid.UUID `gorm:"type:char(36);not null;index"`
-	DeviceID        *uint
+	ScanID uint `gorm:"primaryKey"`
+	// người sở hữu scan: user upload từ app, hoặc chủ thiết bị nếu ảnh chụp từ ESP32
+	UserID uuid.UUID `gorm:"type:char(36);not null;index"`
+	// thiết bị đã chụp (nil nếu upload từ app). Thành viên của thiết bị xem được scan này.
+	DeviceID        *uint      `gorm:"index"`
 	ImageURL        string     `gorm:"type:varchar(512);not null" validate:"required,url"`
 	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload"`
 	Latitude        *float64   `validate:"omitempty,latitude"`

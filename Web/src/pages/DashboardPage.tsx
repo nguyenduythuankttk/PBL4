@@ -3,6 +3,7 @@ import { ChevronRight, Soup, Store, UtensilsCrossed } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '../api/errors'
+import { listFoods } from '../api/foods'
 import { queryKeys } from '../api/queryKeys'
 import { listStores } from '../api/stores'
 import { useAuth } from '../auth/AuthContext'
@@ -14,10 +15,8 @@ import { Field, Input } from '../components/ui/Field'
 import { env } from '../config/env'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useHealth } from '../hooks/useHealth'
-import { recentFoodIds } from '../lib/browserIndex'
 import { cn } from '../lib/cn'
 import { formatTime } from '../lib/format'
-import { useLocalStore } from '../lib/localStore'
 import { parsePositiveInt } from '../lib/validators'
 
 const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -125,18 +124,22 @@ function StoresMetric() {
 }
 
 function FoodsMetric() {
-  const ids = useLocalStore(recentFoodIds)
+  const query = { page: 1, size: 1 }
+  const { data, error, isPending } = useQuery({
+    queryKey: queryKeys.foods(query),
+    queryFn: ({ signal }) => listFoods(query, signal),
+  })
   return (
     <Metric
-      label="Món ăn đã mở"
-      sub="Lưu trên trình duyệt này, vì backend chưa có API danh sách món."
+      label="Món ăn"
+      sub={error ? <span className="text-danger">{errorMessage(error)}</span> : 'Đang có trong hệ thống'}
       footer={
         <Link to="/foods" viewTransition className={linkCls}>
           Mở danh sách món
         </Link>
       }
     >
-      {ids.length} món
+      {isPending ? <Skeleton className="h-8 w-16" /> : error ? '—' : `${data?.total ?? 0} món`}
     </Metric>
   )
 }

@@ -18,7 +18,6 @@ const (
 	cookieVerifier = "oauth_verifier_"
 	cookieMaxAge   = 10 * 60
 
-	
 	frontendCallbackPath = "/auth/callback"
 	frontendLoginPath    = "/login"
 )
@@ -26,11 +25,14 @@ const (
 type Handler struct {
 	svc          *Service
 	frontendURL  string
+	mobileURL    string
 	secureCookie bool
+	flows        *mobileFlows
 }
 
-func NewHandler(svc *Service, frontendURL string, secureCookie bool) *Handler {
-	return &Handler{svc: svc, frontendURL: frontendURL, secureCookie: secureCookie}
+func NewHandler(svc *Service, frontendURL, mobileURL string, secureCookie bool) *Handler {
+	return &Handler{svc: svc, frontendURL: frontendURL, mobileURL: mobileURL, secureCookie: secureCookie,
+		flows: &mobileFlows{m: map[string]mobileFlow{}}}
 }
 
 func respondError(c *gin.Context, err error) {
@@ -41,15 +43,28 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
-	case errors.Is(err, ErrPasswordTooLong):
+	case errors.Is(err, ErrPasswordTooLong), errors.Is(err, ErrInvalidOTP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrOTPTooSoon):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
 	default:
 		log.Printf("auth: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}
 }
 
-
+func (h *Handler) SendRegisterOTP(c *gin.Context) {
+	var req SendOTPRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.svc.SendRegisterOTP(req.Email); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
 
 func (h *Handler) Register(c *gin.Context) {
 	var req RegisterRequest
@@ -111,9 +126,18 @@ func (h *Handler) OAuthLogin(c *gin.Context) {
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 
+	challenge := c.Query("app_challenge")
 	authURL, err := h.svc.OAuthURL(provider, state, verifier)
 	if err != nil {
+		if challenge != "" {
+			h.redirectMobile(c, url.Values{"error": {errorCode(err)}})
+			return
+		}
 		h.redirectError(c, errorCode(err))
+		return
+	}
+	if challenge != "" {
+		h.mobileLogin(c, state, verifier, challenge, authURL)
 		return
 	}
 	h.setCookie(c, cookieState+provider, state, cookieMaxAge)
@@ -123,25 +147,36 @@ func (h *Handler) OAuthLogin(c *gin.Context) {
 
 func (h *Handler) OAuthCallback(c *gin.Context) {
 	provider := c.Param("provider")
-	savedState, _ := c.Cookie(cookieState + provider)
-	verifier, _ := c.Cookie(cookieVerifier + provider)
-	h.setCookie(c, cookieState+provider, "", -1)
-	h.setCookie(c, cookieVerifier+provider, "", -1)
+	code, state := c.Query("code"), c.Query("state")
+	flow, mobile := h.flows.take("s:" + state)
+	fail := h.redirectError
+	savedState, verifier := state, flow.verifier
+	if mobile {
+		fail = func(c *gin.Context, code string) { h.redirectMobile(c, url.Values{"error": {code}}) }
+	} else {
+		savedState, _ = c.Cookie(cookieState + provider)
+		verifier, _ = c.Cookie(cookieVerifier + provider)
+		h.setCookie(c, cookieState+provider, "", -1)
+		h.setCookie(c, cookieVerifier+provider, "", -1)
+	}
 
 	if c.Query("error") != "" {
-		h.redirectError(c, "access_denied")
+		fail(c, "access_denied")
 		return
 	}
-	code, state := c.Query("code"), c.Query("state")
 	if code == "" || state == "" || savedState == "" || verifier == "" || state != savedState {
-		h.redirectError(c, "invalid_state")
+		fail(c, "invalid_state")
 		return
 	}
 
 	res, err := h.svc.OAuthCallback(c.Request.Context(), provider, code, verifier)
 	if err != nil {
 		log.Printf("oauth callback %s: %v", provider, err)
-		h.redirectError(c, errorCode(err))
+		fail(c, errorCode(err))
+		return
+	}
+	if mobile {
+		h.mobileCallback(c, flow, res)
 		return
 	}
 

@@ -4,6 +4,7 @@ description: |-
   Route /admin/* dành cho web admin (cần token role admin), các route còn lại dành cho app.
   Token admin (biến token): cd Server && go run ./cmd/devtoken
   Token user thường (biến userToken): request Auth/Đăng ký hoặc Auth/Đăng nhập tự lưu.
+  Đăng ký cần OTP: chạy Auth/Gửi OTP đăng ký, lấy mã (email hoặc log server khi chưa có SMTP) gán vào biến otp.
   Chạy cả collection bằng Run collection theo đúng thứ tự: Health → Auth → Users → Stores → Foods → Menu.
 variables:
   placeId: ""
@@ -11,6 +12,7 @@ variables:
   storeImageId: ""
   deleteStoreId: ""
   email: ""
+  otp: ""
   testToken: ""
   refreshToken: ""
   oldRefreshToken: ""

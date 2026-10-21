@@ -254,6 +254,7 @@ dialog[open]::backdrop {
 ::view-transition-group(nav-home),
 ::view-transition-group(nav-foods),
 ::view-transition-group(nav-stores),
+::view-transition-group(nav-devices),
 ::view-transition-group(nav-profile) {
   z-index: 1;
 }

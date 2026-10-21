@@ -19,6 +19,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { parsePositiveInt } from '../../lib/validators'
 import { OpenBadge, OpeningHours, Rating } from './storeStatus'
+import { StoreSuggestions } from './StoreSuggestions'
 
 const PAGE_SIZE = 10 // backend cho tối đa 30
 
@@ -99,6 +100,8 @@ export function StoresPage() {
           </ButtonLink>
         }
       />
+
+      <StoreSuggestions />
 
       <Card>
         <div className="flex flex-col gap-3 p-4 sm:px-6 sm:py-5 sm:flex-row sm:items-center sm:justify-between">

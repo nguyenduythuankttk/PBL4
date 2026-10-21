@@ -7,18 +7,20 @@ import (
 	"gorm.io/gorm"
 	"github.com/gin-gonic/gin"
 
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 type Handler struct{
 	svc *Service
+	images *upload.Uploader
 }
-func NewHandler(svc *Service) (*Handler){
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, images *upload.Uploader) (*Handler){
+	return &Handler{svc: svc, images: images}
 }
 func respondError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ErrStoreNotFound), errors.Is(err, ErrImageNotFound):
+	case errors.Is(err, ErrStoreNotFound), errors.Is(err, ErrImageNotFound), errors.Is(err, ErrSuggestionNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		c.JSON(http.StatusConflict, gin.H{"error": "place_id already exists"})
@@ -121,13 +123,21 @@ func (h *Handler) AddImages(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
+	// JSON {"urls"} hoặc multipart field "image" (tối đa 10 file): server tự đẩy lên R2 rồi lưu link
 	var req AddImagesRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if upload.IsMultipart(c) {
+		if req.URLs, ok = h.images.Images(c, 10); !ok {
+			return
+		}
+	} else if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	res, err := h.svc.AddImages(id, uploaderID, &req)
 	if err != nil {
+		if upload.IsMultipart(c) {
+			h.images.Discard(c, req.URLs)
+		}
 		respondError(c, err)
 		return
 	}

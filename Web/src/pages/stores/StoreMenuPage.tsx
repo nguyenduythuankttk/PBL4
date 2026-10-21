@@ -7,7 +7,7 @@ import { errorMessage, isApiError } from '../../api/errors'
 import { deleteMenuItem, listMenu, updateMenuItem } from '../../api/menu'
 import { queryKeys } from '../../api/queryKeys'
 import { getStore } from '../../api/stores'
-import { MENU_SIZES, type MenuItem, type MenuSize } from '../../api/types'
+import type { MenuItem, MenuSize } from '../../api/types'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
@@ -86,6 +86,7 @@ function StoreMenu({ storeId }: { storeId: number }) {
     },
     onSuccess: (updated) => {
       queryClient.setQueryData<MenuItem[]>(menuKey, (list) => list?.map((m) => (sameRow(m, updated) ? updated : m)))
+      queryClient.setQueryData(queryKeys.menuItem(storeId, updated.food_id, updated.size), updated)
       toast.success(
         updated.is_available
           ? `Đã mở bán “${updated.food_name}” (${updated.size})`
@@ -232,7 +233,7 @@ function StoreMenu({ storeId }: { storeId: number }) {
               className="sm:w-36"
             >
               <option value="all">Tất cả size</option>
-              {MENU_SIZES.map((s) => (
+              {[...new Set(items.map((item) => item.size))].sort().map((s) => (
                 <option key={s} value={s}>
                   Size {s}
                 </option>

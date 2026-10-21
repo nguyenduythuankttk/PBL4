@@ -4,10 +4,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { errorMessage, isApiError } from '../../api/errors'
-import { addFoodImage, deleteFood, deleteFoodImage, getFood, listFoodImages, updateFood } from '../../api/foods'
+import { deleteFood, deleteFoodImage, getFood, listFoodImages, updateFood, uploadFoodImage } from '../../api/foods'
 import { queryKeys } from '../../api/queryKeys'
 import type { Food } from '../../api/types'
 import { ImageGalleryCard } from '../../components/ImageGalleryCard'
+import { FavoriteButton } from '../../components/FavoriteButton'
+import { ReviewsCard } from '../../components/ReviewsCard'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardBody, CardHeader } from '../../components/ui/Card'
 import { DetailHero, DetailHeroSkeleton } from '../../components/ui/DetailHero'
@@ -75,6 +77,7 @@ function FoodDetail({ id }: { id: number }) {
     mutationFn: (input: Parameters<typeof updateFood>[1]) => updateFood(id, input),
     onSuccess: (updated) => {
       queryClient.setQueryData<Food>(queryKeys.food(id), updated)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.foodLists })
       void queryClient.invalidateQueries({ queryKey: queryKeys.allMenus })
       toast.success('Đã lưu thay đổi')
       setEditing(false)
@@ -87,6 +90,8 @@ function FoodDetail({ id }: { id: number }) {
       setDeleted(true)
       forgetFood(id)
       queryClient.removeQueries({ queryKey: queryKeys.food(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.foodLists })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.favorites })
       void queryClient.invalidateQueries({ queryKey: queryKeys.allMenus })
       toast.success(`Đã xoá món “${food?.name ?? `#${id}`}”`)
       navigate('/foods', { replace: true })
@@ -142,6 +147,7 @@ function FoodDetail({ id }: { id: number }) {
         actions={
           !editing && (
             <>
+              <FavoriteButton kind="foods" id={id} />
               <Button icon={<Pencil />} onClick={() => setEditing(true)}>
                 Chỉnh sửa
               </Button>
@@ -183,6 +189,7 @@ function FoodDetail({ id }: { id: number }) {
                 <InfoItem label="Label">
                   <code className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[13px]">{food.label}</code>
                 </InfoItem>
+                <InfoItem label="Kích cỡ">{food.sizes?.join(', ') || 'Chưa có'}</InfoItem>
                 <InfoItem label="Từ khoá tìm kiếm" wide>
                   {food.search_key?.length ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -212,10 +219,19 @@ function FoodDetail({ id }: { id: number }) {
           inputId="new-food-image"
           queryKey={queryKeys.foodImages(food.food_id)}
           refreshKey={queryKeys.food(food.food_id)}
+          extraRefreshKeys={[queryKeys.foodLists]}
+          minimumImages={1}
           list={(signal) => listFoodImages(food.food_id, signal)}
-          add={(url) => addFoodImage(food.food_id, url).then((img) => [img])}
+          upload={async (files) => {
+            // tuần tự để server xếp thứ tự và ảnh bìa đúng
+            const created = []
+            for (const file of files) created.push(await uploadFoodImage(food.food_id, file))
+            return created
+          }}
+          maxFiles={10}
           remove={(imageId) => deleteFoodImage(food.food_id, imageId)}
         />
+        {!editing && <ReviewsCard kind="foods" id={id} />}
       </div>
 
       <ConfirmDialog

@@ -1,27 +1,27 @@
 package food
 
-type CreateRequest struct{
+type CreateRequest struct {
 	Name        string   `json:"name" binding:"required,max=255"`
-	Label       string  `json:"label" binding:"required,max=255"`
+	Label       string   `json:"label" binding:"required,max=255"`
 	SearchKey   []string `json:"search_key" binding:"required,max=255"`
 	Description *string  `json:"description"`
 	ImageURLs   []string `json:"image_urls" binding:"required,min=1,dive,url"`
 	Sizes       []string `json:"sizes" binding:"required,min=1,unique,dive,required"`
 }
 
-type UpdateRequest struct{
+type UpdateRequest struct {
 	Name        *string  `json:"name" binding:"omitempty,min=1,max=255"`
 	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"`
-	SearchKey   []string `json:"search_key"` 
+	SearchKey   []string `json:"search_key"`
 	Description *string  `json:"description"`
 }
-type AddPictureRequest struct{
+type AddPictureRequest struct {
 	URL string `json:"url" binding:"required,url"`
 }
-type Response struct{
+type Response struct {
 	FoodID      uint     `json:"food_id" binding:"required"`
 	Name        string   `json:"name" binding:"required,max=255"`
-	Label       string  `json:"label" binding:"required,max=255"`
+	Label       string   `json:"label" binding:"required,max=255"`
 	SearchKey   []string `json:"search_key" binding:"required,max=255"`
 	Description *string  `json:"description"`
 	ImageURLs   []string `json:"images"`
@@ -32,5 +32,17 @@ type ImageResponse struct {
 	URL       string `json:"url"`
 	IsCover   bool   `json:"is_cover"`
 	SortOrder int    `json:"sort_order"`
-} 
- 
+}
+
+type ListQuery struct {
+	Page int    `form:"page,default=1" binding:"min=1,max=1000000"`
+	Size int    `form:"size,default=20" binding:"min=1,max=30"`
+	Q    string `form:"q" binding:"max=255"`
+}
+
+type ListResponse struct {
+	Items []Response `json:"items"`
+	Total int64      `json:"total"`
+	Page  int        `json:"page"`
+	Size  int        `json:"size"`
+}

@@ -1,10 +1,15 @@
 package upload
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -12,7 +17,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
 )
 
-const maxSize = 5 << 20 // 5MB cho cả body multipart
+const maxSize = 5 << 20 // 5MB mỗi ảnh
 
 // chỉ nhận các định dạng này, đoán theo nội dung file chứ không tin header client gửi
 var exts = map[string]string{
@@ -21,47 +26,142 @@ var exts = map[string]string{
 	"image/webp": ".webp",
 }
 
-type Handler struct {
-	put func(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
+var (
+	errRead = errors.New("cannot read image")
+	errType = errors.New("only jpeg, png, webp are allowed")
+	errPut  = errors.New("upload failed")
+)
+
+// Uploader đẩy ảnh trong request multipart (field "image") lên Cloudflare R2 và trả link public.
+// Dùng chung cho POST /uploads và các endpoint ảnh của món, quán, ảnh đại diện.
+// nil nghĩa là chưa cấu hình R2.
+type Uploader struct {
+	put    func(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
+	remove func(ctx context.Context, url string) error
+	owns   func(url string) bool
 }
 
-func NewHandler(s *storage.R2) *Handler {
-	return &Handler{put: s.Put}
+func New(s *storage.R2) *Uploader {
+	return &Uploader{put: s.Put, remove: s.Remove, owns: s.Owns}
 }
 
-// Upload nhận multipart field "image", đẩy lên R2, trả {"url": ...} để client gửi vào image_urls / avatar_url.
-func (h *Handler) Upload(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize)
-	fh, err := c.FormFile("image")
+// RequireOwned: mọi link phải do server tải lên R2 (POST /uploads), chặn user gửi link ảnh bên ngoài.
+// Sai thì đã ghi 400, caller chỉ cần return. Danh sách rỗng luôn hợp lệ, kể cả khi chưa cấu hình R2.
+func (u *Uploader) RequireOwned(c *gin.Context, urls []string) bool {
+	for _, url := range urls {
+		if u == nil || !u.owns(url) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "images must be uploaded via /uploads"})
+			return false
+		}
+	}
+	return true
+}
+
+// IsMultipart: request gửi file thay vì JSON chứa URL.
+func IsMultipart(c *gin.Context) bool {
+	return strings.HasPrefix(c.ContentType(), "multipart/form-data")
+}
+
+// Images tải 1..max file ở field "image" lên R2, trả link theo đúng thứ tự gửi.
+// Lỗi thì đã ghi response, caller chỉ cần return.
+func (u *Uploader) Images(c *gin.Context, max int) ([]string, bool) {
+	if u == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "image upload is not configured"})
+		return nil, false
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(max)*maxSize)
+	form, err := c.MultipartForm()
+	var files []*multipart.FileHeader
+	if err == nil {
+		files = form.File["image"]
+	}
+	if len(files) == 0 || len(files) > max {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("field 'image' is required (1-%d files, max 5MB each)", max)})
+		return nil, false
+	}
+	urls := make([]string, 0, len(files))
+	for _, fh := range files {
+		url, err := u.putFile(c.Request.Context(), fh)
+		if err != nil {
+			u.Discard(c, urls)
+			fail(c, err)
+			return nil, false
+		}
+		urls = append(urls, url)
+	}
+	return urls, true
+}
+
+// PutBytes tải 1 ảnh đã đọc sẵn (vd body JPEG thô ESP32 gửi) lên R2.
+// Lỗi thì đã ghi response, caller chỉ cần return.
+func (u *Uploader) PutBytes(c *gin.Context, data []byte) (string, bool) {
+	if u == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "image upload is not configured"})
+		return "", false
+	}
+	url, err := u.putBytes(c.Request.Context(), data)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "field 'image' is required (max 5MB)"})
-		return
+		fail(c, err)
+		return "", false
+	}
+	return url, true
+}
+
+func fail(c *gin.Context, err error) {
+	status := http.StatusBadRequest
+	switch err {
+	case errType:
+		status = http.StatusUnsupportedMediaType
+	case errPut:
+		status = http.StatusBadGateway
+	}
+	c.JSON(status, gin.H{"error": err.Error()})
+}
+
+func (u *Uploader) putFile(ctx context.Context, fh *multipart.FileHeader) (string, error) {
+	if fh.Size > maxSize {
+		return "", errRead
 	}
 	f, err := fh.Open()
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot read image"})
-		return
+		return "", errRead
 	}
 	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return "", errRead
+	}
+	return u.putBytes(ctx, data)
+}
 
-	head := make([]byte, 512)
-	n, _ := io.ReadFull(f, head)
-	contentType := http.DetectContentType(head[:n])
+// putBytes đoán định dạng theo nội dung ảnh (không tin header client gửi) rồi đẩy lên R2.
+func (u *Uploader) putBytes(ctx context.Context, data []byte) (string, error) {
+	contentType := http.DetectContentType(data)
 	ext, ok := exts[contentType]
 	if !ok {
-		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "only jpeg, png, webp are allowed"})
-		return
+		return "", errType
 	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
-		return
-	}
-
-	url, err := h.put(c.Request.Context(), uuid.NewString()+ext, f, fh.Size, contentType)
+	url, err := u.put(ctx, uuid.NewString()+ext, bytes.NewReader(data), int64(len(data)), contentType)
 	if err != nil {
 		log.Printf("upload: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "upload failed"})
-		return
+		return "", errPut
 	}
-	c.JSON(http.StatusCreated, gin.H{"url": url})
+	return url, nil
+}
+
+// Discard xoá ảnh vừa tải khi không lưu được vào DB, tránh file mồ côi trên R2.
+func (u *Uploader) Discard(c *gin.Context, urls []string) {
+	ctx := context.WithoutCancel(c.Request.Context())
+	for _, url := range urls {
+		if err := u.remove(ctx, url); err != nil {
+			log.Printf("upload: discard %s: %v", url, err)
+		}
+	}
+}
+
+// Upload: POST /uploads, chỉ trả link để client tự gửi vào image_urls / avatar_url.
+func (u *Uploader) Upload(c *gin.Context) {
+	if urls, ok := u.Images(c, 1); ok {
+		c.JSON(http.StatusCreated, gin.H{"url": urls[0]})
+	}
 }

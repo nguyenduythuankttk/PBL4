@@ -5,12 +5,14 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 )
 
-func registerFood(api, admin *gin.RouterGroup, db *gorm.DB) {
-	h := food.NewHandler(food.NewService(food.NewRepository(db)))
+func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploader) {
+	h := food.NewHandler(food.NewService(food.NewRepository(db)), images)
 
 	api.GET("/sizes", h.ListSizes)
+	api.GET("/foods", h.ListFoods)
 	api.GET("/foods/:id", h.GetFood)
 	api.GET("/foods/:id/images", h.ListImages)
 

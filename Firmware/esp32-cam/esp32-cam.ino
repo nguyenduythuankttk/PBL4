@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include <WiFi.h>
+#include <HTTPClient.h>
 
 // ===========================
 // Select camera model in board_config.h
@@ -13,8 +14,37 @@
 const char *ssid = "PBL4demo";
 const char *password = "11223344";
 
+// ===========================
+// Backend: đăng ký thiết bị trên web admin (Thiết bị > Thêm) hoặc app, dán device key vào đây.
+// Không commit device key thật.
+// ===========================
+const char *serverUrl = "http://192.168.1.10:8080";  // IP LAN của máy chạy Server (cùng WiFi với ESP32)
+const char *deviceKey = "";
+// Nút chụp: nối GPIO13 xuống GND. AI-Thinker không dùng được nút BOOT (GPIO0 đang làm XCLK camera).
+#define SCAN_BUTTON_PIN 13
+
 void startCameraServer();
 void setupLedFlash();
+
+// Chụp 1 ảnh, gửi POST /api/v1/devices/scans (header X-Device-Key, body JPEG).
+// Backend gọi AI nhận diện rồi lưu scan; chủ và thành viên thiết bị xem kết quả trên app.
+// Trả về JSON backend trả lời, hoặc {"error": ...}.
+String uploadScan() {
+  if (!*deviceKey) return "{\"error\":\"chua nhap deviceKey trong firmware\"}";
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) return "{\"error\":\"chup anh loi\"}";
+  HTTPClient http;
+  http.begin(String(serverUrl) + "/api/v1/devices/scans");
+  http.addHeader("Content-Type", "image/jpeg");
+  http.addHeader("X-Device-Key", deviceKey);
+  http.setTimeout(35000);  // backend chờ AI tối đa 30 giây
+  int code = http.POST(fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+  String body = code > 0 ? http.getString() : String("{\"error\":\"") + http.errorToString(code) + "\"}";
+  http.end();
+  Serial.printf("Scan: HTTP %d %s\n", code, body.c_str());
+  return body;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -119,13 +149,19 @@ void setup() {
   Serial.println("WiFi connected");
 
   startCameraServer();
+  pinMode(SCAN_BUTTON_PIN, INPUT_PULLUP);
 
   Serial.print("Camera Ready! Use 'http://");
   Serial.print(WiFi.localIP());
   Serial.println("' to connect");
+  Serial.println("Nhan nut GPIO13 hoac mo http://<IP>/scan de chup va gui scan");
 }
 
 void loop() {
-  // Do nothing. Everything is done in another task by the web server
-  delay(10000);
+  // Web server chạy ở task khác; loop chỉ đọc nút chụp
+  if (digitalRead(SCAN_BUTTON_PIN) == LOW) {
+    uploadScan();
+    while (digitalRead(SCAN_BUTTON_PIN) == LOW) delay(10);  // chờ nhả nút
+  }
+  delay(50);
 }

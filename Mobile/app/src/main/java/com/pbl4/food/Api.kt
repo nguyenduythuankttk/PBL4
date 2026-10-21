@@ -1,0 +1,378 @@
+package com.pbl4.food
+
+import android.util.Base64
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+
+class ApiException(val status: Int, override val message: String) : Exception(message)
+
+/** Gọi REST backend tại BuildConfig.API_URL/api/v1 */
+object Api {
+    private const val BASE = BuildConfig.API_URL + "/api/v1"
+
+    private val messages = mapOf(
+        "invalid email or password" to "Email hoặc mật khẩu không đúng.",
+        "email already in use" to "Email này đã được dùng.",
+        "phone already in use" to "Số điện thoại này đã được dùng.",
+        "password must be at most 72 bytes" to "Mật khẩu tối đa 72 ký tự.",
+        "invalid or expired otp" to "Mã xác thực sai hoặc đã hết hạn, gửi lại mã mới nhé.",
+        "otp requested too recently" to "Vừa gửi mã rồi, đợi 1 phút rồi gửi lại nhé.",
+        "store not found" to "Không tìm thấy quán.",
+        "food not found" to "Không tìm thấy món.",
+        "upload failed" to "Tải ảnh lên thất bại, thử lại sau nhé.",
+        "images must be uploaded via /uploads" to "Ảnh phải được tải lên từ máy.",
+        "invalid or expired code" to "Phiên đăng nhập đã hết hạn, thử lại nhé.",
+        "invalid or expired share code" to "Mã QR không đúng hoặc đã hết hạn, nhờ chủ camera tạo mã mới.",
+    )
+
+    private fun errorMessage(code: Int, body: String): String {
+        val raw = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+        return messages[raw] ?: when (code) {
+            400 -> "Thông tin chưa hợp lệ, kiểm tra lại giúp mình."
+            401 -> "Bạn cần đăng nhập lại."
+            403 -> "Tài khoản không có quyền thực hiện thao tác này."
+            404 -> "Không tìm thấy dữ liệu."
+            409 -> "Dữ liệu bị trùng."
+            else -> "Máy chủ đang gặp lỗi ($code). Thử lại sau nhé."
+        }
+    }
+
+    /** image: gửi multipart field "image" (JPEG) thay cho body JSON */
+    private suspend fun req(method: String, path: String, body: JSONObject? = null, token: String? = null, image: ByteArray? = null): Any? =
+        withContext(Dispatchers.IO) {
+            val conn = URL(BASE + path).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = method
+                conn.connectTimeout = 8_000
+                conn.readTimeout = 15_000
+                conn.setRequestProperty("Accept", "application/json")
+                if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) {
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                }
+                if (image != null) {
+                    val boundary = "pbl4-${System.nanoTime()}"
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                    conn.outputStream.use {
+                        it.write("--$boundary\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
+                        it.write(image)
+                        it.write("\r\n--$boundary--\r\n".toByteArray())
+                    }
+                }
+                val code = conn.responseCode
+                val text = (if (code < 400) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code >= 400) throw ApiException(code, errorMessage(code, text))
+                if (text.isBlank()) null else JSONTokener(text).nextValue()
+            } catch (e: IOException) {
+                Log.w("Api", "$method $path", e)
+                throw ApiException(0, "Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ backend (${BuildConfig.API_URL}).")
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    // ---------- phiên đăng nhập ----------
+
+    private val refreshLock = Mutex()
+
+    /** Gửi kèm access token; gặp 401 thì gia hạn bằng refresh token rồi thử lại 1 lần */
+    private suspend fun authed(method: String, path: String, body: JSONObject? = null, image: ByteArray? = null): Any? {
+        val used = Local.session ?: throw ApiException(401, "Bạn chưa đăng nhập.")
+        val generation = Local.sessionGeneration
+        try {
+            return req(method, path, body, used.access, image).also { Local.requireSession(generation) }
+        } catch (e: ApiException) {
+            if (e.status != 401) throw e
+        }
+        val fresh = refreshLock.withLock {
+            Local.requireSession(generation)
+            val now = Local.session ?: throw ApiException(401, "Bạn chưa đăng nhập.")
+            if (now.access != used.access) return@withLock now // request khác vừa gia hạn xong
+            try {
+                val tokens = req("POST", "/auth/refresh", JSONObject().put("refresh_token", now.refresh)) as JSONObject
+                Local.requireSession(generation)
+                saveTokens(tokens)
+            } catch (e: ApiException) {
+                if (e.status == 400 || e.status == 401) {
+                    if (generation == Local.sessionGeneration) Local.clearSession()
+                    throw ApiException(401, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
+                }
+                throw e
+            }
+        }
+        Local.requireSession(generation)
+        return req(method, path, body, fresh.access, image).also { Local.requireSession(generation) }
+    }
+
+    private fun saveTokens(o: JSONObject): Session =
+        Session(o.getString("access_token"), o.getString("refresh_token")).also { Local.saveSession(it) }
+
+    suspend fun login(email: String, password: String) {
+        saveTokens(req("POST", "/auth/login", JSONObject().put("email", email).put("password", password)) as JSONObject)
+    }
+
+    /** Gửi mã OTP 6 số tới email, dùng cho register() */
+    suspend fun sendOtp(email: String) {
+        req("POST", "/auth/register/otp", JSONObject().put("email", email))
+    }
+
+    suspend fun register(username: String, email: String, password: String, phone: String?, otp: String) {
+        val body = JSONObject().put("username", username).put("email", email).put("password", password).put("otp", otp)
+        if (phone != null) body.put("phone", phone)
+        saveTokens(req("POST", "/auth/register", body) as JSONObject)
+    }
+
+    suspend fun logout() {
+        val s = Local.session ?: return
+        Local.clearSession()
+        // thu hồi refresh token, lỗi thì bỏ qua: phía máy đã đăng xuất
+        runCatching { req("POST", "/auth/logout", JSONObject().put("refresh_token", s.refresh)) }
+    }
+
+    // Google / Facebook: mở trình duyệt, server chuyển về pbl4food://oauth?code=..., app đổi code + verifier lấy token
+    // (RFC 8252 + PKCE, xem Server/internal/auth/mobile.go)
+
+    private const val B64 = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+
+    /** URL đăng nhập để mở trong trình duyệt; verifier lưu trên máy tới khi trình duyệt quay về app */
+    fun oauthUrl(provider: String): String {
+        val verifier = Base64.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes), B64)
+        Local.saveOAuthVerifier(verifier)
+        val challenge = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()), B64)
+        return "$BASE/auth/oauth/$provider/login?app_challenge=$challenge"
+    }
+
+    suspend fun oauthExchange(code: String, verifier: String) {
+        saveTokens(req("POST", "/auth/oauth/exchange", JSONObject().put("code", code).put("code_verifier", verifier)) as JSONObject)
+    }
+
+    suspend fun me(): Profile = (authed("GET", "/users/me") as JSONObject).let {
+        Profile(it.getString("username"), it.getString("email"), it.str("phone"), it.str("avatar_url"))
+    }
+
+    suspend fun updateProfile(username: String, email: String, phone: String?, avatar: String?) {
+        val body = JSONObject().put("username", username).put("email", email)
+        // Backend currently treats null as "unchanged"; omit blank optional fields.
+        phone?.let { body.put("phone", it) }
+        avatar?.let { body.put("avatar_url", it) }
+        authed("PATCH", "/users/me", body)
+    }
+
+    /** POST /uploads: server tải lên R2, trả URL công khai để gửi vào avatar_url / image_urls */
+    suspend fun upload(jpeg: ByteArray): String = (authed("POST", "/uploads", image = jpeg) as JSONObject).getString("url")
+
+    /** POST /devices/join: quét QR chia sẻ camera ESP32 của người khác, trả tên camera */
+    suspend fun joinDevice(qr: String): String =
+        (authed("POST", "/devices/join", JSONObject().put("code", qr)) as JSONObject).getString("name")
+
+    /** GET /scans: ảnh camera của mình + camera được chia sẻ (từ lúc tham gia), mới nhất trước */
+    // ponytail: chỉ 50 ảnh mới nhất; cần xem cũ hơn thì phân trang như StorePager
+    suspend fun scans(): List<ScanItem> = (authed("GET", "/scans?size=50") as JSONObject).getJSONArray("items").objects().map { o ->
+        ScanItem(
+            o.getLong("scan_id"), o.getString("image_url"), o.getString("source") == "ESP32", o.getString("created_at"),
+            o.getJSONArray("results").objects().map { ScanGuess(it.getLong("food_id"), it.getString("food_name"), it.getDouble("confidence")) },
+        )
+    }
+
+    suspend fun deleteAccount() {
+        authed("DELETE", "/users/me")
+        Local.clearSession()
+    }
+
+    // ---------- dữ liệu công khai ----------
+
+    suspend fun stores(q: String, page: Int, size: Int = 20): Page<Store> {
+        val o = req("GET", "/stores?q=${URLEncoder.encode(q, "UTF-8")}&page=$page&size=$size") as JSONObject
+        return Page(o.getJSONArray("items").objects().map(::parseStore), o.getInt("total"))
+    }
+
+    suspend fun store(id: Long): Store = parseStore(req("GET", "/stores/$id") as JSONObject)
+
+    suspend fun menu(storeId: Long): List<MenuItem> = (req("GET", "/stores/$storeId/menu") as JSONArray).objects().map {
+        MenuItem(
+            it.getLong("food_id"), it.getString("food_name"), it.getString("size"),
+            it.get("price").toString().toBigDecimal(), it.getBoolean("is_available"),
+        )
+    }
+
+    /**
+     * Admin: POST /admin/stores, quán hiện ngay (server kiểm tra lại quyền).
+     * User: POST /store-suggestions, chờ admin duyệt nên trả null.
+     */
+    suspend fun createStore(name: String, address: String, phone: String?, place: Place, open: String, close: String, images: List<String>, admin: Boolean): Store? {
+        val body = JSONObject().put("name", name).put("address", address)
+            .put("latitude", place.lat).put("longitude", place.lng)
+            .put("open_time", open).put("close_time", close)
+            .put("image_urls", JSONArray(images))
+        if (phone != null) body.put("phone", phone)
+        if (!admin) {
+            authed("POST", "/store-suggestions", body)
+            return null
+        }
+        return parseStore(authed("POST", "/admin/stores", body) as JSONObject).also { FoodIndex.invalidate() }
+    }
+
+    private val foods = ConcurrentHashMap<Long, Food>()
+
+    private fun parseFood(it: JSONObject): Food =
+        Food(it.getLong("food_id"), it.getString("name"), it.str("description"), it.strings("images"), it.strings("sizes"))
+
+    suspend fun food(id: Long): Food = foods[id] ?: parseFood(req("GET", "/foods/$id") as JSONObject).also { foods[id] = it }
+
+    suspend fun foods(q: String, page: Int, size: Int = 30): Page<Food> {
+        val o = req("GET", "/foods?q=${URLEncoder.encode(q, "UTF-8")}&page=$page&size=$size") as JSONObject
+        val items = o.getJSONArray("items").objects().map(::parseFood)
+        items.forEach { foods[it.id] = it }
+        return Page(items, o.getInt("total"))
+    }
+
+    suspend fun reviews(kind: String, id: Long, page: Int = 1): Page<Review> {
+        val o = req("GET", "/${kind}s/$id/reviews?page=$page&size=30") as JSONObject
+        return Page(o.getJSONArray("items").objects().map(::parseReview), o.getInt("total"))
+    }
+
+    /** images: link từ POST /uploads, tối đa 5; gửi cả danh sách để thay ảnh cũ */
+    suspend fun saveReview(kind: String, id: Long, score: Int, comment: String, images: List<String>, reviewId: Long? = null) {
+        authed(if (reviewId == null) "POST" else "PATCH", "/${kind}s/$id/reviews" + (reviewId?.let { "/$it" } ?: ""),
+            JSONObject().put("score", score).put("comment", comment.trim()).put("image_urls", JSONArray(images)))
+    }
+
+    suspend fun deleteReview(kind: String, id: Long, reviewId: Long) {
+        authed("DELETE", "/${kind}s/$id/reviews/$reviewId")
+    }
+
+    private fun parseReview(o: JSONObject) =
+        Review(o.getLong("review_id"), o.getString("user_id"), o.getInt("score"), o.str("comment"), o.strings("images"), o.getString("created_at"))
+
+    suspend fun favorites(kind: String): List<Saved> {
+        val rows = allPages { page ->
+            val o = authed("GET", "/users/me/favorites/${kind}s?page=$page&size=30") as JSONObject
+            Page(o.getJSONArray("items").objects(), o.getInt("total"))
+        }
+        val gate = Semaphore(6)
+        return coroutineScope {
+            rows.map { row -> async {
+                gate.withPermit {
+                    val id = row.getLong("${kind}_id")
+                    try {
+                        if (kind == "store") store(id).let { Saved(kind, id, it.name, it.images.firstOrNull(), it.address) }
+                        else food(id).let { Saved(kind, id, it.name, it.images.firstOrNull(), null) }
+                    } catch (e: ApiException) {
+                        if (e.status == 404) null else throw e
+                    }
+                }
+            } }.awaitAll().filterNotNull()
+        }
+    }
+
+    suspend fun setFavorite(kind: String, id: Long, saved: Boolean) {
+        authed(if (saved) "PUT" else "DELETE", "/users/me/favorites/${kind}s/$id")
+    }
+
+    suspend fun history(): List<SearchEntry> = allPages { page ->
+        val o = authed("GET", "/users/me/search-history?page=$page&size=30") as JSONObject
+        Page(o.getJSONArray("items").objects().map(::parseHistory), o.getInt("total"))
+    }
+
+    suspend fun saveKeyword(keyword: String, id: Long? = null): SearchEntry = parseHistory(
+        authed(if (id == null) "POST" else "PATCH", "/users/me/search-history" + (id?.let { "/$it" } ?: ""),
+            JSONObject().put("keyword", keyword)) as JSONObject)
+
+    suspend fun deleteHistory(id: Long? = null) {
+        authed("DELETE", "/users/me/search-history" + (id?.let { "/$it" } ?: ""))
+    }
+
+    private fun parseHistory(o: JSONObject) = SearchEntry(o.getLong("history_id"), o.getString("keyword"), o.getString("created_at"))
+
+    @Volatile private var sizeNames: Map<String, String>? = null
+
+    /** S/M/L -> Nhỏ/Vừa/Lớn; lỗi thì trả rỗng để màn hình hiện mã size */
+    suspend fun sizes(): Map<String, String> = sizeNames ?: runCatching {
+        (req("GET", "/sizes") as JSONArray).objects().associate { it.getString("code") to it.getString("name") }
+    }.getOrDefault(emptyMap()).also { if (it.isNotEmpty()) sizeNames = it }
+
+    private fun parseStore(o: JSONObject) = Store(
+        id = o.getLong("store_id"),
+        name = o.getString("name"),
+        address = o.getString("address"),
+        phone = o.str("phone"),
+        images = o.strings("images"),
+        lat = o.getDouble("latitude"),
+        lng = o.getDouble("longitude"),
+        openTime = o.getString("open_time"),
+        closeTime = o.getString("close_time"),
+        isOpen = o.getBoolean("is_open"),
+        rating = o.optDouble("rating", 0.0),
+        ratingCount = o.optInt("rating_count", 0),
+    )
+}
+
+/** Lấy catalog từ GET /foods; không crawl menu trong trang chủ hoặc tìm kiếm. */
+object FoodIndex {
+    private val lock = Mutex()
+    @Volatile private var cache: Catalog? = null
+
+    fun invalidate() {
+        cache = null
+    }
+
+    suspend fun get(refresh: Boolean = false): Catalog {
+        lock.withLock {
+            if (!refresh) cache?.let { return it }
+            return coroutineScope {
+                val stores = async { allPages { Api.stores("", it, 30) } }
+                val foods = async { allPages { Api.foods("", it) } }
+                Catalog(stores.await(), foods.await().map { FoodHit(it.id, it.name, emptyList(), offersLoaded = false) })
+            }.also { cache = it }
+        }
+    }
+
+    /** Server chưa có GET /foods/:id/stores; lấy menu khi người dùng cần giá/quán bán. */
+    suspend fun offers(id: Long): FoodHit? {
+        val stores = get().stores
+        val gate = Semaphore(6)
+        val menus = coroutineScope {
+            stores.map { s -> async { gate.withPermit { s to Api.menu(s.id).filter { it.foodId == id } } } }.awaitAll()
+        }
+        return groupOffers(menus).firstOrNull()
+    }
+}
+
+internal suspend fun <T> allPages(fetch: suspend (Int) -> Page<T>): List<T> {
+    val items = mutableListOf<T>()
+    var page = 1
+    while (true) {
+        val result = fetch(page++)
+        items += result.items
+        if (result.items.isEmpty() || items.size >= result.total) return items
+    }
+}
+
+private fun JSONObject.str(key: String): String? = if (isNull(key)) null else getString(key)
+
+private fun JSONObject.strings(key: String): List<String> =
+    optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+
+private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }

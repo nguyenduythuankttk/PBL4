@@ -1,5 +1,5 @@
 $kind: http-request
-description: ""
+description: "Cần chạy Auth/Gửi OTP đăng ký trước và đặt biến otp = mã nhận được (email hoặc log server)."
 url: "{{baseUrl}}/auth/register"
 method: POST
 headers:
@@ -10,16 +10,12 @@ body:
     {
       "username": "tester",
       "email": "{{email}}",
-      "password": "123456"
+      "password": "123456",
+      "otp": "{{otp}}"
     }
 auth:
   type: noauth
 scripts:
-  - type: beforeRequest
-    code: |-
-      // mỗi lần chạy dùng email mới để không bị trùng
-      pm.collectionVariables.set("email", "test" + Date.now() + "@example.com");
-    language: text/javascript
   - type: afterResponse
     code: |-
       pm.test("Trả 201 Created", () => pm.response.to.have.status(201));

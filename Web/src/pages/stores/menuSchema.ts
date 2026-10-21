@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { MENU_SIZES } from '../../api/types'
-import { parsePositiveInt, validatePrice } from '../../lib/validators'
+import { validatePrice } from '../../lib/validators'
 
 const price = z.string().superRefine((v, ctx) => {
   const message = validatePrice(v)
@@ -9,8 +8,8 @@ const price = z.string().superRefine((v, ctx) => {
 
 // Khớp CreateRequest / UpdateRequest trong Server/internal/menu/dto.go
 export const menuCreateSchema = z.object({
-  food_id: z.string().trim().refine((v) => parsePositiveInt(v) !== null, 'Nhập ID món (số nguyên dương)'),
-  size: z.enum(MENU_SIZES, { error: 'Chọn size S, M hoặc L' }),
+  food_name: z.string().trim().min(1, 'Nhập tên món ăn').max(255, 'Tên món tối đa 255 ký tự'),
+  size: z.string().trim().min(1, 'Chọn kích cỡ món'),
   price,
   is_available: z.boolean(),
 })

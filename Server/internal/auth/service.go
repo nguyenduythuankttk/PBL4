@@ -44,14 +44,36 @@ type Service struct {
 	users     *user.Repository
 	jwt       config.JWTConfig
 	providers map[string]oauth.Provider
+	mail      config.SMTPConfig
+	otps      *otpStore
 }
 
-func NewService(repo *Repository, users *user.Repository, jwt config.JWTConfig, providers []oauth.Provider) *Service {
+func NewService(repo *Repository, users *user.Repository, jwt config.JWTConfig, providers []oauth.Provider, mail config.SMTPConfig) *Service {
 	m := make(map[string]oauth.Provider, len(providers))
 	for _, p := range providers {
 		m[p.Name()] = p
 	}
-	return &Service{repo: repo, users: users, jwt: jwt, providers: m}
+	return &Service{repo: repo, users: users, jwt: jwt, providers: m, mail: mail, otps: &otpStore{m: map[string]*otpEntry{}}}
+}
+
+func (s *Service) SendRegisterOTP(email string) error {
+	taken, err := s.users.EmailTaken(email, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return ErrEmailTaken
+	}
+	key := strings.ToLower(email)
+	code, err := s.otps.issue(key, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := sendOTPMail(s.mail, email, code); err != nil {
+		s.otps.drop(key) // gửi lỗi thì cho xin lại ngay
+		return err
+	}
+	return nil
 }
 
 func (s *Service) Register(req *RegisterRequest) (*TokenResponse, error) {
@@ -73,6 +95,9 @@ func (s *Service) Register(req *RegisterRequest) (*TokenResponse, error) {
 		if taken {
 			return nil, ErrPhoneTaken
 		}
+	}
+	if !s.otps.check(strings.ToLower(req.Email), req.OTP, time.Now()) {
+		return nil, ErrInvalidOTP
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)

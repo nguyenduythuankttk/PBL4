@@ -18,11 +18,15 @@ export interface Profile {
   role: string
 }
 
+export interface PublicProfile {
+  username: string
+  avatar_url: string | null
+}
+
 export interface UpdateProfileInput {
   username?: string
   email?: string
   phone?: string
-  avatar_url?: string
 }
 
 // ---------- foods ----------
@@ -35,6 +39,22 @@ export interface Food {
   description: string | null
   /** URL ảnh, ảnh bìa đứng đầu */
   images: string[] | null
+  sizes: string[]
+}
+
+export interface FoodSize {
+  code: string
+  name: string
+  sort_order: number
+}
+
+export interface PageQuery {
+  page?: number
+  size?: number
+}
+
+export interface FoodListQuery extends PageQuery {
+  q?: string
 }
 
 /** Ảnh của món / quán (ImageResponse ở backend) */
@@ -50,7 +70,8 @@ export interface CreateFoodInput {
   label: string
   search_key: string[]
   description?: string
-  image_urls?: string[]
+  image_urls: string[]
+  sizes: string[]
 }
 
 export interface UpdateFoodInput {
@@ -120,8 +141,7 @@ export interface UpdateStoreInput {
 
 // ---------- menu ----------
 
-export const MENU_SIZES = ['S', 'M', 'L'] as const
-export type MenuSize = (typeof MENU_SIZES)[number]
+export type MenuSize = string
 
 export interface MenuItem {
   food_id: number
@@ -133,7 +153,7 @@ export interface MenuItem {
 }
 
 export interface CreateMenuItemInput {
-  food_id: number
+  food_name: string
   size: MenuSize
   /** gửi dạng chuỗi để backend đọc decimal không bị sai số */
   price: string
@@ -147,4 +167,53 @@ export interface UpdateMenuItemInput {
 
 export interface HealthResponse {
   status: string
+}
+
+export type TargetKind = 'foods' | 'stores'
+
+export interface Review {
+  review_id: number
+  food_id?: number
+  store_id?: number
+  user_id: string
+  score: number
+  comment: string | null
+  /** link ảnh trên R2 */
+  images: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateReviewInput {
+  score: number
+  comment?: string
+  /** tối đa 5 link lấy từ POST /uploads */
+  image_urls?: string[]
+}
+
+/** Đề nghị quán do người dùng gửi, chờ admin duyệt (Server/internal/store/suggestion.go) */
+export interface StoreSuggestion {
+  suggestion_id: number
+  user_id: string
+  name: string
+  address: string
+  phone: string | null
+  latitude: number
+  longitude: number
+  open_time: string
+  close_time: string
+  images: string[]
+  created_at: string
+}
+
+export interface Favorite {
+  food_id?: number
+  store_id?: number
+  created_at: string
+}
+
+export interface SearchHistory {
+  history_id: number
+  keyword: string
+  created_at: string
 }

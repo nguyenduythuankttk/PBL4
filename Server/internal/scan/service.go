@@ -1,0 +1,190 @@
+package scan
+
+import (
+	"context"
+	"errors"
+	"log"
+	"sort"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+)
+
+const topK = 5 // số kết quả dự đoán giữ lại cho mỗi lần scan
+
+var (
+	ErrScanNotFound  = errors.New("scan not found")
+	ErrAIUnavailable = errors.New("AI service unavailable")
+)
+
+type Service struct {
+	repo  *Repository
+	foods *food.Reponsitory
+	ai    *aiclient.Client
+}
+
+func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client) *Service {
+	return &Service{repo: repo, foods: foods, ai: ai}
+}
+
+// Create gửi ảnh sang AI, đổi label thành món ăn rồi lưu scan.
+// Ảnh đã được handler tải lên R2; lỗi thì handler xoá ảnh đó.
+func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error) {
+	preds, err := s.ai.Predict(ctx, in.Image)
+	if err != nil {
+		log.Printf("scan: goi AI loi: %v", err)
+		return nil, ErrAIUnavailable
+	}
+	sort.Slice(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
+
+	// AI trả về label -> đổi sang món ăn. Label chưa có trong bảng foods thì bỏ qua.
+	labels := make([]string, len(preds))
+	for i, p := range preds {
+		labels[i] = p.Label
+	}
+	foods, err := s.foods.FindByLabels(labels)
+	if err != nil {
+		return nil, err
+	}
+	byLabel := make(map[string]food.Food, len(foods))
+	names := make(map[uint]string, len(foods))
+	for _, f := range foods {
+		byLabel[f.Label] = f
+		names[f.FoodID] = f.Name
+	}
+
+	sc := &Scan{
+		UserID:    in.UserID,
+		DeviceID:  in.DeviceID,
+		ImageURL:  in.ImageURL,
+		Source:    in.Source,
+		Latitude:  in.Latitude,
+		Longitude: in.Longitude,
+	}
+	seen := make(map[uint]bool, len(foods))
+	for _, p := range preds {
+		f, ok := byLabel[p.Label]
+		if !ok || seen[f.FoodID] { // AI trả trùng label thì giữ lần có confidence cao nhất
+			continue
+		}
+		seen[f.FoodID] = true
+		sc.ScanResults = append(sc.ScanResults, ScanResult{
+			Rank:       uint(len(sc.ScanResults) + 1),
+			FoodID:     f.FoodID,
+			Confidence: p.Confidence,
+		})
+		if len(sc.ScanResults) == topK {
+			break
+		}
+	}
+
+	if err := s.repo.Create(sc); err != nil {
+		return nil, err
+	}
+	res := toResponse(sc, names)
+	return &res, nil
+}
+
+// foodNames lấy tên món cho mọi kết quả của các scan (1 query cho tất cả)
+func (s *Service) foodNames(scans []Scan) (map[uint]string, error) {
+	var ids []uint
+	for _, sc := range scans {
+		for _, r := range sc.ScanResults {
+			ids = append(ids, r.FoodID)
+		}
+	}
+	foods, err := s.foods.FindByIDs(ids)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[uint]string, len(foods))
+	for _, f := range foods {
+		names[f.FoodID] = f.Name
+	}
+	return names, nil
+}
+
+func toResponse(s *Scan, names map[uint]string) Response {
+	results := make([]ResultItem, len(s.ScanResults))
+	for i, r := range s.ScanResults {
+		results[i] = ResultItem{
+			Rank:       r.Rank,
+			FoodID:     r.FoodID,
+			FoodName:   names[r.FoodID],
+			Confidence: r.Confidence,
+		}
+	}
+	return Response{
+		ScanID:          s.ScanID,
+		UserID:          s.UserID,
+		DeviceID:        s.DeviceID,
+		ImageURL:        s.ImageURL,
+		Source:          s.Source,
+		Latitude:        s.Latitude,
+		Longitude:       s.Longitude,
+		ConfirmedFoodID: s.ConfirmedFoodID,
+		ConfirmedAt:     s.ConfirmedAt,
+		CreatedAt:       s.CreatedAt,
+		Results:         results,
+	}
+}
+
+// findVisible: scan user không có quyền xem coi như không tồn tại (404, không lộ id hợp lệ)
+func (s *Service) findVisible(id uint, userID uuid.UUID) (*Scan, error) {
+	sc, err := s.repo.FindVisible(id, userID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrScanNotFound
+	}
+	return sc, err
+}
+
+func (s *Service) Get(id uint, userID uuid.UUID) (*Response, error) {
+	sc, err := s.findVisible(id, userID)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.foodNames([]Scan{*sc})
+	if err != nil {
+		return nil, err
+	}
+	res := toResponse(sc, names)
+	return &res, nil
+}
+
+func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
+	scans, total, err := s.repo.List(userID, q.DeviceID, (q.Page-1)*q.Size, q.Size)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.foodNames(scans)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Response, len(scans))
+	for i := range scans {
+		items[i] = toResponse(&scans[i], names)
+	}
+	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
+}
+
+// Confirm: user chọn món đúng (được chọn món khác nếu AI đoán sai).
+// Scan từ thiết bị chia sẻ: thành viên nào xác nhận cũng được, ai xác nhận sau thì ghi đè.
+func (s *Service) Confirm(id uint, userID uuid.UUID, req *ConfirmRequest) (*Response, error) {
+	if _, err := s.findVisible(id, userID); err != nil {
+		return nil, err
+	}
+	ok, err := s.foods.FoodExist(req.FoodID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, food.ErrFoodNotFound
+	}
+	if err := s.repo.Confirm(id, req.FoodID); err != nil {
+		return nil, err
+	}
+	return s.Get(id, userID)
+}

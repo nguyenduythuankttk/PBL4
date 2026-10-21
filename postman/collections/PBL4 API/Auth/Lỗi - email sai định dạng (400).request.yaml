@@ -10,7 +10,8 @@ body:
     {
       "username": "tester",
       "email": "khong-phai-email",
-      "password": "123456"
+      "password": "123456",
+      "otp": "000000"
     }
 auth:
   type: noauth

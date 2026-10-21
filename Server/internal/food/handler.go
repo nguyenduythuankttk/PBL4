@@ -8,18 +8,19 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
 type Handler struct {
-	svc *Service
+	svc    *Service
+	images *upload.Uploader
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, images *upload.Uploader) *Handler {
+	return &Handler{svc: svc, images: images}
 }
-
 
 func respondError(c *gin.Context, err error) {
 	switch {
@@ -46,6 +47,20 @@ func (h *Handler) GetFood(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) ListFoods(c *gin.Context) {
+	var q ListQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	result, err := h.svc.ListFoods(q)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 func (h *Handler) ListSizes(c *gin.Context) {
@@ -124,13 +139,21 @@ func (h *Handler) AddPicture(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
+	// JSON {"url"} hoặc multipart field "image": server tự đẩy lên R2 rồi lưu link
 	var req AddPictureRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var uploaded []string
+	if upload.IsMultipart(c) {
+		if uploaded, ok = h.images.Images(c, 1); !ok {
+			return
+		}
+		req.URL = uploaded[0]
+	} else if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	res, err := h.svc.AddPicture(id, uploaderID, &req)
 	if err != nil {
+		h.images.Discard(c, uploaded)
 		respondError(c, err)
 		return
 	}

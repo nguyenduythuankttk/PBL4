@@ -5,6 +5,11 @@ type RegisterRequest struct {
 	Email    string  `json:"email" binding:"required,email,max=255"`
 	Password string  `json:"password" binding:"required,min=6"`
 	Phone    *string `json:"phone" binding:"omitempty,e164"`
+	OTP      string  `json:"otp" binding:"required,len=6,numeric"` // mã gửi qua POST /auth/register/otp
+}
+
+type SendOTPRequest struct {
+	Email string `json:"email" binding:"required,email,max=255"`
 }
 
 type LoginRequest struct {
@@ -21,4 +26,9 @@ type TokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int64  `json:"expires_in"`
+}
+
+type OAuthExchangeRequest struct {
+	Code         string `json:"code"          binding:"required"`
+	CodeVerifier string `json:"code_verifier" binding:"required,min=43,max=128"`
 }

@@ -9,8 +9,13 @@ import (
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/auth"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/favorite"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/history"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/menu"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/scan"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
@@ -48,6 +53,16 @@ func main() {
 		log.Fatalf("Them size cho menu cu loi: %v", err)
 	}
 	if err := db.AutoMigrate(&menu.Menu{}); err != nil {
+		log.Fatalf("Migrate loi: %v", err)
+	}
+	if err := db.AutoMigrate(
+		&review.ReviewStore{}, &review.ReviewFood{},
+		&favorite.FavoriteStore{}, &favorite.FavoriteFood{},
+		&history.SearchHistory{},
+		&store.Suggestion{},
+		&device.Device{}, &device.DeviceMember{},
+		&scan.Scan{}, &scan.ScanResult{},
+	); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}
 	if err := auth.SeedAdmin(user.NewRepository(db), cfg.Admin); err != nil {

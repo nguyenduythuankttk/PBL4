@@ -4,13 +4,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"gorm.io/gorm"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware" 
 )
-func registerUser(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config){
+func registerUser(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader){
 	repo := user.NewRepository(db)
 	svc := user.NewService(repo)
-	h := user.NewHandler(svc)
+	h := user.NewHandler(svc, images)
 
 	users := rg.Group("/users")
 	{
@@ -20,6 +21,7 @@ func registerUser(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config){
 		{
 			auth.GET("/me", h.GetMe)
 			auth.PATCH("/me", h.UpdateMe)
+			auth.PUT("/me/avatar", h.UpdateAvatar)
 			auth.DELETE("/me", h.DeleteMe)
 		}
 	}

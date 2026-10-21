@@ -34,6 +34,8 @@ type OAuthConfig struct {
 	Facebook     OAuthProviderConfig
 	FrontendURL  string
 	CookieSecure bool
+	// App mobile nhận kết quả OAuth qua địa chỉ này (custom scheme khai báo trong AndroidManifest)
+	MobileRedirectURL string
 }
 
 type AdminSeed struct {
@@ -50,6 +52,15 @@ type R2Config struct {
 	PublicURL string
 }
 
+// SMTP gửi mã OTP xác thực email. SMTP_HOST trống thì mã chỉ in ra log (dùng khi dev).
+type SMTPConfig struct {
+	Host     string
+	Port     string
+	User     string
+	Password string
+	From     string
+}
+
 type Config struct{
 	Port string
 	Admin AdminSeed
@@ -58,6 +69,8 @@ type Config struct{
 	OAuth OAuthConfig
 	AdminWebURLs []string
 	R2 R2Config
+	AIURL string // địa chỉ service AI nhận diện món
+	SMTP SMTPConfig
 }
 func getENV(key,defaultValue string) string{
 	value  := os.Getenv(key)
@@ -124,6 +137,7 @@ func Load() *Config{
 				RedirectURL:  getENV("FACEBOOK_REDIRECT_URL", "http://localhost:8080/api/v1/auth/oauth/facebook/callback"),
 			},
 			FrontendURL:  getENV("FRONTEND_URL", "http://localhost:8000"),
+			MobileRedirectURL: getENV("MOBILE_REDIRECT_URL", "pbl4food://oauth"),
 			CookieSecure: getENV("COOKIE_SECURE", "false") == "true",
 		},
 		AdminWebURLs: getListENV("ADMIN_WEB_URL", "http://localhost:8000"),
@@ -138,6 +152,14 @@ func Load() *Config{
 			SecretKey: getENV("R2_SECRET_ACCESS_KEY", ""),
 			Bucket:    getENV("R2_BUCKET", ""),
 			PublicURL: strings.TrimRight(getENV("R2_PUBLIC_URL", ""), "/"),
+		},
+		AIURL: getENV("AI_URL", "http://localhost:8001"),
+		SMTP: SMTPConfig{
+			Host:     getENV("SMTP_HOST", ""),
+			Port:     getENV("SMTP_PORT", "587"),
+			User:     getENV("SMTP_USER", ""),
+			Password: getENV("SMTP_PASSWORD", ""),
+			From:     getENV("SMTP_FROM", getENV("SMTP_USER", "")),
 		},
 	}
 }

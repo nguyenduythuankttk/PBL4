@@ -2,6 +2,7 @@ package menu
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
@@ -11,9 +12,11 @@ import (
 )
 
 var (
-	ErrMenuNotFound = errors.New("menu item not found")
-	ErrInvalidPrice = errors.New("price must be greater than 0")
-	ErrInvalidSize  = errors.New("food is not sold in this size")
+	ErrMenuNotFound      = errors.New("menu item not found")
+	ErrInvalidPrice      = errors.New("price must be greater than 0")
+	ErrInvalidSize       = errors.New("food is not sold in this size")
+	ErrInvalidFood       = errors.New("provide either food_name or food_id")
+	ErrAmbiguousFoodName = errors.New("multiple foods have this name")
 )
 
 type Service struct {
@@ -44,18 +47,26 @@ func (s *Service) Create(storeID uint, req *CreateRequest) (*Item, error) {
 	if err := s.ensureStore(storeID); err != nil {
 		return nil, err
 	}
-	ok, err := s.foods.FoodExist(req.FoodID)
+	f, err := s.resolveFood(req)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, food.ErrFoodNotFound
+	size := strings.TrimSpace(req.Size)
+	validSize := false
+	for _, variant := range f.Variants {
+		if variant.SizeCode == size {
+			validSize = true
+			break
+		}
+	}
+	if !validSize {
+		return nil, ErrInvalidSize
 	}
 
 	m := &Menu{
 		StoreID:     storeID,
-		FoodID:      req.FoodID,
-		Size:        req.Size,
+		FoodID:      f.FoodID,
+		Size:        size,
 		Price:       req.Price,
 		IsAvailable: req.IsAvailable == nil || *req.IsAvailable,
 	}
@@ -66,6 +77,32 @@ func (s *Service) Create(storeID uint, req *CreateRequest) (*Item, error) {
 		return nil, err
 	}
 	return s.repo.FindByID(storeID, m.FoodID, m.Size)
+}
+
+func (s *Service) resolveFood(req *CreateRequest) (*food.Food, error) {
+	name := strings.TrimSpace(req.FoodName)
+	if (req.FoodID == 0 && name == "") || (req.FoodID != 0 && req.FoodName != "") {
+		return nil, ErrInvalidFood
+	}
+	if req.FoodID != 0 {
+		f, err := s.foods.FindByID(req.FoodID)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, food.ErrFoodNotFound
+		}
+		return f, err
+	}
+	matches, err := s.foods.FindByName(name)
+	if err != nil {
+		return nil, err
+	}
+	switch len(matches) {
+	case 0:
+		return nil, food.ErrFoodNotFound
+	case 1:
+		return &matches[0], nil
+	default:
+		return nil, ErrAmbiguousFoodName
+	}
 }
 
 func (s *Service) Get(storeID, foodID uint, size string) (*Item, error) {

@@ -12,3 +12,9 @@ postman/environments/*.environment.json
 *.pth
 *.zip
 __pycache__/
+
+# Ghi chu va tai lieu chi giu tren may, khong dua vao commit.
+*.md
+*.markdown
+*.prompt.txt
+/AI/ai-service/model/*_errors.txt

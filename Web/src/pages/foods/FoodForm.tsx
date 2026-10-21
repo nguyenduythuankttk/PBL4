@@ -1,14 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { Save } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { ApiError, errorMessage } from '../../api/errors'
+import { listSizes } from '../../api/foods'
+import { queryKeys } from '../../api/queryKeys'
 import { Button } from '../../components/ui/Button'
-import { Alert } from '../../components/ui/Feedback'
+import { Alert, ErrorState, LoadingBlock } from '../../components/ui/Feedback'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { TagInput } from '../../components/ui/TagInput'
-import { UrlListInput } from '../../components/ui/UrlListInput'
-import { foodSchema, type FoodFormValues } from './foodSchema'
+import { ImageUploadInput } from '../../components/ui/ImageUploadInput'
+import { createFoodSchema, foodSchema, type FoodFormValues } from './foodSchema'
 
 interface FoodFormProps {
   defaultValues: FoodFormValues
@@ -27,7 +30,8 @@ export function FoodForm({ defaultValues, withImages = false, submitLabel, onSub
     handleSubmit,
     setError,
     formState: { errors, isSubmitting, isDirty },
-  } = useForm<FoodFormValues>({ resolver: zodResolver(foodSchema), defaultValues })
+  } = useForm<FoodFormValues>({ resolver: zodResolver(withImages ? createFoodSchema : foodSchema), defaultValues })
+  const sizes = useQuery({ queryKey: queryKeys.sizes, queryFn: ({ signal }) => listSizes(signal), enabled: withImages })
 
   const submit = handleSubmit(async (values) => {
     setFormError(null)
@@ -88,16 +92,40 @@ export function FoodForm({ defaultValues, withImages = false, submitLabel, onSub
       </Field>
 
       {withImages && (
+        <fieldset className="space-y-2" aria-describedby={errors.sizes ? 'food-sizes-error' : undefined}>
+          <legend className="text-sm font-medium text-fg">Kích cỡ <span className="text-danger">*</span></legend>
+          {sizes.isPending ? <LoadingBlock label="Đang tải kích cỡ…" /> : sizes.error ? (
+            <ErrorState message={errorMessage(sizes.error)} onRetry={() => sizes.refetch()} retrying={sizes.isRefetching} />
+          ) : !sizes.data?.length ? <Alert>Chưa có kích cỡ nào. Vui lòng thử lại sau.</Alert> : (
+            <Controller control={control} name="sizes" render={({ field }) => (
+              <div className="flex flex-wrap gap-3">
+                {sizes.data.map((size) => (
+                  <label key={size.code} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-tile border border-line px-4 py-2">
+                    <input type="checkbox" value={size.code} checked={field.value.includes(size.code)}
+                      onBlur={field.onBlur}
+                      onChange={(event) => field.onChange(event.target.checked ? [...field.value, size.code] : field.value.filter((code) => code !== size.code))} />
+                    <span>{size.code} – {size.name}</span>
+                  </label>
+                ))}
+              </div>
+            )} />
+          )}
+          {errors.sizes && <p id="food-sizes-error" role="alert" className="text-sm text-danger">{errors.sizes.message}</p>}
+        </fieldset>
+      )}
+
+      {withImages && (
         <Field
           id="food-images"
           label="Ảnh món"
+          required
           error={errors.image_urls?.message}
-          hint="Dán URL ảnh (http/https). Ảnh đầu tiên được dùng làm ảnh bìa."
+          hint="JPEG, PNG hoặc WebP, tối đa 5MB mỗi ảnh. Ảnh đầu tiên được dùng làm ảnh bìa."
         >
           <Controller
             control={control}
             name="image_urls"
-            render={({ field }) => <UrlListInput id="food-images" value={field.value} onChange={field.onChange} />}
+            render={({ field }) => <ImageUploadInput id="food-images" value={field.value} onChange={field.onChange} />}
           />
         </Field>
       )}
@@ -110,7 +138,7 @@ export function FoodForm({ defaultValues, withImages = false, submitLabel, onSub
           type="submit"
           variant="primary"
           loading={isSubmitting}
-          disabled={!withImages && !isDirty}
+          disabled={withImages ? !sizes.data?.length || !!sizes.error : !isDirty}
           icon={<Save />}
         >
           {submitLabel}

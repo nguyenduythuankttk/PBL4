@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { ImagePlus, Star, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { ImagePlus, Star, Trash2, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { z } from 'zod'
+import { IMAGE_TYPES, imageFilesError } from '../api/client'
 import { errorMessage } from '../api/errors'
 import type { ImageItem } from '../api/types'
 import { Button } from './ui/Button'
 import { Card, CardBody, CardHeader } from './ui/Card'
 import { EmptyState, ErrorState, Skeleton } from './ui/Feedback'
-import { Field, Input } from './ui/Field'
+import { Field } from './ui/Field'
 import { ImageThumb } from './ui/ImageThumb'
 import { ConfirmDialog } from './ui/Modal'
 
@@ -20,31 +20,44 @@ interface ImageGalleryCardProps {
   queryKey: QueryKey
   /** làm mới sau khi thêm / xoá: ảnh bìa còn hiển thị ở trang chi tiết và danh sách */
   refreshKey: QueryKey
+  extraRefreshKeys?: QueryKey[]
+  minimumImages?: number
   list(signal: AbortSignal): Promise<ImageItem[]>
-  add(url: string): Promise<ImageItem[]>
+  /** Gửi file lên server, server tải lên R2 rồi lưu link */
+  upload(files: File[]): Promise<ImageItem[]>
+  /** số file tối đa mỗi lần tải */
+  maxFiles?: number
   remove(imageId: number): Promise<void>
 }
 
-/** Ảnh của món hoặc quán: thêm từ URL, xoá; ảnh đầu tiên là ảnh bìa */
-export function ImageGalleryCard({ owner, ownerName, inputId, queryKey, refreshKey, list, add, remove }: ImageGalleryCardProps) {
+/** Ảnh của món hoặc quán: tải từ máy lên, xoá; ảnh đầu tiên là ảnh bìa */
+export function ImageGalleryCard({ owner, ownerName, inputId, queryKey, refreshKey, extraRefreshKeys = [], minimumImages = 0, list, upload, maxFiles = 1, remove }: ImageGalleryCardProps) {
   const queryClient = useQueryClient()
-  const [url, setUrl] = useState('')
-  const [urlError, setUrlError] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const [target, setTarget] = useState<ImageItem | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const images = useQuery({ queryKey, queryFn: ({ signal }) => list(signal) })
-  const refresh = () => queryClient.invalidateQueries({ queryKey: refreshKey })
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey }), ...[refreshKey, ...extraRefreshKeys].map((key) => queryClient.invalidateQueries({ queryKey: key }))])
 
-  const adding = useMutation({
-    mutationFn: add,
+  const uploading = useMutation({
+    mutationFn: upload,
     onSuccess: (created) => {
       queryClient.setQueryData<ImageItem[]>(queryKey, (prev) => [...(prev ?? []), ...created])
-      setUrl('')
-      toast.success(created[0]?.is_cover ? 'Đã thêm ảnh bìa' : 'Đã thêm ảnh')
+      toast.success(created.length > 1 ? `Đã thêm ${created.length} ảnh` : created[0]?.is_cover ? 'Đã thêm ảnh bìa' : 'Đã thêm ảnh')
       return refresh()
     },
-    onError: (err) => setUrlError(errorMessage(err)),
+    onError: (err) => setUploadError(errorMessage(err)),
   })
+
+  const onFiles = (list: FileList | null) => {
+    const files = Array.from(list ?? [])
+    if (fileInput.current) fileInput.current.value = '' // chọn lại cùng file vẫn kích hoạt onChange
+    if (!files.length) return
+    const error = imageFilesError(files, maxFiles)
+    setUploadError(error)
+    if (!error) uploading.mutate(files)
+  }
 
   const removing = useMutation({
     mutationFn: (img: ImageItem) => remove(img.image_id),
@@ -56,14 +69,6 @@ export function ImageGalleryCard({ owner, ownerName, inputId, queryKey, refreshK
     },
   })
 
-  const onAdd = (e: FormEvent) => {
-    e.preventDefault()
-    const value = url.trim()
-    if (!z.httpUrl().safeParse(value).success) return setUrlError('URL phải bắt đầu bằng http:// hoặc https://')
-    setUrlError(null)
-    adding.mutate(value)
-  }
-
   const items = images.data ?? []
 
   return (
@@ -73,26 +78,22 @@ export function ImageGalleryCard({ owner, ownerName, inputId, queryKey, refreshK
         description={images.data ? (items.length ? `${items.length} ảnh · ảnh đầu tiên là ảnh bìa` : 'Chưa có ảnh nào') : undefined}
       />
       <CardBody className="space-y-5">
-        <form onSubmit={onAdd} noValidate>
-          <Field id={inputId} label="Thêm ảnh từ URL" error={urlError ?? undefined}>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                type="url"
-                inputMode="url"
-                placeholder="https://…/anh.jpg"
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value)
-                  setUrlError(null)
-                }}
-                disabled={adding.isPending}
-              />
-              <Button type="submit" variant="primary" loading={adding.isPending} disabled={!url.trim()} icon={<ImagePlus />}>
-                Thêm ảnh
-              </Button>
-            </div>
-          </Field>
-        </form>
+        <Field id={inputId} label="Thêm ảnh" hint="JPEG, PNG hoặc WebP, tối đa 5MB mỗi ảnh." error={uploadError ?? undefined}>
+          <div>
+            <input
+              ref={fileInput}
+              id={inputId}
+              type="file"
+              accept={IMAGE_TYPES.join(',')}
+              multiple={maxFiles > 1}
+              hidden
+              onChange={(e) => onFiles(e.target.files)}
+            />
+            <Button variant="primary" loading={uploading.isPending} icon={<Upload />} onClick={() => fileInput.current?.click()}>
+              Tải ảnh lên
+            </Button>
+          </div>
+        </Field>
 
         {images.isPending ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -136,7 +137,8 @@ export function ImageGalleryCard({ owner, ownerName, inputId, queryKey, refreshK
                     size="icon-sm"
                     onClick={() => setTarget(img)}
                     aria-label={`Xoá ảnh ${index + 1}`}
-                    title="Xoá ảnh"
+                    disabled={items.length <= minimumImages}
+                    title={items.length <= minimumImages ? 'Món phải có ít nhất một ảnh' : 'Xoá ảnh'}
                   >
                     <Trash2 />
                   </Button>

@@ -1,27 +1,31 @@
 package food
 
 import (
+	"strings"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
-type Reponsitory struct{
+
+type Reponsitory struct {
 	db *gorm.DB
 }
-func NewRepository(db *gorm.DB) *Reponsitory{
+
+func NewRepository(db *gorm.DB) *Reponsitory {
 	return &Reponsitory{db: db}
 }
-func (r *Reponsitory) withRelations() *gorm.DB{
-	return r.db.Preload("Images",func (tx *gorm.DB) *gorm.DB{
+func (r *Reponsitory) withRelations() *gorm.DB {
+	return r.db.Preload("Images", func(tx *gorm.DB) *gorm.DB {
 		return tx.Order("is_cover DESC, sort_order")
 	}).Preload("Variants", func(tx *gorm.DB) *gorm.DB {
 		return tx.Joins("JOIN sizes ON sizes.code = food_variants.size").Order("sizes.sort_order")
 	})
 }
-func (r *Reponsitory) Create(food *Food) error{
+func (r *Reponsitory) Create(food *Food) error {
 	return r.db.Create(food).Error
 }
 
-func(r *Reponsitory) Update(food *Food) (error){
+func (r *Reponsitory) Update(food *Food) error {
 	return r.db.Omit(clause.Associations).Save(food).Error
 }
 
@@ -33,8 +37,42 @@ func (r *Reponsitory) FindByID(foodID uint) (*Food, error) {
 	return &f, nil
 }
 
-func (r *Reponsitory) Delete (foodID uint) error{
-	res := r.db.Delete(&Food{},foodID)
+// FindByName resolves a complete name, never a partial search result.
+func (r *Reponsitory) FindByName(name string) ([]Food, error) {
+	var candidates []Food
+	if err := r.withRelations().Where("LOWER(TRIM(name)) = LOWER(?)", name).Find(&candidates).Error; err != nil {
+		return nil, err
+	}
+	matches := make([]Food, 0, len(candidates))
+	for _, candidate := range candidates {
+		// MySQL collations may ignore accents; keep distinct Vietnamese names distinct.
+		if strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
+			matches = append(matches, candidate)
+		}
+	}
+	return matches, nil
+}
+
+func (r *Reponsitory) List(q string, offset, limit int) ([]Food, int64, error) {
+	query := func() *gorm.DB {
+		tx := r.withRelations().Model(&Food{})
+		if q != "" {
+			like := "%" + q + "%"
+			tx = tx.Where("name LIKE ? OR label LIKE ?", like, like)
+		}
+		return tx
+	}
+	var total int64
+	if err := query().Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var foods []Food
+	err := query().Order("food_id").Offset(offset).Limit(limit).Find(&foods).Error
+	return foods, total, err
+}
+
+func (r *Reponsitory) Delete(foodID uint) error {
+	res := r.db.Delete(&Food{}, foodID)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -43,13 +81,13 @@ func (r *Reponsitory) Delete (foodID uint) error{
 	}
 	return nil
 }
-func (r *Reponsitory) DeleteImage (foodID uint, imageID uint) error{
-	return r.db.Transaction(func (tx *gorm.DB) error{
+func (r *Reponsitory) DeleteImage(foodID uint, imageID uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("food_id").First(&Food{}, foodID).Error; err != nil {
 			return err
 		}
 		var img FoodImage
-		if err:= tx.Where("food_id = ? AND image_id = ?",foodID,imageID).First(&img).Error; err!= nil{
+		if err := tx.Where("food_id = ? AND image_id = ?", foodID, imageID).First(&img).Error; err != nil {
 			return err
 		}
 		var count int64
@@ -59,14 +97,14 @@ func (r *Reponsitory) DeleteImage (foodID uint, imageID uint) error{
 		if count <= 1 {
 			return ErrLastImage
 		}
-		if err := tx.Delete(&img).Error; err!= nil {
+		if err := tx.Delete(&img).Error; err != nil {
 			return err
 		}
-		if !img.IsCover{
+		if !img.IsCover {
 			return nil
 		}
 		var next FoodImage
-		if err := tx.Where("food_id = ?",foodID).Order("sort_order").First(&next).Error; err != nil{
+		if err := tx.Where("food_id = ?", foodID).Order("sort_order").First(&next).Error; err != nil {
 			return err
 		}
 		return tx.Model(&next).Update("is_cover", true).Error
@@ -106,4 +144,24 @@ func SeedSizes(db *gorm.DB) error {
 		{Code: "M", Name: "Vừa", SortOrder: 2},
 		{Code: "L", Name: "Lớn", SortOrder: 3},
 	}).Error
+}
+
+// FindByLabels dùng cho module scan: đổi label AI trả về thành món ăn
+func (r *Reponsitory) FindByLabels(labels []string) ([]Food, error) {
+	var foods []Food
+	if len(labels) == 0 {
+		return foods, nil
+	}
+	err := r.db.Where("label IN ?", labels).Find(&foods).Error
+	return foods, err
+}
+
+// FindByIDs lấy nhiều món trong 1 query (module scan cần tên món cho kết quả)
+func (r *Reponsitory) FindByIDs(ids []uint) ([]Food, error) {
+	var foods []Food
+	if len(ids) == 0 {
+		return foods, nil
+	}
+	err := r.db.Where("food_id IN ?", ids).Find(&foods).Error
+	return foods, err
 }
