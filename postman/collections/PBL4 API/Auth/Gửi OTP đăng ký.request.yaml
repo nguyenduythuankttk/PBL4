@@ -1,0 +1,25 @@
+$kind: http-request
+description: "Gửi mã OTP 6 số tới email. Chưa cấu hình SMTP_HOST thì mã in ra log server: copy vào biến otp của collection rồi chạy Auth/Đăng ký."
+url: "{{baseUrl}}/auth/register/otp"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{email}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      // mỗi lần chạy dùng email mới để không bị trùng
+      pm.collectionVariables.set("email", "test" + Date.now() + "@example.com");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Trả 204 No Content", () => pm.response.to.have.status(204));
+    language: text/javascript
+order: 500

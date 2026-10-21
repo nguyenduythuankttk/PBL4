@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Alert } from '../../components/ui/Feedback'
 import { Field, Input } from '../../components/ui/Field'
-import { UrlListInput } from '../../components/ui/UrlListInput'
+import { ImageUploadInput } from '../../components/ui/ImageUploadInput'
 import { isOvernight, mapsUrl } from '../../lib/format'
 import { CLOCK_RE } from '../../lib/validators'
 import { storeSchema, type StoreFormValues } from './storeSchema'
@@ -163,11 +163,11 @@ export function StoreForm({ defaultValues, withImages = false, submitLabel, onSu
 
         {withImages && (
           <Section icon={<Images />} title="Ảnh quán" description="Không bắt buộc. Ảnh đầu tiên là ảnh bìa.">
-            <Field id="store-images" label="URL ảnh" error={errors.image_urls?.message}>
+            <Field id="store-images" label="Ảnh" hint="JPEG, PNG hoặc WebP, tối đa 5MB mỗi ảnh." error={errors.image_urls?.message}>
               <Controller
                 control={control}
                 name="image_urls"
-                render={({ field }) => <UrlListInput id="store-images" value={field.value} onChange={field.onChange} />}
+                render={({ field }) => <ImageUploadInput id="store-images" value={field.value} onChange={field.onChange} />}
               />
             </Field>
           </Section>

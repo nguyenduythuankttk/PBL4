@@ -12,6 +12,12 @@ export const foodSchema = z.object({
   // cột TEXT của MySQL giới hạn 65.535 byte
   description: z.string().max(20000, 'Mô tả tối đa 20.000 ký tự'),
   image_urls: z.array(z.httpUrl('URL ảnh không hợp lệ')).max(10, 'Tối đa 10 ảnh'),
+  sizes: z.array(z.string().min(1)),
+})
+
+export const createFoodSchema = foodSchema.extend({
+  image_urls: foodSchema.shape.image_urls.min(1, 'Thêm ít nhất 1 ảnh cho món'),
+  sizes: foodSchema.shape.sizes.min(1, 'Chọn ít nhất 1 kích cỡ'),
 })
 
 export type FoodFormValues = z.infer<typeof foodSchema>
@@ -22,6 +28,7 @@ export const emptyFoodValues: FoodFormValues = {
   search_key: [],
   description: '',
   image_urls: [],
+  sizes: [],
 }
 
 export function foodToValues(food: Food): FoodFormValues {
@@ -31,6 +38,7 @@ export function foodToValues(food: Food): FoodFormValues {
     search_key: food.search_key ?? [],
     description: food.description ?? '',
     image_urls: [],
+    sizes: food.sizes ?? [],
   }
 }
 
@@ -41,7 +49,8 @@ export function toCreateInput(v: FoodFormValues): CreateFoodInput {
     label: v.label,
     search_key: v.search_key,
     ...(description ? { description } : {}),
-    ...(v.image_urls.length ? { image_urls: v.image_urls } : {}),
+    image_urls: v.image_urls,
+    sizes: v.sizes,
   }
 }
 

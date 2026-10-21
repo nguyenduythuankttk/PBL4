@@ -1,27 +1,25 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError, errorMessage, isApiError } from '../../api/errors'
-import { getFood } from '../../api/foods'
+import { listFoods, listSizes } from '../../api/foods'
 import { createMenuItem, getMenuItem, updateMenuItem } from '../../api/menu'
 import { queryKeys } from '../../api/queryKeys'
-import { MENU_SIZES, type Food, type MenuItem } from '../../api/types'
+import type { MenuItem } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Alert, Badge, LoadingBlock } from '../../components/ui/Feedback'
 import { Field, Input, Select, Switch } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
-import { rememberFood, recentFoodIds } from '../../lib/browserIndex'
+import { rememberFood } from '../../lib/browserIndex'
 import { formatPrice } from '../../lib/format'
-import { useLocalStore } from '../../lib/localStore'
-import { normalizePrice, parsePositiveInt } from '../../lib/validators'
+import { normalizePrice } from '../../lib/validators'
 import {
   menuCreateSchema,
   menuEditSchema,
-  SIZE_LABELS,
   type MenuCreateValues,
   type MenuEditValues,
 } from './menuSchema'
@@ -57,7 +55,6 @@ export function MenuCreateDialog({ storeId, open, existing, onClose }: CreatePro
 
 function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existing: MenuItem[]; onDone(): void }) {
   const queryClient = useQueryClient()
-  const recentIds = useLocalStore(recentFoodIds)
   const [formError, setFormError] = useState<string | null>(null)
 
   const {
@@ -65,34 +62,34 @@ function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existi
     control,
     handleSubmit,
     setError,
+    setValue,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<MenuCreateValues>({
     resolver: zodResolver(menuCreateSchema),
-    defaultValues: { food_id: '', size: 'M', price: '', is_available: true },
+    defaultValues: { food_name: '', size: '', price: '', is_available: true },
   })
 
-  const [foodIdText, price] = useWatch({ control, name: ['food_id', 'price'] })
-  const foodId = parsePositiveInt(useDebouncedValue(foodIdText, 350))
-
-  // Kiểm tra món tồn tại và hiện tên món ngay khi nhập ID
-  const food = useQuery({
-    queryKey: queryKeys.food(foodId ?? 0),
-    queryFn: ({ signal }) => getFood(foodId!, signal),
-    enabled: foodId !== null,
-    retry: (count, err) => !isApiError(err, 404) && count < 1,
-    staleTime: 60_000,
+  const [foodNameText, price] = useWatch({ control, name: ['food_name', 'price'] })
+  const foodName = foodNameText.trim()
+  const search = useDebouncedValue(foodName, 350)
+  const catalogQuery = { page: 1, size: 30, q: search }
+  const catalog = useQuery({
+    queryKey: queryKeys.foods(catalogQuery),
+    queryFn: ({ signal }) => listFoods(catalogQuery, signal),
   })
-  const foodMissing = foodId !== null && isApiError(food.error, 404)
-
-  // Gợi ý: món đã mở gần đây có sẵn trong cache
-  const suggestions = recentIds
-    .map((id) => queryClient.getQueryData<Food>(queryKeys.food(id)))
-    .filter((f): f is Food => !!f)
+  const sizes = useQuery({ queryKey: queryKeys.sizes, queryFn: ({ signal }) => listSizes(signal) })
+  const suggestions = catalog.data?.items ?? []
+  const matches = search === foodName
+    ? suggestions.filter((f) => f.name.trim().toLowerCase() === foodName.toLowerCase())
+    : []
+  const food = matches.length === 1 ? matches[0] : undefined
+  const sizeOptions = food?.sizes ?? sizes.data?.map((s) => s.code) ?? []
 
   const create = useMutation({
     mutationFn: (v: MenuCreateValues) =>
       createMenuItem(storeId, {
-        food_id: parsePositiveInt(v.food_id)!,
+        food_name: v.food_name.trim(),
         size: v.size,
         price: normalizePrice(v.price),
         is_available: v.is_available,
@@ -101,13 +98,12 @@ function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existi
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
-    const id = parsePositiveInt(values.food_id)!
-    if (existing.some((m) => m.food_id === id && m.size === values.size)) {
+    if (food && existing.some((m) => m.food_id === food.food_id && m.size === values.size)) {
       setError('size', { message: `Món này đã có size ${values.size} trong menu, hãy sửa giá thay vì thêm mới.` })
       return
     }
-    if (foodMissing) {
-      setError('food_id', { message: `Không tìm thấy món #${id}` }, { shouldFocus: true })
+    if (food && !food.sizes.includes(values.size)) {
+      setError('size', { message: 'Chọn kích cỡ có sẵn của món ăn này.' }, { shouldFocus: true })
       return
     }
     try {
@@ -117,9 +113,15 @@ function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existi
       toast.success(`Đã thêm “${item.food_name}” (size ${item.size}) vào menu`)
       onDone()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setError('size', { message: err.message })
-      else if (err instanceof ApiError && err.code === 'food not found') setError('food_id', { message: err.message })
-      else setFormError(errorMessage(err))
+      if (err instanceof ApiError && ['food not found', 'multiple foods have this name', 'provide either food_name or food_id'].includes(err.code)) {
+        setError('food_name', {
+          message: err.code === 'food not found'
+            ? 'Không tìm thấy tên món này. Chọn tên trong gợi ý hoặc tạo món ở mục Món ăn trước.'
+            : err.message,
+        }, { shouldFocus: true })
+      } else if (err instanceof ApiError && ['menu item already exists', 'food is not sold in this size'].includes(err.code)) {
+        setError('size', { message: err.message }, { shouldFocus: true })
+      } else setFormError(errorMessage(err))
     }
   })
 
@@ -128,67 +130,77 @@ function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existi
       {formError && <Alert tone="danger">{formError}</Alert>}
 
       <Field
-        id="menu-food-id"
-        label="ID món"
+        id="menu-food-name"
+        label="Tên món ăn"
         required
-        error={errors.food_id?.message}
-        hint="Xem ID ở trang Món ăn. Có thể chọn nhanh từ các món đã mở gần đây."
+        error={errors.food_name?.message}
+        hint="Nhập đầy đủ tên món đã có trong danh mục hoặc chọn từ gợi ý."
       >
         <Input
-          inputMode="numeric"
-          placeholder="Ví dụ: 5"
+          placeholder="Ví dụ: Bún bò Huế"
+          maxLength={255}
           list="menu-food-suggestions"
           autoComplete="off"
           autoFocus
-          {...register('food_id')}
+          disabled={isSubmitting}
+          {...register('food_name', {
+            onChange: () => {
+              setValue('size', '', { shouldDirty: true })
+              clearErrors(['food_name', 'size'])
+              setFormError(null)
+            },
+          })}
         />
       </Field>
       <datalist id="menu-food-suggestions">
         {suggestions.map((f) => (
-          <option key={f.food_id} value={String(f.food_id)}>
-            {f.name}
+          <option key={f.food_id} value={f.name}>
+            {f.label}
           </option>
         ))}
       </datalist>
 
-      {foodId !== null && (
+      {foodName && (
         <div className="-mt-1 flex min-h-5 items-center gap-2 text-sm" aria-live="polite">
-          {food.isFetching && !food.data ? (
+          {catalog.isFetching || search !== foodName ? (
             <>
               <Loader2 className="size-4 animate-spin text-muted" aria-hidden />
-              <span className="text-muted">Đang kiểm tra món #{foodId}…</span>
+              <span className="text-muted">Đang tìm món ăn…</span>
             </>
-          ) : food.data ? (
+          ) : food ? (
             <>
               <CheckCircle2 className="size-4 text-success" aria-hidden />
-              <span className="font-medium text-fg">{food.data.name}</span>
-              <Badge className="font-mono">{food.data.label}</Badge>
+              <span className="font-medium text-fg">{food.name}</span>
+              <Badge className="font-mono">{food.label}</Badge>
             </>
-          ) : foodMissing ? (
-            <>
-              <CircleAlert className="size-4 text-danger" aria-hidden />
-              <span className="text-danger">Không tìm thấy món #{foodId}</span>
-            </>
-          ) : food.error ? (
-            <span className="text-danger">{errorMessage(food.error)}</span>
-          ) : null}
+          ) : catalog.error ? (
+            <span className="text-muted">Chưa tải được gợi ý. Bạn vẫn có thể nhập tên và thêm món.</span>
+          ) : (
+            <span className="text-muted">Chọn tên đầy đủ từ gợi ý. Hệ thống sẽ kiểm tra lại khi thêm món.</span>
+          )}
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="menu-size" label="Size" required error={errors.size?.message}>
-          <Select {...register('size')}>
-            {MENU_SIZES.map((s) => (
+          <Select {...register('size')} disabled={isSubmitting || !sizeOptions.length}>
+            <option value="">Chọn kích cỡ</option>
+            {sizeOptions.map((s) => (
               <option key={s} value={s}>
-                {s} – {SIZE_LABELS[s]}
+                {s}{sizes.data?.find((item) => item.code === s)?.name ? ` – ${sizes.data.find((item) => item.code === s)!.name}` : ''}
               </option>
             ))}
           </Select>
         </Field>
         <Field id="menu-price" label="Giá bán (VNĐ)" required error={errors.price?.message}>
-          <Input inputMode="decimal" placeholder="45000" className="tabular" {...register('price')} />
+          <Input inputMode="decimal" placeholder="45000" className="tabular" disabled={isSubmitting} {...register('price')} />
         </Field>
       </div>
+      {sizes.error && !food && (
+        <Alert tone="danger">
+          Không tải được kích cỡ món ăn. <Button size="sm" onClick={() => sizes.refetch()} loading={sizes.isFetching}>Thử lại</Button>
+        </Alert>
+      )}
       <PricePreview value={price} />
 
       <Controller
@@ -200,7 +212,7 @@ function MenuCreateForm({ storeId, existing, onDone }: { storeId: number; existi
               <span className="block text-sm font-medium text-fg">Đang bán</span>
               <span className="block text-xs text-muted">Tắt nếu món tạm hết, người dùng vẫn thấy món trong menu.</span>
             </span>
-            <Switch checked={field.value} onCheckedChange={field.onChange} label="Đang bán" />
+            <Switch checked={field.value} onCheckedChange={field.onChange} label="Đang bán" disabled={isSubmitting} />
           </label>
         )}
       />

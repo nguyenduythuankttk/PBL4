@@ -4,11 +4,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 )
 
-func registerStore(api, admin *gin.RouterGroup, db *gorm.DB) {
-	h := store.NewHandler(store.NewService(store.NewRepository(db)))
+func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+	h := store.NewHandler(store.NewService(store.NewRepository(db)), images)
 
 	pub := api.Group("/stores")
 	{
@@ -24,5 +27,14 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB) {
 		stores.DELETE("/:id", h.DeleteStore)
 		stores.POST("/:id/images", h.AddImages)
 		stores.DELETE("/:id/images/:image_id", h.DeleteImage)
+	}
+
+	// đề nghị quán: user gửi, admin duyệt thành quán thật hoặc từ chối
+	api.POST("/store-suggestions", middleware.RequireAuth(cfg), requireActiveUser(db), h.SuggestStore)
+	suggestions := admin.Group("/store-suggestions")
+	{
+		suggestions.GET("", h.ListSuggestions)
+		suggestions.POST("/:id/approve", h.ApproveSuggestion)
+		suggestions.DELETE("/:id", h.RejectSuggestion)
 	}
 }

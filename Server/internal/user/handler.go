@@ -6,16 +6,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"gorm.io/gorm"
 )
 
 type Handler struct {
-	svc *Service
+	svc    *Service
+	images *upload.Uploader
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, images *upload.Uploader) *Handler {
+	return &Handler{svc: svc, images: images}
 }
 
 
@@ -72,6 +74,26 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 
 	p, err := h.svc.UpdateMe(id, req)
 	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// UpdateAvatar: PUT /users/me/avatar, multipart field "image"; đẩy lên R2 rồi lưu link vào avatar_url.
+func (h *Handler) UpdateAvatar(c *gin.Context) {
+	id, ok := middleware.UserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	urls, ok := h.images.Images(c, 1)
+	if !ok {
+		return
+	}
+	p, err := h.svc.UpdateMe(id, UpdateRequest{AvatarURL: &urls[0]})
+	if err != nil {
+		h.images.Discard(c, urls)
 		respondError(c, err)
 		return
 	}

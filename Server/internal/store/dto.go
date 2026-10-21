@@ -7,7 +7,7 @@ type CreateRequest struct {
 	Name      string       `json:"name"       binding:"required,max=255"`
 	Address   string       `json:"address"    binding:"required,max=255"`
 	Phone     *string      `json:"phone"      binding:"omitempty,max=20"`
-	ImageURLs []string     `json:"image_urls" binding:"omitempty,dive,url"`
+	ImageURLs []string     `json:"image_urls" binding:"omitempty,max=10,dive,url"`
 	Latitude  *float64     `json:"latitude"   binding:"required,latitude"`
 	Longitude *float64     `json:"longitude"  binding:"required,longitude"`
 	OpenTime  *clock.Clock `json:"open_time"  binding:"required"`

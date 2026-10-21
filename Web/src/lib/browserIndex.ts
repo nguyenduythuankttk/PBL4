@@ -1,8 +1,8 @@
 import { createLocalStore } from './localStore'
 
 /*
- * Backend chưa có API danh sách món (GET /foods). Để trang quản trị vẫn dùng được,
- * trình duyệt ghi nhớ ID các món admin đã tạo hoặc mở; dữ liệu món luôn tải lại từ GET /foods/:id.
+ * Ghi nhớ ID món đã mở cho các tiện ích trong trình duyệt.
+ * Danh sách món chính và gợi ý menu được tải trực tiếp từ GET /foods.
  */
 
 const MAX_RECENT_FOODS = 30

@@ -19,6 +19,7 @@ export function FoodCreatePage() {
     mutationFn: createFood,
     onSuccess: (food) => {
       queryClient.setQueryData(queryKeys.food(food.food_id), food)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.foodLists })
       rememberFood(food.food_id)
       toast.success(`Đã tạo món “${food.name}”`)
       navigate(`/foods/${food.food_id}`, { replace: true })

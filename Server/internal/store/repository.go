@@ -44,7 +44,7 @@ func (r *Reponsitory) List (q string, offset int, limit int) ([] Store,int64,err
 }
 
 func (r *Reponsitory) Update(st *Store) (error){
-	return r.db.Omit("Images").Save(st).Error
+	return r.db.Omit("Images", "Rating", "RatingCount").Save(st).Error
 }
 
 func (r *Reponsitory) StoreExist (id uint) (bool, error){

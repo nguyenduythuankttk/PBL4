@@ -6,3 +6,15 @@ postman/environments/*.environment.json
 .playwright-cli/
 .agents/
 .claude
+
+# AI model (lay tu GitHub Releases / Drive)
+*.onnx
+*.pth
+*.zip
+__pycache__/
+
+# Ghi chu va tai lieu chi giu tren may, khong dua vao commit.
+*.md
+*.markdown
+*.prompt.txt
+/AI/ai-service/model/*_errors.txt

@@ -2,6 +2,7 @@ package food
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -14,10 +15,11 @@ var (
 	ErrLastImage     = errors.New("cannot delete the last image of a food")
 )
 
-type Service struct{
+type Service struct {
 	repo *Reponsitory
 }
-func NewService (repo *Reponsitory) *Service{
+
+func NewService(repo *Reponsitory) *Service {
 	return &Service{repo: repo}
 }
 
@@ -94,6 +96,18 @@ func (svc *Service) GetFood(id uint) (*Response, error) {
 		return nil, err
 	}
 	return toResponse(f), nil
+}
+
+func (svc *Service) ListFoods(q ListQuery) (*ListResponse, error) {
+	foods, total, err := svc.repo.List(strings.TrimSpace(q.Q), (q.Page-1)*q.Size, q.Size)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Response, len(foods))
+	for i := range foods {
+		items[i] = *toResponse(&foods[i])
+	}
+	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
 }
 
 func (svc *Service) UpdateFood(id uint, req *UpdateRequest) (*Response, error) {

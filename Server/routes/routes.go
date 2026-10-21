@@ -15,10 +15,17 @@ func Register(r *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	api := r.Group("/api/v1")
 	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
 
+	images := newUploader(cfg) // nil khi chưa cấu hình R2
+
 	registerAuth(api, db, cfg)
-	registerUser(api, db, cfg)
-	registerFood(api, admin, db)
-	registerStore(api, admin, db)
+	registerUser(api, db, cfg, images)
+	registerFood(api, admin, db, images)
+	registerStore(api, admin, db, cfg, images)
 	registerMenu(api, admin, db)
-	registerUpload(api, cfg)
+	registerReview(api, db, cfg, images)
+	registerFavorite(api, db, cfg)
+	registerHistory(api, db, cfg)
+	registerUpload(api, cfg, images)
+	registerDevice(api, admin, db, cfg)
+	registerScan(api, db, cfg, images)
 }

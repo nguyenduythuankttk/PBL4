@@ -19,11 +19,12 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 		providers = append(providers, oauth.NewFacebook(f.ClientID, f.ClientSecret, f.RedirectURL))
 	}
 
-	svc := auth.NewService(auth.NewRepository(db), user.NewRepository(db), cfg.JWT, providers)
-	h := auth.NewHandler(svc, cfg.OAuth.FrontendURL, cfg.OAuth.CookieSecure)
+	svc := auth.NewService(auth.NewRepository(db), user.NewRepository(db), cfg.JWT, providers, cfg.SMTP)
+	h := auth.NewHandler(svc, cfg.OAuth.FrontendURL, cfg.OAuth.MobileRedirectURL, cfg.OAuth.CookieSecure)
 
 	a := rg.Group("/auth")
 	{
+		a.POST("/register/otp", h.SendRegisterOTP)
 		a.POST("/register", h.Register)
 		a.POST("/login", h.Login)
 		a.POST("/refresh", h.Refresh)
@@ -31,5 +32,6 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 
 		a.GET("/oauth/:provider/login", h.OAuthLogin)
 		a.GET("/oauth/:provider/callback", h.OAuthCallback)
+		a.POST("/oauth/exchange", h.OAuthExchange)
 	}
 }

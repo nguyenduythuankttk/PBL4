@@ -1,0 +1,50 @@
+"""Kiểm tra server.py không cần file model: python test_server.py"""
+import json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import cv2
+import numpy as np
+
+import server
+
+
+class FakeClassifier:
+    def predict(self, x, topk=3):
+        return [("Bun bo Hue", 0.9), ("Pho", 0.1)][:topk]
+
+
+def multipart(field, data):
+    b = b"BOUNDARY"
+    body = (b"--" + b + b'\r\nContent-Disposition: form-data; name="' + field.encode()
+            + b'"; filename="image"\r\nContent-Type: application/octet-stream\r\n\r\n' + data + b"\r\n--" + b + b"--\r\n")
+    return "multipart/form-data; boundary=BOUNDARY", body
+
+
+def post(url, ctype, body):
+    req = urllib.request.Request(url, body, {"Content-Type": ctype})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+if __name__ == "__main__":
+    jpg = cv2.imencode(".jpg", np.zeros((240, 320, 3), np.uint8))[1].tobytes()
+    assert server.read_image(*multipart("file", jpg)) == jpg
+    assert server.read_image(*multipart("other", jpg)) is None
+    assert server.read_image("image/jpeg", jpg) == jpg
+
+    server.prep, server.clf = (lambda frame: frame), FakeClassifier()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}/predict"
+
+    code, out = post(url, *multipart("file", jpg))
+    assert code == 200 and out["predictions"][0] == {"label": "bun_bo_hue", "confidence": 0.9}, out
+    assert post(url, "image/jpeg", jpg)[0] == 200
+    assert post(url, "image/jpeg", b"not an image")[0] == 400
+    httpd.shutdown()
+    print("ok")

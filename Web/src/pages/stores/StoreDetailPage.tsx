@@ -5,9 +5,11 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { errorMessage, isApiError } from '../../api/errors'
 import { queryKeys } from '../../api/queryKeys'
-import { addStoreImages, deleteStore, deleteStoreImage, getStore, listStoreImages, updateStore } from '../../api/stores'
+import { deleteStore, deleteStoreImage, getStore, listStoreImages, updateStore, uploadStoreImages } from '../../api/stores'
 import type { Paginated, Store, UpdateStoreInput } from '../../api/types'
 import { ImageGalleryCard } from '../../components/ImageGalleryCard'
+import { FavoriteButton } from '../../components/FavoriteButton'
+import { ReviewsCard } from '../../components/ReviewsCard'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardBody, CardHeader } from '../../components/ui/Card'
 import { DetailHero, DetailHeroSkeleton } from '../../components/ui/DetailHero'
@@ -82,6 +84,7 @@ function StoreDetail({ id }: { id: number }) {
     onSuccess: (updated) => {
       queryClient.setQueryData<Store>(queryKeys.store(id), updated)
       void queryClient.invalidateQueries({ queryKey: queryKeys.allStores })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.favorites })
       toast.success('Đã lưu thay đổi')
       setEditing(false)
     },
@@ -161,6 +164,7 @@ function StoreDetail({ id }: { id: number }) {
         actions={
           !editing && (
             <>
+              <FavoriteButton kind="stores" id={id} />
               <ButtonLink to={`/stores/${id}/menu`} variant="primary" icon={<UtensilsCrossed className="size-4" />}>
                 Quản lý menu
               </ButtonLink>
@@ -227,9 +231,11 @@ function StoreDetail({ id }: { id: number }) {
           queryKey={queryKeys.storeImages(id)}
           refreshKey={queryKeys.allStores}
           list={(signal) => listStoreImages(id, signal)}
-          add={(url) => addStoreImages(id, [url])}
+          upload={(files) => uploadStoreImages(id, files)}
+          maxFiles={10}
           remove={(imageId) => deleteStoreImage(id, imageId)}
         />
+        {!editing && <ReviewsCard kind="stores" id={id} />}
       </div>
 
       <ConfirmDialog

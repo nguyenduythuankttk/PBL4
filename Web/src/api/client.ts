@@ -14,7 +14,7 @@ import type { TokenResponse } from './types'
 type QueryValue = string | number | boolean | null | undefined
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   query?: Record<string, QueryValue>
   /** Gửi access token và tự gia hạn khi hết hạn. Mặc định true */
@@ -58,9 +58,36 @@ async function parseBody(res: Response): Promise<unknown> {
 
 function jsonInit(method: string, body: unknown, token?: string, signal?: AbortSignal): RequestInit {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData: để trình duyệt tự đặt Content-Type kèm boundary
+  const form = body instanceof FormData
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
-  return { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal }
+  return { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body), signal }
+}
+
+/** Multipart field "image" cho các endpoint ảnh: server tự tải lên Cloudflare R2 rồi lưu link */
+export function imageForm(files: File[]) {
+  const form = new FormData()
+  for (const file of files) form.append('image', file)
+  return form
+}
+
+// khớp Server/internal/upload: JPEG/PNG/WebP, tối đa 5MB mỗi ảnh
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_IMAGE_BYTES = 5 << 20
+
+/** Kiểm tra file trước khi gửi, trả thông báo lỗi hoặc null */
+export function imageFilesError(files: File[], max: number) {
+  if (files.length > max) return `Chọn tối đa ${max} ảnh mỗi lần.`
+  if (files.some((f) => !IMAGE_TYPES.includes(f.type))) return 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.'
+  if (files.some((f) => f.size > MAX_IMAGE_BYTES)) return 'Mỗi ảnh tối đa 5MB.'
+  return null
+}
+
+// POST /uploads: server tải lên R2, trả link để gửi vào image_urls khi tạo món / quán
+export async function uploadImage(file: File) {
+  const { url } = await apiRequest<{ url: string }>('/uploads', { method: 'POST', body: imageForm([file]) })
+  return url
 }
 
 // ================= gia hạn phiên =================

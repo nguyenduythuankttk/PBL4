@@ -11,14 +11,21 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
 )
 
-func registerUpload(api *gin.RouterGroup, cfg *config.Config) {
+func newUploader(cfg *config.Config) *upload.Uploader {
 	if cfg.R2.Bucket == "" {
-		log.Println("R2_BUCKET trong, tat endpoint /uploads")
-		return
+		log.Println("R2_BUCKET trong, tat upload anh")
+		return nil
 	}
 	r2, err := storage.NewR2(cfg.R2)
 	if err != nil {
 		log.Fatalf("Khoi tao R2 loi: %v", err)
 	}
-	api.POST("/uploads", middleware.RequireAuth(cfg), upload.NewHandler(r2).Upload)
+	return upload.New(r2)
+}
+
+func registerUpload(api *gin.RouterGroup, cfg *config.Config, images *upload.Uploader) {
+	if images == nil {
+		return
+	}
+	api.POST("/uploads", middleware.RequireAuth(cfg), images.Upload)
 }
