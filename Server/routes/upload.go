@@ -11,8 +11,12 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
 )
 
-// newUploader: ưu tiên R2; không có R2 mà có UPLOAD_DIR thì lưu ảnh ra thư mục local và phục vụ ở /uploads.
+// newUploader: ưu tiên R2; không có R2 mà có UPLOAD_DIR thì lưu ảnh ra thư mục local.
+// Có UPLOAD_DIR thì luôn phục vụ thư mục đó ở /uploads, để ảnh đã lưu local trước khi bật R2 vẫn mở được.
 func newUploader(r *gin.Engine, cfg *config.Config) *upload.Uploader {
+	if cfg.Upload.Dir != "" {
+		r.Static("/uploads", cfg.Upload.Dir)
+	}
 	if cfg.R2.Bucket != "" {
 		r2, err := storage.NewR2(cfg.R2)
 		if err != nil {
@@ -25,7 +29,6 @@ func newUploader(r *gin.Engine, cfg *config.Config) *upload.Uploader {
 		if err != nil {
 			log.Fatalf("Tao thu muc UPLOAD_DIR loi: %v", err)
 		}
-		r.Static("/uploads", cfg.Upload.Dir)
 		log.Printf("R2_BUCKET trong, luu anh vao %s (%s)", cfg.Upload.Dir, cfg.Upload.PublicURL)
 		return upload.New(local)
 	}
