@@ -16,7 +16,7 @@ import json
 import threading
 import time
 import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
 import cv2
@@ -24,6 +24,7 @@ import cv2
 import config
 from classifier import Classifier
 from decision import DecisionMaker
+from http_util import bind_or_exit
 from labels_map import to_dish_code
 from preprocess import Preprocessor
 from reporter import Reporter
@@ -356,12 +357,13 @@ def main():
     ap.add_argument("--port", type=int, default=8002)
     ap.add_argument("--open", action="store_true", help="tự mở trình duyệt")
     args = ap.parse_args()
+    # mở cổng trước khi mở camera: cổng bị trùng thì báo lỗi ngay, không giữ webcam / luồng ESP32
+    server = bind_or_exit(args.host, args.port, Handler, "demo_web.py")
 
     source = int(args.source) if args.source.isdigit() else args.source
     app = DemoApp(source)
     app.start()
     Handler.app = app
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
     url = f"http://127.0.0.1:{args.port}"
     print(f"Demo web: {url}  (Ctrl+C để dừng)")
     if args.open:
