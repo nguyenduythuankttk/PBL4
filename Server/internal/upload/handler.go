@@ -13,8 +13,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-
-	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
 )
 
 const maxSize = 5 << 20 // 5MB mỗi ảnh
@@ -32,16 +30,23 @@ var (
 	errPut  = errors.New("upload failed")
 )
 
-// Uploader đẩy ảnh trong request multipart (field "image") lên Cloudflare R2 và trả link public.
+// Uploader đẩy ảnh trong request multipart (field "image") lên Cloudflare R2 (hoặc thư mục local) và trả link public.
 // Dùng chung cho POST /uploads và các endpoint ảnh của món, quán, ảnh đại diện.
-// nil nghĩa là chưa cấu hình R2.
+// nil nghĩa là chưa cấu hình nơi lưu ảnh.
 type Uploader struct {
 	put    func(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
 	remove func(ctx context.Context, url string) error
 	owns   func(url string) bool
 }
 
-func New(s *storage.R2) *Uploader {
+// Store là nơi lưu ảnh: storage.R2 hoặc storage.Local
+type Store interface {
+	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
+	Remove(ctx context.Context, url string) error
+	Owns(url string) bool
+}
+
+func New(s Store) *Uploader {
 	return &Uploader{put: s.Put, remove: s.Remove, owns: s.Owns}
 }
 

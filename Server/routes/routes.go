@@ -15,7 +15,7 @@ func Register(r *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	api := r.Group("/api/v1")
 	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
 
-	images := newUploader(cfg) // nil khi chưa cấu hình R2
+	images := newUploader(r, cfg) // nil khi chưa cấu hình R2 hoặc UPLOAD_DIR
 
 	registerAuth(api, db, cfg)
 	registerUser(api, db, cfg, images)

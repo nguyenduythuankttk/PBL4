@@ -52,6 +52,12 @@ type R2Config struct {
 	PublicURL string
 }
 
+// Lưu ảnh ra thư mục local khi không có R2 (demo không có Internet). Dir trống = tắt.
+type UploadConfig struct {
+	Dir       string
+	PublicURL string // URL gốc trỏ tới thư mục trên, vd http://192.168.1.10:8080/uploads
+}
+
 // SMTP gửi mã OTP xác thực email. SMTP_HOST trống thì mã chỉ in ra log (dùng khi dev).
 type SMTPConfig struct {
 	Host     string
@@ -69,6 +75,7 @@ type Config struct{
 	OAuth OAuthConfig
 	AdminWebURLs []string
 	R2 R2Config
+	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
 	SMTP SMTPConfig
 }
@@ -152,6 +159,10 @@ func Load() *Config{
 			SecretKey: getENV("R2_SECRET_ACCESS_KEY", ""),
 			Bucket:    getENV("R2_BUCKET", ""),
 			PublicURL: strings.TrimRight(getENV("R2_PUBLIC_URL", ""), "/"),
+		},
+		Upload: UploadConfig{
+			Dir:       getENV("UPLOAD_DIR", ""),
+			PublicURL: strings.TrimRight(getENV("UPLOAD_PUBLIC_URL", "http://localhost:8080/uploads"), "/"),
 		},
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
 		SMTP: SMTPConfig{

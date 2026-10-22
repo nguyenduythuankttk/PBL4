@@ -1,0 +1,58 @@
+package storage
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Local lưu file vào thư mục trên máy chạy server, dùng thay R2 khi demo không có Internet.
+// Server phục vụ thư mục này ở đường /uploads (routes.Register).
+type Local struct {
+	dir       string
+	publicURL string
+}
+
+func NewLocal(dir, publicURL string) (*Local, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return &Local{dir: dir, publicURL: strings.TrimRight(publicURL, "/")}, nil
+}
+
+// Put ghi r vào file tên key, trả URL public để lưu DB (cùng chữ ký với R2.Put).
+func (s *Local) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error) {
+	f, err := os.Create(filepath.Join(s.dir, key))
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(f, r); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	return s.publicURL + "/" + key, nil
+}
+
+// Owns: link do Put trả về (nằm trong thư mục này).
+func (s *Local) Owns(url string) bool {
+	key, ok := strings.CutPrefix(url, s.publicURL+"/")
+	return ok && key != "" && !strings.ContainsAny(key, `/\`) && key != ".."
+}
+
+// Remove xoá file theo link do Put trả về; link không thuộc thư mục này thì bỏ qua.
+func (s *Local) Remove(ctx context.Context, url string) error {
+	if !s.Owns(url) {
+		return nil
+	}
+	err := os.Remove(filepath.Join(s.dir, strings.TrimPrefix(url, s.publicURL+"/")))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
