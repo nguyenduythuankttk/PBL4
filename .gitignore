@@ -13,6 +13,11 @@ postman/environments/*.environment.json
 *.zip
 __pycache__/
 
+# Ảnh chụp và báo cáo test bằng ảnh in (capture_eval.py): dữ liệu, chia sẻ qua Drive.
+# Danh sách ảnh in field_test/prints.csv vẫn được commit.
+/AI/ai-service/field_test/images/
+/AI/ai-service/field_test/report/
+
 # Ghi chu va tai lieu chi giu tren may, khong dua vao commit.
 *.md
 *.markdown
