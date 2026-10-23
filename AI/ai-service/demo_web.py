@@ -1,11 +1,14 @@
-"""TRANG WEB DEMO TẠM THỜI: video ESP32 trực tiếp + kết quả nhận diện thật.
+"""TRANG WEB DEMO: video ESP32 trực tiếp + kết quả nhận diện thật.
 
 Chỉ dùng lại (import) các module có sẵn, không sửa file nào khác. Xóa file này là hết.
+Web admin (React, trang "Camera nhận diện") đọc /video và /api/result của file này.
+Đặt biến môi trường PBL4_DEVICE_KEY thì mỗi món đã chốt được gửi sang Go (reporter.py) để lưu DB.
 
 Chạy:
   python demo_web.py --source http://<IP>:81/stream --open
   python demo_web.py --open                              # webcam laptop
-Mở trình duyệt: http://127.0.0.1:8000  (Ctrl+C trong terminal để dừng)
+  python demo_web.py --host 0.0.0.0                      # cho máy khác trong mạng LAN xem
+Mở trình duyệt: http://127.0.0.1:8002  (Ctrl+C trong terminal để dừng). Cổng 8000 là web admin.
 Không chạy cùng lúc với main.py (ESP32 chỉ phát luồng cho 1 bên).
 """
 import argparse
@@ -13,7 +16,7 @@ import json
 import threading
 import time
 import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
 import cv2
@@ -21,8 +24,10 @@ import cv2
 import config
 from classifier import Classifier
 from decision import DecisionMaker
+from http_util import bind_or_exit
 from labels_map import to_dish_code
 from preprocess import Preprocessor
+from reporter import Reporter
 from stream_reader import LatestFrameReader
 
 # Tên hiển thị có dấu cho 30 lớp của model
@@ -54,12 +59,13 @@ class DemoApp:
         self.clf = Classifier(config.MODEL_DIR)
         self.decider = DecisionMaker(config.CONF_THRESHOLD, config.CONFIRM_FRAMES, config.RESET_FRAMES)
         self.reader = LatestFrameReader(source)
+        self.reporter = Reporter()
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
         self.state = {
             "status": "waiting", "current": None, "confirmed": None, "streak": 0, "top3": [],
             "history": [], "threshold": config.CONF_THRESHOLD, "confirm_frames": config.CONFIRM_FRAMES,
-            "source": str(source), "infer_ms": None,
+            "source": str(source), "infer_ms": None, "report_to_go": bool(self.reporter.device_key),
         }
         self._jpg_lock = threading.Lock()
         self._jpg_id, self._jpg = 0, None
@@ -107,6 +113,8 @@ class DemoApp:
             top = self.clf.predict(self.prep(frame), topk=3)
             infer_ms = (time.perf_counter() - t0) * 1000
             d = self.decider.update(*top[0])
+            if d.just_confirmed:
+                self.reporter.report(frame, *top[0])  # gửi đúng khung vừa chốt, chạy ở luồng nền
             self._update_state(top, d, infer_ms)
 
     def _update_state(self, top, d, infer_ms):
@@ -154,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        # web admin (cổng 8000) đọc /api/result từ cổng khác; dữ liệu chỉ đọc, không có gì bí mật
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
@@ -343,15 +353,17 @@ tick();
 def main():
     ap = argparse.ArgumentParser(description="Trang web demo tạm: video + kết quả nhận diện thật")
     ap.add_argument("--source", default=config.SOURCE, help="0 = webcam laptop, hoặc http://<IP>:81/stream")
-    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 = cho máy khác trong mạng LAN xem")
+    ap.add_argument("--port", type=int, default=8002)
     ap.add_argument("--open", action="store_true", help="tự mở trình duyệt")
     args = ap.parse_args()
+    # mở cổng trước khi mở camera: cổng bị trùng thì báo lỗi ngay, không giữ webcam / luồng ESP32
+    server = bind_or_exit(args.host, args.port, Handler, "demo_web.py")
 
     source = int(args.source) if args.source.isdigit() else args.source
     app = DemoApp(source)
     app.start()
     Handler.app = app
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}"
     print(f"Demo web: {url}  (Ctrl+C để dừng)")
     if args.open:

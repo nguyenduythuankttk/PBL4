@@ -12,7 +12,7 @@
 // Enter your WiFi credentials
 // ===========================
 const char *ssid = "PBL4demo";
-const char *password = "11223344";
+const char *password = "22113344";
 
 // ===========================
 // Backend: đăng ký thiết bị trên web admin (Thiết bị > Thêm) hoặc app, dán device key vào đây.

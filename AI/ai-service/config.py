@@ -1,4 +1,5 @@
 """Cấu hình AI service. Chỉnh thông số ở đây, không sửa trong code."""
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,3 +13,8 @@ CONF_THRESHOLD = 0.6   # confidence dưới mức này = "không nhận diện �
 CONFIRM_FRAMES = 5     # cùng 1 món vượt ngưỡng bao nhiêu lần đoán liên tiếp thì chốt
 RESET_FRAMES = 5       # dưới ngưỡng bao nhiêu lần liên tiếp thì coi như món đã được nhấc ra
 INFER_FPS = 4          # số lần chạy model mỗi giây
+
+# Gửi món đã chốt sang backend Go (reporter.py). Đọc từ biến môi trường, KHÔNG ghi key vào file này:
+#   PBL4_DEVICE_KEY = device key lấy ở web admin, mục "Thiết bị ESP" (trống = không gửi)
+GO_URL = os.environ.get("PBL4_GO_URL", "http://localhost:8080")
+DEVICE_KEY = os.environ.get("PBL4_DEVICE_KEY", "")

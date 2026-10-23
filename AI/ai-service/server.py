@@ -11,12 +11,13 @@ Cổng 8000 đã dành cho web admin (Vite) nên mặc định dùng 8001.
 import argparse
 import json
 from email.parser import BytesParser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 import cv2
 import numpy as np
 
 import config
+from http_util import bind_or_exit
 from labels_map import to_dish_code
 
 TOPK = 5
@@ -68,6 +69,8 @@ def main():
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8001)
     args = ap.parse_args()
+    # mở cổng trước khi nạp model: cổng bị trùng thì báo lỗi ngay
+    server = bind_or_exit(args.host, args.port, Handler, "server.py")
 
     from classifier import Classifier
     from preprocess import Preprocessor
@@ -76,7 +79,6 @@ def main():
     prep = Preprocessor(config.MODEL_DIR / "preprocess.json")
     clf = Classifier(config.MODEL_DIR)
     # ponytail: onnxruntime chạy song song từ nhiều luồng được; tải nặng thì đặt sau hàng đợi / nhiều process
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"AI service: http://{args.host}:{args.port}/predict  (Ctrl+C để dừng)")
     try:
         server.serve_forever()

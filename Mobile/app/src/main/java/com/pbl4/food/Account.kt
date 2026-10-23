@@ -84,6 +84,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -611,6 +615,16 @@ fun HistoryScreen(nav: Nav) {
 @Composable
 fun ScansScreen(nav: Nav) {
     val data = rememberLoader(Local.sessionGeneration) { Api.scans() }
+    // Camera chốt món liên tục (PA 1a) nên tự tải lại mỗi 3 giây, chỉ khi app đang mở trên màn hình
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(data, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(3_000)
+                if (data.state != Load.Loading && !data.refreshing) data.load(refresh = true)
+            }
+        }
+    }
     Scaffold(topBar = {
         BackBar("Camera nhận diện", nav::back) {
             TextButton(enabled = !data.refreshing, onClick = { data.load(refresh = true) }) { Text("Tải lại") }

@@ -35,6 +35,7 @@ export const routes: RouteObject[] = [
               { path: 'stores/new', lazy: page(() => import('./pages/stores/StoreCreatePage'), 'StoreCreatePage') },
               { path: 'stores/:storeId', lazy: page(() => import('./pages/stores/StoreDetailPage'), 'StoreDetailPage') },
               { path: 'stores/:storeId/menu', lazy: page(() => import('./pages/stores/StoreMenuPage'), 'StoreMenuPage') },
+              { path: 'live', lazy: page(() => import('./pages/scans/LivePage'), 'LivePage') },
               { path: 'devices', lazy: page(() => import('./pages/devices/DevicesPage'), 'DevicesPage') },
               { path: 'profile', lazy: page(() => import('./pages/ProfilePage'), 'ProfilePage') },
               { path: '*', lazy: page(() => import('./pages/NotFoundPage'), 'NotFoundPage') },

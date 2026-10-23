@@ -17,6 +17,7 @@ from classifier import Classifier
 from decision import DecisionMaker
 from labels_map import to_dish_code
 from preprocess import Preprocessor
+from reporter import Reporter
 from stream_reader import LatestFrameReader
 
 WINDOW = "PBL4 - nhan dien mon an"
@@ -56,6 +57,7 @@ def run_image(path, prep, clf):
 
 def run_live(source, prep, clf):
     decider = DecisionMaker(config.CONF_THRESHOLD, config.CONFIRM_FRAMES, config.RESET_FRAMES)
+    reporter = Reporter()
     reader = LatestFrameReader(source).start()
     interval = 1.0 / config.INFER_FPS
     last_infer, last_id, top, d = 0.0, 0, None, None
@@ -74,6 +76,7 @@ def run_live(source, prep, clf):
                 d = decider.update(*top[0])
                 if d.just_confirmed:
                     print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
+                    reporter.report(frame, *top[0])  # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi ở luồng nền
             draw(frame, top, d)
             cv2.imshow(WINDOW, frame)
             key = cv2.waitKey(15) & 0xFF

@@ -7,6 +7,9 @@ export const queryKeys = {
   health: ['health'] as const,
   allDevices: ['devices'] as const,
   devices: (query: DeviceListQuery) => ['devices', 'list', query] as const,
+  scans: (query: PageQuery) => ['scans', 'list', query] as const,
+  /** trạng thái nhận diện trực tiếp từ AI service */
+  live: ['live'] as const,
   sizes: ['sizes'] as const,
   foodLists: ['foods', 'list'] as const,
   foods: (query: FoodListQuery) => ['foods', 'list', query] as const,
