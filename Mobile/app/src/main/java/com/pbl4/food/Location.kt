@@ -7,17 +7,25 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,10 +64,12 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -66,6 +77,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,12 +92,15 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import org.maplibre.android.MapLibre
-import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapLibreMapOptions
-import org.maplibre.android.maps.MapView
+import androidx.lifecycle.repeatOnLifecycle
+import vn.vietmap.vietmapsdk.Vietmap
+import vn.vietmap.vietmapsdk.camera.CameraUpdateFactory
+import vn.vietmap.vietmapsdk.geometry.LatLng
+import vn.vietmap.vietmapsdk.maps.VietMapGL
+import vn.vietmap.vietmapsdk.maps.VietMapGLOptions
+import vn.vietmap.vietmapsdk.maps.MapView
+import vn.vietmap.vietmapsdk.maps.Style
+import vn.vietmap.vietmapsdk.style.layers.SymbolLayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -101,7 +117,7 @@ import kotlin.coroutines.resume
 
 // ================= vị trí thiết bị + địa chỉ =================
 
-private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+internal val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 fun hasLocationPermission(context: Context) = LOCATION_PERMISSIONS.any {
     ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
@@ -112,7 +128,7 @@ fun hasLocationPermission(context: Context) = LOCATION_PERMISSIONS.any {
  * không thì chờ vị trí mới; vẫn không có (vd trong nhà, mất GPS) thì dùng vị trí cũ nhất đã biết.
  */
 @SuppressLint("MissingPermission") // gọi sau khi đã có quyền
-private suspend fun currentLocation(context: Context): Location? {
+internal suspend fun currentLocation(context: Context): Location? {
     val lm = context.getSystemService(LocationManager::class.java)
     val enabled = lm.getProviders(true)
     val last = enabled.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
@@ -188,28 +204,127 @@ private suspend fun reverseGeocode(context: Context, lat: Double, lng: Double): 
     }
 }
 
-private val MyLocationIcon = icon(
+/**
+ * Đang theo GPS và có quyền: lấy vị trí máy rồi đổi vị trí người dùng (kèm địa chỉ) khi shouldUseGpsFix cho phép.
+ * Tắt định vị, chưa có quyền hay không lấy được vị trí thì giữ vị trí cũ, người dùng vẫn chọn tay được.
+ */
+private suspend fun updateFromGps(context: Context) {
+    if (!Local.followGps || !hasLocationPermission(context)) return
+    if (!LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))) return
+    val loc = currentLocation(context) ?: return
+    val ageMs = (SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000
+    fun wanted() = shouldUseGpsFix(Local.myPlace, Local.myPlaceFromGps, loc.latitude, loc.longitude, Local.followGps, ageMs)
+    if (!wanted()) return
+    val address = reverseGeocode(context, loc.latitude, loc.longitude)
+    if (wanted()) Local.saveMyPlace(Place(loc.latitude, loc.longitude, address), fromGps = true) // vừa chọn tay trong lúc tra địa chỉ thì thôi
+}
+
+/** Mỗi lần app hiện lên (mở app, quay lại app) thì cập nhật vị trí theo GPS; [key] đổi (vd vừa cấp quyền) thì chạy lại ngay */
+@Composable
+fun AutoLocation(key: Any?) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, key) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updateFromGps(context) }
+    }
+}
+
+/**
+ * Lắng nghe vị trí thiết bị (~10 giây / ~20 m) khi [active] = true và app đang ở foreground (STARTED..ON_STOP).
+ * Tự gỡ listener ở ON_STOP hoặc khi composable rời cây; không dùng dịch vụ nền hay quyền vị trí nền.
+ */
+@SuppressLint("MissingPermission")
+@Composable
+internal fun ObserveLocationUpdates(active: Boolean, onLocation: (Location) -> Unit) {
+    if (!active) return
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val callback by rememberUpdatedState(onLocation)
+    DisposableEffect(context, lifecycle) {
+        val lm = context.getSystemService(LocationManager::class.java)
+        val listener = LocationListener { loc -> callback(loc) }
+        var listening = false
+
+        fun start() {
+            if (listening || !hasLocationPermission(context) || !LocationManagerCompat.isLocationEnabled(lm)) return
+            val enabled = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
+            enabled.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+                .maxByOrNull { it.time }
+                ?.let(callback)
+            val preferred = listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { it in enabled }
+            val providers = if (preferred.isNotEmpty()) preferred.take(2) else enabled.take(1)
+            providers.forEach { p ->
+                runCatching {
+                    lm.requestLocationUpdates(p, 10_000L, 20f, listener, Looper.getMainLooper())
+                    listening = true
+                }
+            }
+        }
+
+        fun stop() {
+            if (!listening) return
+            runCatching { lm.removeUpdates(listener) }
+            listening = false
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> start()
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) start()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            stop()
+        }
+    }
+}
+
+internal val MyLocationIcon = icon(
     "MyLocation",
     "M12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM20.94,11c-0.46,-4.17 -3.77,-7.48 -7.94,-7.94L13,1h-2v2.06C6.83,3.52 3.52,6.83 3.06,11L1,11v2h2.06c0.46,4.17 3.77,7.48 7.94,7.94L11,23h2v-2.06c4.17,-0.46 7.48,-3.77 7.94,-7.94L23,13v-2h-2.06zM12,19c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 -3.13,7 -7,7z",
 )
 
-// ================= bản đồ Vietmap qua MapLibre =================
+// ================= bản đồ Vietmap qua SDK Vietmap (bản sửa từ MapLibre) =================
 
-private val VIETMAP_KEY = BuildConfig.VIETMAP_API_KEY
+internal val VIETMAP_KEY = BuildConfig.VIETMAP_API_KEY
 // style raster (ảnh PNG): tile vector của Vietmap dùng định dạng riêng, MapLibre gốc không đọc được
-private const val VIETMAP_STYLE = "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey="
+internal const val VIETMAP_STYLE = "https://maps.vietmap.vn/api/maps/raster/styles.json?apikey="
 // chưa có key Vietmap: dùng OpenFreeMap, miễn phí, không cần key
-private const val OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+internal const val OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+// style vector Vietmap: tile đã mã hoá, chỉ SDK Vietmap đọc được; địa điểm nằm riêng ở lớp "poi" nên ẩn được
+internal const val VIETMAP_VECTOR_STYLE = "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey="
 
-/** MapView của MapLibre trong Compose; chuyển vòng đời Activity xuống MapView */
+internal fun mapStyleUrl() = if (VIETMAP_KEY.isEmpty()) OPENFREEMAP_STYLE else VIETMAP_STYLE + VIETMAP_KEY
+
+/**
+ * Nạp style bản đồ.
+ * hidePoi (tab Bản đồ): style vector Vietmap, xoá mọi lớp địa điểm nền để chỉ còn quán của app.
+ * Mặc định (màn chọn vị trí): giữ nguyên style mặc định của Vietmap với các icon bệnh viện, trường học... kích thước nhỏ mặc định.
+ */
+internal fun applyMapStyle(map: VietMapGL, hidePoi: Boolean = false) {
+    val url = if (hidePoi && VIETMAP_KEY.isNotEmpty()) VIETMAP_VECTOR_STYLE + VIETMAP_KEY else mapStyleUrl()
+    map.setStyle(Style.Builder().fromUri(url)) { style ->
+        if (hidePoi) {
+            // Bệnh viện, trường học, ngân hàng, bãi xe...: style Vietmap lẫn OpenFreeMap đều đặt ở lớp nguồn "poi"
+            style.layers.filter { (it as? SymbolLayer)?.sourceLayer == "poi" }.forEach { style.removeLayer(it) }
+        }
+    }
+}
+
+/** MapView của SDK Vietmap trong Compose; chuyển vòng đời Activity xuống MapView */
 @Composable
-private fun MapLibreView(modifier: Modifier, onReady: (MapLibreMap) -> Unit) {
+internal fun MapLibreView(modifier: Modifier, onReady: (VietMapGL) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember {
-        MapLibre.getInstance(context)
+        Vietmap.getInstance(context)
         // TextureView: SurfaceView mặc định bị cửa sổ dialog che mất
-        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
+        MapView(context, VietMapGLOptions.createFromAttributes(context).textureMode(true)).apply {
             onCreate(null)
             getMapAsync(onReady)
         }
@@ -239,10 +354,10 @@ private fun MapLibreView(modifier: Modifier, onReady: (MapLibreMap) -> Unit) {
 
 /**
  * Chọn một điểm: dùng GPS ("Vị trí của tôi"), kéo bản đồ để ghim ở giữa, chạm lên bản đồ,
- * hoặc nhập địa chỉ để tìm. Trả về Place gồm lat/lng và địa chỉ (nếu tra được).
+ * hoặc nhập địa chỉ để tìm. Trả về Place gồm lat/lng và địa chỉ (nếu tra được), fromGps = chọn đúng điểm "Vị trí của tôi".
  */
 @Composable
-fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick: (Place) -> Unit) {
+fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick: (place: Place, fromGps: Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // chưa có điểm nào thì mở ở Hà Nội (giống placeholder toạ độ của web admin)
@@ -251,7 +366,7 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
     var lat by remember { mutableDoubleStateOf(start?.lat ?: 21.028511) }
     var lng by remember { mutableDoubleStateOf(start?.lng ?: 105.804817) }
     var moving by remember { mutableStateOf(false) }
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var map by remember { mutableStateOf<VietMapGL?>(null) }
     var address by remember { mutableStateOf(start?.address) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<AddressHit>?>(null) }
@@ -260,6 +375,7 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
     var message by remember { mutableStateOf<String?>(null) }
     var fix by remember { mutableStateOf<Intent?>(null) }
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
+    var gpsFix by remember { mutableStateOf<Location?>(null) } // điểm "Vị trí của tôi" lấy được gần nhất
 
     // cập nhật toạ độ ngay, kể cả khi bản đồ chưa tải được (vd thiếu key)
     fun moveTo(toLat: Double, toLng: Double) {
@@ -281,7 +397,12 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
         scope.launch {
             val loc = currentLocation(context)
             locating = false
-            if (loc == null) message = "Chưa lấy được vị trí. Thử lại hoặc chọn trên bản đồ." else moveTo(loc.latitude, loc.longitude)
+            if (loc == null) {
+                message = "Chưa lấy được vị trí. Thử lại hoặc chọn trên bản đồ."
+            } else {
+                gpsFix = loc
+                moveTo(loc.latitude, loc.longitude)
+            }
         }
     }
 
@@ -297,8 +418,8 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
 
     fun locateMe() = if (granted) locate() else permission.launch(LOCATION_PERMISSIONS)
 
-    // lần đầu chưa có điểm nào: xin quyền và lấy vị trí luôn
-    LaunchedEffect(Unit) { if (start == null) locateMe() }
+    // chưa có điểm nào, hoặc chọn điểm mới (vd vị trí quán) mà chỉ có vị trí GPS tự lưu: xin quyền và lấy vị trí hiện tại luôn
+    LaunchedEffect(Unit) { if (start == null || (initial == null && Local.myPlaceFromGps)) locateMe() }
 
     // tra địa chỉ của điểm giữa bản đồ khi bản đồ đứng yên
     LaunchedEffect(moving, lat, lng) {
@@ -345,7 +466,7 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
                 m.uiSettings.setAttributionGravity(Gravity.TOP or Gravity.END)
                 m.uiSettings.setAttributionMargins(0, px(124), px(16), 0)
                 m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), if (start != null) 16.0 else 12.0))
-                m.setStyle(if (VIETMAP_KEY.isEmpty()) OPENFREEMAP_STYLE else VIETMAP_STYLE + VIETMAP_KEY)
+                applyMapStyle(m)
                 m.addOnCameraMoveStartedListener { moving = true }
                 m.addOnCameraIdleListener {
                     m.cameraPosition.target?.let {
@@ -359,11 +480,21 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
                     true
                 }
             }
-            // ghim cố định giữa bản đồ, mũi ghim chạm đúng tâm
+            // ghim cố định giữa bản đồ, nhấc lên khi kéo bản đồ và nảy xuống khi dừng
+            val pinOffset by animateDpAsState(
+                if (moving) (-30).dp else (-20).dp,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "pinOffset",
+            )
+            val shadowSize by animateDpAsState(if (moving) 6.dp else 10.dp, label = "pinShadow")
+            Box(
+                Modifier.align(Alignment.Center).size(shadowSize).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = if (moving) 0.2f else 0.35f)),
+            )
             Icon(
                 Icons.Filled.Place, null,
-                Modifier.align(Alignment.Center).offset(y = (-20).dp).size(44.dp),
-                tint = MaterialTheme.colorScheme.error,
+                Modifier.align(Alignment.Center).offset(y = pinOffset).size(44.dp),
+                tint = LoveRed,
             )
 
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(12.dp)) {
@@ -377,7 +508,8 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
                                 results = null
                             },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("Nhập địa chỉ, tên đường…") },
+                            // 1 dòng: máy hẹp thì chữ gợi ý xuống dòng làm ô tìm cao lên, che vùng logo bản đồ đặt sẵn
+                            placeholder = { Text("Nhập địa chỉ, tên đường…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = {
@@ -429,10 +561,11 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
             Surface(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shadowElevation = 8.dp,
             ) {
-                Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.navigationBarsPadding().imePadding().padding(gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         if (moving) "Thả tay để chọn điểm ở giữa bản đồ" else address ?: "Chưa rõ địa chỉ của điểm này",
                         style = MaterialTheme.typography.bodyMedium,
@@ -453,8 +586,10 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
                     fix?.let { intent ->
                         TextButton(onClick = { runCatching { context.startActivity(intent) } }) { Text("Mở cài đặt") }
                     }
+                    // đệm ngang 12dp thay vì 24dp: máy hẹp ~320dp vẫn đủ chỗ cho icon + "Vị trí của tôi" trên 1 dòng
+                    val tight = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = ::locateMe, enabled = !locating, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = ::locateMe, enabled = !locating, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f), contentPadding = tight) {
                             if (locating) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
@@ -464,9 +599,15 @@ fun LocationPicker(title: String, initial: Place?, onDismiss: () -> Unit, onPick
                             Text("Vị trí của tôi")
                         }
                         Button(
-                            onClick = { onPick(Place(lat, lng, address)) },
+                            onClick = {
+                                // ghim còn ở điểm "Vị trí của tôi" (chưa kéo, chạm hay tìm sang chỗ khác) thì tính là chọn theo GPS
+                                val fromGps = gpsFix?.let { samePoint(lat, lng, it.latitude, it.longitude) } == true
+                                onPick(Place(lat, lng, address), fromGps)
+                            },
                             enabled = !moving,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f),
+                            contentPadding = tight,
                         ) { Text("Chọn điểm này") }
                     }
                 }

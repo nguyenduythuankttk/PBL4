@@ -3,8 +3,9 @@ package review
 import (
 	"time"
 
-	"github.com/google/uuid"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/jsonlist"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 // ImageURLs: link lấy từ POST /uploads, server từ chối link ngoài bucket R2
@@ -26,16 +27,24 @@ type ListQuery struct {
 	Size int `form:"size,default=20" binding:"min=1,max=30"`
 }
 
+// Response cũng là document lưu trong MongoDB (collection review_stores / review_foods).
+// Reactions + Replies: react và trả lời 1 lớp kiểu Facebook, lưu trong document (xem post.Replies), JSON trả bản đã đếm.
+// Author, ReactionSummary, ReplyItems chỉ có lúc trả về: tên + ảnh người viết tra bảng users, null khi tài khoản đã xoá.
 type Response struct {
-	ReviewID  uint             `json:"review_id"`
-	StoreID   uint             `json:"store_id,omitempty"`
-	FoodID    uint             `json:"food_id,omitempty"`
-	UserID    uuid.UUID        `json:"user_id"`
-	Score     int              `json:"score"`
-	Comment   *string          `json:"comment"`
-	Images    jsonlist.Strings `json:"images"`
-	CreatedAt time.Time        `json:"created_at"`
-	UpdatedAt time.Time        `json:"updated_at"`
+	ReviewID             bson.ObjectID     `json:"review_id" bson:"_id"`
+	StoreID              uint              `json:"store_id,omitempty" bson:"store_id,omitempty"`
+	FoodID               uint              `json:"food_id,omitempty" bson:"food_id,omitempty"`
+	UserID               string            `json:"user_id" bson:"user_id"`
+	Author               *post.Author      `json:"author" bson:"-"`
+	Score                int               `json:"score" bson:"score"`
+	Comment              *string           `json:"comment" bson:"comment"`
+	Images               jsonlist.Strings  `json:"images" bson:"images"`
+	Reactions            map[string]string `json:"-" bson:"reactions,omitempty"`
+	Replies              []post.Reply      `json:"-" bson:"replies,omitempty"`
+	post.ReactionSummary `bson:"-"`
+	ReplyItems           []*post.CommentResponse `json:"replies" bson:"-"`
+	CreatedAt            time.Time               `json:"created_at" bson:"created_at"`
+	UpdatedAt            time.Time               `json:"updated_at" bson:"updated_at"`
 }
 
 type ListResponse struct {

@@ -2,7 +2,7 @@
 agp = "9.3.3"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
-maplibre = "13.6.1"
+vietmap = "4.1.1"
 activityCompose = "1.13.0"
 junit = "4.13.2"
 codeScanner = "16.1.0"
@@ -13,7 +13,11 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
-maplibre = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
+vietmap = { group = "com.github.vietmap-company", name = "maps-sdk-android", version.ref = "vietmap" }
+vietmap-geojson = { group = "com.github.vietmap-company", name = "vietmap-services-geojson-android", version = "1.0.0" }
+vietmap-turf = { group = "com.github.vietmap-company", name = "vietmap-services-turf-android", version = "1.0.2" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version = "4.12.0" }
+gson = { group = "com.google.code.gson", name = "gson", version = "2.10.1" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
 

@@ -67,10 +67,17 @@ type SMTPConfig struct {
 	From     string
 }
 
+// MongoDB lưu đánh giá món/quán và bài đăng; quán, món, người dùng vẫn ở MySQL.
+type MongoConfig struct {
+	URI string
+	DB  string
+}
+
 type Config struct{
 	Port string
 	Admin AdminSeed
 	DB DBConfig
+	Mongo MongoConfig
 	JWT JWTConfig
 	OAuth OAuthConfig
 	AdminWebURLs []string
@@ -126,6 +133,11 @@ func Load() *Config{
 			User: getMustENV("DB_USER"),
 			Name: getMustENV("DB_NAME"),
 			Password: getMustENV("DB_PASSWORD"),
+		},
+		// khai báo trong .env, không có giá trị mặc định: thiếu thì dừng thay vì âm thầm nối vào Mongo khác ở localhost
+		Mongo: MongoConfig{
+			URI: getMustENV("MONGO_URI"),
+			DB:  getMustENV("MONGO_DB"),
 		},
 		JWT: JWTConfig{
 			Secert: getMustENV("JWT_SECERT"),

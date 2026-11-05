@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Menu quán · PBL4 Admin</title>
+    <link rel="stylesheet" href="/css/stores/menu.css" />
+    <script src="/theme.js"></script>
+    <script type="module" src="/js/stores/menu.js"></script>
+  </head>
+  <body>
+    <div id="shell" class="lg:pl-68">
+      <main id="main" class="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10 lg:pt-12">
+        <div id="header"></div>
+
+        <div id="body">
+          <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+            <div class="skeleton h-20 rounded-card"></div>
+            <div class="skeleton h-20 rounded-card"></div>
+            <div class="skeleton h-20 rounded-card"></div>
+          </div>
+          <div class="skeleton h-80 rounded-card"></div>
+        </div>
+
+        <template id="menu-tpl">
+          <dl class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+              <dt class="text-xs leading-tight font-medium text-muted">Món trong menu</dt>
+              <dd class="mt-1 font-display text-[1.65rem] leading-tight font-extrabold text-fg tabular" id="stat-foods"></dd>
+            </div>
+            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+              <dt class="text-xs leading-tight font-medium text-muted">Đang bán</dt>
+              <dd class="mt-1 flex items-baseline gap-1.5">
+                <span class="font-display text-[1.65rem] leading-tight font-extrabold text-success tabular" id="stat-available"></span>
+                <span class="hidden text-xs text-muted sm:inline" id="stat-rows"></span>
+              </dd>
+            </div>
+            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+              <dt class="text-xs leading-tight font-medium text-muted">Ngừng bán</dt>
+              <dd class="mt-1 font-display text-[1.65rem] leading-tight font-extrabold text-fg tabular" id="stat-unavailable"></dd>
+            </div>
+          </dl>
+
+          <section class="card">
+            <div class="flex flex-col gap-3 p-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center">
+              <div class="flex gap-2 lg:contents">
+                <div class="relative flex-1 lg:max-w-sm">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+                  <input type="search" id="search" placeholder="Tìm theo tên món hoặc ID món…" aria-label="Tìm món trong menu" class="input pl-10" />
+                </div>
+                <button type="button" id="refresh" class="btn btn-secondary btn-icon lg:order-last lg:ml-auto" aria-label="Tải lại menu" title="Tải lại">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2 sm:flex">
+                <select id="size" aria-label="Lọc theo size" class="input sm:w-36">
+                  <option value="all">Tất cả size</option>
+                </select>
+                <select id="status" aria-label="Lọc theo trạng thái" class="input sm:w-40">
+                  <option value="all">Mọi trạng thái</option>
+                  <option value="available">Đang bán</option>
+                  <option value="unavailable">Ngừng bán</option>
+                </select>
+              </div>
+            </div>
+            <div id="list"></div>
+          </section>
+        </template>
+      </main>
+    </div>
+  </body>
+</html>

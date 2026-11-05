@@ -5,10 +5,11 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 )
 
-func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploader) {
+func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploader, reviews *review.Repository) {
 	h := food.NewHandler(food.NewService(food.NewRepository(db)), images)
 
 	api.GET("/sizes", h.ListSizes)
@@ -20,7 +21,7 @@ func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploa
 	{
 		foods.POST("", h.CreateFood)
 		foods.PATCH("/:id", h.UpdateFood)
-		foods.DELETE("/:id", h.DeleteFood)
+		foods.DELETE("/:id", deleteReviews(reviews), h.DeleteFood)
 		foods.POST("/:id/images", h.AddPicture)
 		foods.DELETE("/:id/images/:image_id", h.DeleteImage)
 	}

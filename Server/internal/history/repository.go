@@ -18,8 +18,16 @@ func (r *Repository) query(userID uuid.UUID) *gorm.DB {
 	return r.db.Model(&SearchHistory{}).Where("user_id = ?", userID)
 }
 
+// Tìm lại từ khoá đã có: xoá bản cũ rồi thêm bản mới để lịch sử không trùng và từ khoá vừa tìm lên đầu.
+// So khớp theo collation của DB (MySQL utf8mb4_0900_ai_ci: "Pho" = "phở").
+// ponytail: 2 request cùng từ khoá chạy song song vẫn có thể ra 2 dòng; muốn chặn hẳn thì dọn trùng rồi thêm unique index (user_id, keyword)
 func (r *Repository) Create(row *SearchHistory) error {
-	return r.db.Omit(clause.Associations).Create(row).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := NewRepository(tx).query(row.UserID).Where("keyword = ?", row.Keyword).Delete(&SearchHistory{}).Error; err != nil {
+			return err
+		}
+		return tx.Omit(clause.Associations).Create(row).Error
+	})
 }
 
 func (r *Repository) Find(userID uuid.UUID, id uint) (*Response, error) {

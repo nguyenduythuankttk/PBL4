@@ -5,12 +5,13 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 )
 
-func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader, reviews *review.Repository) {
 	h := store.NewHandler(store.NewService(store.NewRepository(db)), images)
 
 	pub := api.Group("/stores")
@@ -24,7 +25,7 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 	{
 		stores.POST("", h.CreateStore)
 		stores.PATCH("/:id", h.UpdateStore)
-		stores.DELETE("/:id", h.DeleteStore)
+		stores.DELETE("/:id", deleteReviews(reviews), h.DeleteStore)
 		stores.POST("/:id/images", h.AddImages)
 		stores.DELETE("/:id/images/:image_id", h.DeleteImage)
 	}

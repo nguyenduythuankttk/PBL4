@@ -1,7 +1,7 @@
 """TRANG WEB DEMO: video ESP32 trực tiếp + kết quả nhận diện thật.
 
 Chỉ dùng lại (import) các module có sẵn, không sửa file nào khác. Xóa file này là hết.
-Web admin (React, trang "Camera nhận diện") đọc /video và /api/result của file này.
+Web admin (trang "Camera nhận diện", Web/html/live/) đọc /video và /api/result của file này.
 Đặt biến môi trường PBL4_DEVICE_KEY thì mỗi món đã chốt được gửi sang Go (reporter.py) để lưu DB.
 
 Chạy:
