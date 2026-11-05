@@ -45,10 +45,55 @@ data class Profile(val username: String, val email: String, val phone: String?, 
 
 data class Page<T>(val items: List<T>, val total: Int)
 
-data class Review(val id: Long, val userId: String, val score: Int, val comment: String?, val images: List<String>, val createdAt: String)
+/** id: ObjectId MongoDB (chuỗi 24 ký tự hex); author/avatar null khi tài khoản đã xoá; react + trả lời 1 lớp như bình luận */
+data class Review(
+    val id: String,
+    val userId: String,
+    val author: String?,
+    val avatar: String?,
+    val score: Int,
+    val comment: String?,
+    val images: List<String>,
+    val createdAt: String,
+    val reactions: Map<String, Int>,
+    val reactionCount: Int,
+    val myReaction: String?,
+    val replies: List<Comment>,
+)
+
+/** Bài đăng (GET /posts). author/avatar null khi tài khoản đã xoá; reactions: loại -> số lượt; myReaction: react của mình */
+data class Post(
+    val id: String,
+    val userId: String,
+    val author: String?,
+    val avatar: String?,
+    val caption: String?,
+    val images: List<String>,
+    val reactions: Map<String, Int>,
+    val reactionCount: Int,
+    val myReaction: String?,
+    val commentCount: Int,
+    val createdAt: String,
+)
+
+/** Bình luận bài đăng hoặc trả lời (của bình luận / đánh giá); replies: trả lời 1 lớp bên dưới (cũ trước), trả lời thì rỗng */
+data class Comment(
+    val id: String,
+    val userId: String,
+    val author: String?,
+    val avatar: String?,
+    val content: String?,
+    val images: List<String>,
+    val createdAt: String,
+    val reactions: Map<String, Int>,
+    val reactionCount: Int,
+    val myReaction: String?,
+    val replies: List<Comment>,
+)
 data class SearchEntry(val id: Long, val keyword: String, val createdAt: String)
 data class ScanGuess(val foodId: Long, val foodName: String, val confidence: Double)
-data class ScanItem(val id: Long, val imageUrl: String, val fromCamera: Boolean, val createdAt: String, val results: List<ScanGuess>)
+/** confirmedFoodId: món người dùng chốt là đúng (có thể không nằm trong results nếu AI đoán sai) */
+data class ScanItem(val id: Long, val imageUrl: String, val fromCamera: Boolean, val createdAt: String, val results: List<ScanGuess>, val confirmedFoodId: Long?)
 
 /** Danh sách công khai; chỉ tải giá/quán bán khi mở chi tiết món. */
 data class Catalog(val stores: List<Store>, val foods: List<FoodHit>)
@@ -65,6 +110,21 @@ fun distanceMeters(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Doub
 }
 
 fun Place.distanceTo(s: Store) = distanceMeters(lat, lng, s.lat, s.lng)
+
+/**
+ * Có thay vị trí người dùng bằng điểm GPS mới không: chỉ khi đang theo GPS (chưa chọn tay trong lần mở app này) và
+ * chưa có vị trí, vị trí đang dùng không lấy từ GPS, chưa tra được địa chỉ, hoặc đã đi xa hơn 100 m (bỏ qua GPS chập chờn).
+ * [fixAgeMs]: máy không định vị lại được nên trả vị trí cũ hơn 10 phút thì giữ vị trí đang lưu.
+ */
+fun shouldUseGpsFix(current: Place?, currentFromGps: Boolean, lat: Double, lng: Double, followGps: Boolean, fixAgeMs: Long = 0): Boolean =
+    followGps && when {
+        current == null -> true
+        fixAgeMs > 10 * 60_000 -> false
+        else -> !currentFromGps || current.address == null || distanceMeters(current.lat, current.lng, lat, lng) >= 100
+    }
+
+/** Hai điểm cách nhau dưới 20 m: coi là cùng một chỗ (GPS lệch, kéo bản đồ nhầm vài pixel) */
+fun samePoint(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Boolean = distanceMeters(aLat, aLng, bLat, bLng) < 20
 
 /** Một quán bán một size của món */
 data class Offer(val store: Store, val size: String, val price: BigDecimal, val available: Boolean)

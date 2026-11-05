@@ -1,6 +1,16 @@
 package user
 
-import "github.com/google/uuid"
+import (
+	"errors"
+
+	"github.com/google/uuid"
+)
+
+// Cùng chuỗi với lỗi đăng ký (auth) để app hiện đúng thông báo
+var (
+	ErrEmailTaken = errors.New("email already in use")
+	ErrPhoneTaken = errors.New("phone already in use")
+)
 
 type Service struct {
 	repo *Repository
@@ -45,9 +55,19 @@ func (s *Service) UpdateMe(id uuid.UUID, req UpdateRequest) (*Profile, error) {
 		u.UserName = *req.Username
 	}
 	if req.Email != nil {
+		if taken, err := s.repo.EmailTaken(*req.Email, id); err != nil {
+			return nil, err
+		} else if taken {
+			return nil, ErrEmailTaken
+		}
 		u.Email = *req.Email
 	}
 	if req.Phone != nil {
+		if taken, err := s.repo.PhoneTaken(*req.Phone, id); err != nil {
+			return nil, err
+		} else if taken {
+			return nil, ErrPhoneTaken
+		}
 		u.Phone = req.Phone
 	}
 	if req.AvatarURL != nil {

@@ -1,0 +1,400 @@
+/*
+ * Style dùng chung cho mọi trang. Mỗi trang có file CSS riêng cùng đường dẫn với file HTML
+ * (vd html/foods/detail.html -> css/foods/detail.css), file đó import file này rồi thêm style của riêng trang.
+ * Quét class trong cả Web/ (html/ và js/), không chỉ thư mục gốc html/ của Vite.
+ */
+@import 'tailwindcss' source('../..');
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
+@import '@fontsource-variable/nunito/wght.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Màu theo ngữ nghĩa: HTML chỉ dùng các tên này, chế độ tối chỉ cần đổi biến.
+ * Tông "lá dứa": nền xám ngả xanh rất nhạt, một màu nhấn xanh lá dứa, chữ gần đen ngả xanh.
+ */
+:root {
+  --app-canvas: #f2f3ef;
+  --app-surface: #fdfdfb;
+  --app-subtle: #e9ebe5;
+  --app-line: #e1e4dd;
+  --app-line-strong: #c7ccc3;
+  --app-fg: #1f2621;
+  --app-muted: #5c655e;
+  --app-primary: #2d6650;
+  --app-primary-hover: #255643;
+  --app-primary-fg: #fbfdfb;
+  --app-primary-soft: #e2ede6;
+  --app-primary-soft-fg: #21533f;
+  --app-danger: #a8402f;
+  --app-danger-solid: #b4473a;
+  --app-danger-solid-hover: #9c3c30;
+  --app-danger-soft: #f8ebe7;
+  --app-success: #2f6e3a;
+  --app-success-soft: #e8f1e6;
+  --app-warning: #7e5a14;
+  --app-warning-soft: #f6efdd;
+  --app-info: #3a5f78;
+  --app-info-soft: #e8eff3;
+  --app-ring: #3b7f63;
+  --app-edge: rgb(31 38 33 / 0.05);
+  --app-shadow: 0 1px 2px rgb(31 48 38 / 0.04), 0 6px 24px -12px rgb(31 48 38 / 0.1);
+  --app-shadow-raised: 0 1px 2px rgb(31 48 38 / 0.06), 0 2px 8px -2px rgb(31 48 38 / 0.08);
+  --app-shadow-float: 0 4px 12px -4px rgb(31 48 38 / 0.08), 0 24px 56px -16px rgb(31 48 38 / 0.2);
+  --app-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --app-canvas: #131614;
+  --app-surface: #1a1e1b;
+  --app-subtle: #242925;
+  --app-line: #2b312d;
+  --app-line-strong: #414943;
+  --app-fg: #e8ece7;
+  --app-muted: #a0aaa2;
+  --app-primary: #8fc9ad;
+  --app-primary-hover: #a3d4bc;
+  --app-primary-fg: #0f241a;
+  --app-primary-soft: #1e3228;
+  --app-primary-soft-fg: #a9d7c0;
+  --app-danger: #eba596;
+  --app-danger-solid: #b4473a;
+  --app-danger-solid-hover: #9c3c30;
+  --app-danger-soft: #3a2420;
+  --app-success: #a3cfa0;
+  --app-success-soft: #1f2f20;
+  --app-warning: #e0c48a;
+  --app-warning-soft: #342d1d;
+  --app-info: #a8c6da;
+  --app-info-soft: #1f2c35;
+  --app-ring: #8fc9ad;
+  --app-edge: rgb(255 255 255 / 0.06);
+  --app-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.4);
+  --app-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.25), 0 2px 8px -2px rgb(0 0 0 / 0.3);
+  --app-shadow-float: 0 4px 12px -4px rgb(0 0 0 / 0.3), 0 24px 56px -16px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* tiêu đề và con số lớn: nét bo tròn cho cảm giác mềm */
+  --font-display: 'Nunito Variable', 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--app-canvas);
+  --color-surface: var(--app-surface);
+  --color-subtle: var(--app-subtle);
+  --color-line: var(--app-line);
+  --color-line-strong: var(--app-line-strong);
+  --color-fg: var(--app-fg);
+  --color-muted: var(--app-muted);
+  --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-fg: var(--app-primary-fg);
+  --color-primary-soft: var(--app-primary-soft);
+  --color-primary-soft-fg: var(--app-primary-soft-fg);
+  --color-danger: var(--app-danger);
+  --color-danger-solid: var(--app-danger-solid);
+  --color-danger-solid-hover: var(--app-danger-solid-hover);
+  --color-danger-soft: var(--app-danger-soft);
+  --color-success: var(--app-success);
+  --color-success-soft: var(--app-success-soft);
+  --color-warning: var(--app-warning);
+  --color-warning-soft: var(--app-warning-soft);
+  --color-info: var(--app-info);
+  --color-info-soft: var(--app-info-soft);
+  --color-ring: var(--app-ring);
+  --color-edge: var(--app-edge);
+  --shadow-card: var(--app-shadow);
+  --shadow-raised: var(--app-shadow-raised);
+  --shadow-float: var(--app-shadow-float);
+  --ease-soft: var(--app-ease);
+
+  /*
+   * Bo góc 3 bậc (rounded-tile / card / panel), lồng nhau thì góc trong = góc ngoài - khoảng đệm.
+   * Nút, badge, ô nhập 1 dòng: rounded-full. Ảnh nhỏ trong danh sách: rounded-2xl.
+   */
+  --radius-tile: 1.25rem;
+  --radius-card: 1.75rem;
+  --radius-panel: 2rem;
+
+  --animate-menu-in: menu-in 180ms var(--app-ease) both;
+  --animate-toast-in: rise-in 240ms var(--app-ease) both;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    accent-color: var(--app-primary);
+    scrollbar-color: var(--app-line-strong) transparent;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--app-primary);
+  }
+
+  body {
+    @apply bg-canvas font-sans text-fg antialiased;
+    line-height: 1.65;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  ::selection {
+    @apply bg-primary-soft text-primary-soft-fg;
+  }
+
+  /* điện thoại: chữ ô nhập >= 16px để iOS không tự phóng to trang */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 1rem !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= thành phần dùng chung ================= */
+
+@layer components {
+  .card {
+    @apply min-w-0 rounded-card bg-surface shadow-card ring-1 ring-edge;
+  }
+
+  /*
+   * Nút: class="btn btn-<kiểu> [btn-sm | btn-icon | btn-icon-sm]".
+   * Nút đặc có một vệt sáng mảnh ở mép trên để trông "có khối" thay vì phẳng lì.
+   */
+  .btn {
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-200 ease-soft select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none;
+  }
+  .btn svg {
+    @apply size-4 shrink-0;
+  }
+  .btn-primary {
+    @apply bg-primary text-primary-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(20_50_36/0.18)] hover:bg-primary-hover;
+  }
+  .btn-secondary {
+    @apply bg-surface text-fg shadow-raised ring-1 ring-edge hover:bg-subtle;
+  }
+  .btn-ghost {
+    @apply text-fg hover:bg-fg/[0.05];
+  }
+  .btn-danger {
+    @apply bg-danger-solid text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(80_20_10/0.2)] hover:bg-danger-solid-hover;
+  }
+  .btn-danger-ghost {
+    @apply text-danger hover:bg-danger-soft;
+  }
+  .btn-sm {
+    @apply h-9 px-4;
+  }
+  .btn-icon {
+    @apply size-11 px-0;
+  }
+  .btn-icon-sm {
+    @apply size-9 px-0;
+  }
+
+  /* ô nhập 1 dòng, ô chọn, vùng nhập nhiều dòng */
+  .input {
+    @apply h-11 w-full min-w-0 rounded-full border border-line-strong/70 bg-surface px-4.5 text-sm text-fg shadow-[0_1px_1px_rgb(31_48_38/0.03)] transition-[background-color,border-color,box-shadow] duration-200 ease-soft placeholder:text-muted/80 hover:border-line-strong focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-70 aria-invalid:border-danger/70 aria-invalid:focus-visible:border-danger aria-invalid:focus-visible:ring-danger/15;
+  }
+  textarea.input {
+    @apply h-auto min-h-28 rounded-tile px-4 py-3 leading-relaxed;
+  }
+  select.input {
+    @apply appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%235c655e'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")] bg-[length:1rem] bg-[position:right_0.85rem_center] bg-no-repeat pr-10;
+  }
+
+  .label {
+    @apply text-sm font-medium text-fg;
+  }
+
+  /* chọn số sao (widgets.js starPicker): tô vàng tới sao đang chọn, rê chuột thì xem trước */
+  .star-picker .star {
+    @apply cursor-pointer rounded-full p-1 text-line-strong transition-colors duration-150;
+  }
+  .star-picker .star svg {
+    fill: currentColor;
+  }
+  .star-picker .stars:has(:checked) .star {
+    @apply text-warning;
+  }
+  .star-picker .star:has(:checked) ~ .star {
+    @apply text-line-strong;
+  }
+  @media (hover: hover) {
+    .star-picker .stars:hover .star {
+      @apply text-warning;
+    }
+    .star-picker .star:hover ~ .star {
+      @apply text-line-strong;
+    }
+  }
+  .star-picker .star:has(:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  .hint {
+    @apply text-[13px] leading-relaxed text-muted;
+  }
+  .field-error {
+    @apply text-[13px] font-medium text-danger empty:hidden;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-full bg-subtle;
+  }
+
+  /* hộp thoại gốc <dialog> */
+  .modal {
+    @apply m-auto w-[calc(100%-2rem)] max-w-lg overflow-visible rounded-panel bg-surface p-0 text-fg shadow-float ring-1 ring-edge backdrop:bg-[rgb(16_24_19/0.32)] backdrop:backdrop-blur-[2px];
+  }
+}
+
+/* ================= chuyển động ================= */
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+    filter: blur(2px);
+  }
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+dialog[open] {
+  animation: dialog-in 240ms var(--app-ease);
+}
+
+dialog[open]::backdrop {
+  animation: fade-in 240ms var(--app-ease);
+}
+
+/* danh sách vừa có dữ liệu: các dòng hiện lần lượt, tổng độ trễ tối đa 168ms để không làm chậm thao tác */
+.stagger > * {
+  animation: rise-in 340ms var(--app-ease) both;
+}
+.stagger > :nth-child(2) { animation-delay: 24ms; }
+.stagger > :nth-child(3) { animation-delay: 48ms; }
+.stagger > :nth-child(4) { animation-delay: 72ms; }
+.stagger > :nth-child(5) { animation-delay: 96ms; }
+.stagger > :nth-child(6) { animation-delay: 120ms; }
+.stagger > :nth-child(7) { animation-delay: 144ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 168ms; }
+
+/*
+ * View Transitions giữa các trang HTML (trình duyệt tự làm khi bấm link cùng origin):
+ * sidebar đứng yên, chỉ vùng nội dung (main, tên "page") mờ đi rồi trồi lên;
+ * nền mục đang chọn ("nav-pill") trượt sang mục mới.
+ */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(page) {
+  animation: none;
+}
+
+::view-transition-old(page) {
+  animation: page-out 110ms ease-in both;
+}
+
+::view-transition-new(page) {
+  animation: rise-in 280ms var(--app-ease) 80ms both;
+}
+
+::view-transition-group(nav-pill) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--app-ease);
+}
+
+/* nhóm nav-pill có thể đè lên chữ mục mới: đẩy chữ lên trên */
+::view-transition-group(nav-text) {
+  z-index: 1;
+}
+
+/* đổi sáng / tối: cả trang chuyển màu một lượt thay vì từng phần tử đổi lệch nhau */
+html.vt-theme * {
+  transition: none !important;
+}
+
+html.vt-theme::view-transition-group(*),
+html.vt-theme::view-transition-old(*) {
+  animation: none;
+}
+
+html.vt-theme::view-transition-new(*) {
+  animation: fade-in 280ms ease both;
+  mix-blend-mode: normal;
+}
+
+/* giảm chuyển động: bỏ dịch chuyển, thu phóng; vẫn giữ mờ dần để thấy được trạng thái thay đổi */
+@media (prefers-reduced-motion: reduce) {
+  dialog[open],
+  .stagger > *,
+  ::view-transition-new(page) {
+    animation-name: fade-in;
+  }
+
+  .stagger > * {
+    animation-delay: 0ms !important;
+  }
+
+  ::view-transition-group(nav-pill) {
+    animation: none;
+  }
+
+  .animate-menu-in,
+  .animate-toast-in {
+    animation-name: fade-in;
+  }
+}

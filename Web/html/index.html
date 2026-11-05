@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Tổng quan · PBL4 Admin</title>
+    <link rel="stylesheet" href="/css/index.css" />
+    <script src="/theme.js"></script>
+    <script type="module" src="/js/index.js"></script>
+  </head>
+  <body>
+    <div id="shell" class="lg:pl-68">
+      <main id="main" class="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10 lg:pt-12">
+        <!-- khay xanh nhạt như trang đăng nhập; dải số liệu đè lên mép dưới của khay -->
+        <header class="rounded-panel bg-primary-soft px-6 pt-8 pb-24 sm:px-10 sm:pt-11 sm:pb-28">
+          <h1 id="greeting" class="text-[2.5rem] leading-[1.02] font-black tracking-[-0.03em] text-balance text-primary-soft-fg sm:text-[3.25rem] lg:text-[4rem]">Tổng quan</h1>
+          <p id="today" class="mt-4 max-w-2xl text-[15px] leading-relaxed text-pretty text-primary-soft-fg/80 sm:text-base"></p>
+        </header>
+
+        <section class="card relative mx-2 -mt-16 overflow-hidden shadow-float sm:mx-4 sm:-mt-20">
+          <div class="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
+            <div class="flex min-w-0 flex-col bg-surface px-5 py-5 sm:px-6">
+              <p class="text-[13px] font-medium text-muted">Máy chủ API</p>
+              <div id="server-value" class="mt-2.5 font-display text-[1.9rem] leading-none font-extrabold tracking-[-0.015em] text-fg tabular sm:text-[2.15rem]"><div class="skeleton h-8 w-28"></div></div>
+              <div id="server-sub" class="mt-2 text-xs leading-relaxed text-muted empty:hidden"></div>
+              <div class="mt-auto pt-4 text-[13px]"><button type="button" id="server-recheck" class="link disabled:opacity-50">Kiểm tra lại</button></div>
+            </div>
+            <div class="flex min-w-0 flex-col bg-surface px-5 py-5 sm:px-6">
+              <p class="text-[13px] font-medium text-muted">Phiên đăng nhập</p>
+              <div id="session-value" class="mt-2.5 font-display text-[1.9rem] leading-none font-extrabold tracking-[-0.015em] text-fg tabular sm:text-[2.15rem]">—</div>
+              <div id="session-sub" class="mt-2 text-xs leading-relaxed text-muted"></div>
+            </div>
+            <div class="flex min-w-0 flex-col bg-surface px-5 py-5 sm:px-6">
+              <p class="text-[13px] font-medium text-muted">Quán ăn</p>
+              <div id="stores-value" class="mt-2.5 font-display text-[1.9rem] leading-none font-extrabold tracking-[-0.015em] text-fg tabular sm:text-[2.15rem]"><div class="skeleton h-8 w-16"></div></div>
+              <div id="stores-sub" class="mt-2 text-xs leading-relaxed text-muted">Đang có trong hệ thống</div>
+              <div class="mt-auto pt-4 text-[13px]"><a href="/stores/" class="link">Xem danh sách quán</a></div>
+            </div>
+            <div class="flex min-w-0 flex-col bg-surface px-5 py-5 sm:px-6">
+              <p class="text-[13px] font-medium text-muted">Món ăn</p>
+              <div id="foods-value" class="mt-2.5 font-display text-[1.9rem] leading-none font-extrabold tracking-[-0.015em] text-fg tabular sm:text-[2.15rem]"><div class="skeleton h-8 w-16"></div></div>
+              <div id="foods-sub" class="mt-2 text-xs leading-relaxed text-muted">Đang có trong hệ thống</div>
+              <div class="mt-auto pt-4 text-[13px]"><a href="/foods/" class="link">Mở danh sách món</a></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card mt-8">
+          <div class="px-5 pt-5 sm:px-6 sm:pt-6">
+            <h2 class="text-[17px] leading-snug font-bold text-fg">Việc thường làm</h2>
+          </div>
+          <ul id="actions" class="px-2 pt-2 sm:px-3"></ul>
+          <div class="mx-5 mt-3 grid gap-5 border-t border-line pt-5 pb-6 sm:mx-6 sm:grid-cols-2">
+            <form novalidate data-quick="/stores/menu.html" class="flex min-w-0 flex-col gap-1.5">
+              <label for="quick-store" class="label">Mở menu của quán</label>
+              <div class="flex gap-2">
+                <input id="quick-store" name="id" inputmode="numeric" placeholder="ID quán" class="input" />
+                <button type="submit" class="btn btn-secondary">Mở menu</button>
+              </div>
+              <p class="field-error" data-error="id" role="alert"></p>
+            </form>
+            <form novalidate data-quick="/foods/detail.html" class="flex min-w-0 flex-col gap-1.5">
+              <label for="quick-food" class="label">Tra cứu món theo ID</label>
+              <div class="flex gap-2">
+                <input id="quick-food" name="id" inputmode="numeric" placeholder="ID món" class="input" />
+                <button type="submit" class="btn btn-secondary">Tra cứu</button>
+              </div>
+              <p class="field-error" data-error="id" role="alert"></p>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,13 +1,17 @@
 package review
 
 import (
+	"context"
 	"errors"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/jsonlist"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"gorm.io/gorm"
 )
 
@@ -35,7 +39,7 @@ func targetError(target Target, err error) error {
 }
 
 func reviewError(err error) error {
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return ErrReviewNotFound
 	}
 	return err
@@ -52,29 +56,65 @@ func cleanComment(comment *string) *string {
 	return &value
 }
 
-func (s *Service) Create(targetID uint, userID uuid.UUID, req *CreateRequest) (*Response, error) {
+func (s *Service) Create(ctx context.Context, targetID uint, userID uuid.UUID, req *CreateRequest) (*Response, error) {
 	clean := *req
 	clean.Comment = cleanComment(req.Comment)
-	return s.repo.Create(targetID, userID, &clean)
+	result, err := s.repo.Create(ctx, targetID, userID, &clean)
+	if err != nil {
+		return nil, err
+	}
+	return result, s.present(userID.String(), result)
 }
 
-func (s *Service) Get(targetID, reviewID uint) (*Response, error) {
+// viewer: user_id của người xem để trả my_reaction, "" với khách
+func (s *Service) Get(ctx context.Context, viewer string, targetID uint, reviewID bson.ObjectID) (*Response, error) {
 	if err := s.repo.ensureTarget(targetID, false); err != nil {
 		return nil, targetError(s.repo.target, err)
 	}
-	result, err := s.repo.Find(targetID, reviewID)
-	return result, reviewError(err)
+	result, err := s.repo.Find(ctx, targetID, reviewID)
+	if err != nil {
+		return nil, reviewError(err)
+	}
+	return result, s.present(viewer, result)
 }
 
-func (s *Service) List(targetID uint, q ListQuery) (*ListResponse, error) {
+func (s *Service) List(ctx context.Context, viewer string, targetID uint, q ListQuery) (*ListResponse, error) {
 	if err := s.repo.ensureTarget(targetID, false); err != nil {
 		return nil, targetError(s.repo.target, err)
 	}
-	return s.repo.List(targetID, q)
+	result, err := s.repo.List(ctx, targetID, q)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*Response, len(result.Items))
+	for i := range result.Items {
+		items[i] = &result.Items[i]
+	}
+	return result, s.present(viewer, items...)
 }
 
-func (s *Service) Update(targetID, reviewID uint, userID uuid.UUID, req *UpdateRequest) (*Response, error) {
-	changes := map[string]any{}
+// present gắn tên + ảnh người viết (đánh giá và trả lời, tra bảng users 1 lần) và đếm react theo người xem
+func (s *Service) present(viewer string, items ...*Response) error {
+	var ids []string
+	for _, r := range items {
+		ids = append(append(ids, r.UserID), post.ReplyUsers(r.Replies)...)
+	}
+	authors, err := post.Authors(s.repo.db, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range items {
+		if a, ok := authors[r.UserID]; ok {
+			r.Author = &a
+		}
+		r.ReactionSummary = post.Summarize(r.Reactions, viewer)
+		r.ReplyItems = post.ReplyResponses(r.Replies, authors, viewer)
+	}
+	return nil
+}
+
+func (s *Service) Update(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID, req *UpdateRequest) (*Response, error) {
+	changes := bson.M{}
 	if req.Score != nil {
 		changes["score"] = *req.Score
 	}
@@ -87,10 +127,13 @@ func (s *Service) Update(targetID, reviewID uint, userID uuid.UUID, req *UpdateR
 	if len(changes) == 0 {
 		return nil, ErrEmptyUpdate
 	}
-	result, err := s.repo.Update(targetID, reviewID, userID, changes)
-	return result, reviewError(err)
+	result, err := s.repo.Update(ctx, targetID, reviewID, userID, changes)
+	if err != nil {
+		return nil, reviewError(err)
+	}
+	return result, s.present(userID.String(), result)
 }
 
-func (s *Service) Delete(targetID, reviewID uint, userID uuid.UUID) error {
-	return reviewError(s.repo.Delete(targetID, reviewID, userID))
+func (s *Service) Delete(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID) error {
+	return reviewError(s.repo.Delete(ctx, targetID, reviewID, userID))
 }

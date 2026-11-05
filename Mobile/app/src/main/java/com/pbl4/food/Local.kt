@@ -53,6 +53,24 @@ object Local {
         private set
     var myPlace by mutableStateOf<Place?>(null)
         private set
+    /** myPlace lấy từ GPS (không phải điểm chọn tay trên bản đồ) */
+    var myPlaceFromGps by mutableStateOf(false)
+        private set
+    /** Tự cập nhật myPlace theo GPS; chọn điểm khác trên bản đồ thì tắt tới lần mở app sau (không lưu xuống máy) */
+    var followGps by mutableStateOf(true)
+        private set
+    /** Các ô lưới ~150 m người dùng đã đi qua, lưu riêng theo khách / tài khoản */
+    var exploredCells by mutableStateOf<Set<GridCell>>(emptySet())
+        private set
+    /** Bật/tắt ghi nhận những nơi đã đến trên bản đồ */
+    var exploreEnabled by mutableStateOf(false)
+        private set
+    /** Đã bấm "Để sau" hoặc "Bật" ở thẻ mời bật vị trí trên Bản đồ */
+    var exploreDismissed by mutableStateOf(false)
+        private set
+    /** Đã tự hỏi quyền vị trí lúc mở app; chỉ hỏi 1 lần, sau đó người dùng cấp qua "Vị trí của tôi" */
+    val locationAsked get() = prefs.getBoolean("location_asked", false)
+    fun markLocationAsked() = prefs.edit().putBoolean("location_asked", true).apply()
     private val owner get() = session?.userId ?: "guest"
     private fun key(name: String) = "$owner:$name"
 
@@ -70,6 +88,7 @@ object Local {
         myPlace = prefs.getString("place", null)?.let { s -> runCatching {
             JSONObject(s).let { Place(it.getDouble("lat"), it.getDouble("lng"), it.optString("address").ifEmpty { null }) }
         }.getOrNull() }
+        myPlaceFromGps = prefs.getString("place", null)?.let { runCatching { JSONObject(it).optBoolean("gps") }.getOrNull() } ?: false
     }
 
     private fun restoreOwner() {
@@ -78,6 +97,9 @@ object Local {
         keywords = if (session == null) runCatching {
             JSONArray(prefs.getString(key("keywords"), "[]")).let { a -> List(a.length()) { a.getString(it) } }
         }.getOrDefault(emptyList()) else emptyList()
+        exploredCells = decodeExploredCells(prefs.getString(key("explored"), null))
+        exploreEnabled = prefs.getBoolean(key("explore_enabled"), false)
+        exploreDismissed = prefs.getBoolean(key("explore_dismissed"), false)
         history = emptyList()
         busy = false
         syncError = null
@@ -164,9 +186,14 @@ object Local {
         }
     }
 
-    fun saveMyPlace(p: Place) {
+    /** fromGps = false: điểm chọn tay, ngừng tự cập nhật theo GPS tới lần mở app sau */
+    fun saveMyPlace(p: Place, fromGps: Boolean) {
         myPlace = p
-        prefs.edit().putString("place", JSONObject().put("lat", p.lat).put("lng", p.lng).put("address", p.address ?: "").toString()).apply()
+        myPlaceFromGps = fromGps
+        followGps = fromGps
+        prefs.edit().putString(
+            "place", JSONObject().put("lat", p.lat).put("lng", p.lng).put("address", p.address ?: "").put("gps", fromGps).toString(),
+        ).apply()
     }
 
     fun isFavorite(kind: String, id: Long) = favorites.any { it.kind == kind && it.id == id }
@@ -193,7 +220,8 @@ object Local {
             prefs.edit().putString(key("keywords"), JSONArray(keywords).toString()).apply()
         } else remote {
             val row = Api.saveKeyword(k)
-            history = listOf(row) + history
+            // server đã xoá dòng cũ cùng từ khoá (MySQL so không phân biệt hoa thường, dấu): bỏ luôn ở đây cho khớp
+            history = listOf(row) + history.filterNot { it.keyword.fold() == row.keyword.fold() }
             keywords = history.map { it.keyword }.distinct().take(10)
         }
     }
@@ -225,6 +253,30 @@ object Local {
         fun clearViewed() { viewed = emptyList(); prefs.edit().remove(key("viewed")).apply() }
         if (session == null) { clearKeywords(); clearViewed(); onDone() }
         else remote { Api.deleteHistory(); history = emptyList(); keywords = emptyList(); clearViewed(); onDone() }
+    }
+
+    fun setExplore(enabled: Boolean) {
+        exploreEnabled = enabled
+        prefs.edit().putBoolean(key("explore_enabled"), enabled).apply()
+    }
+
+    fun dismissExplorePrompt() {
+        exploreDismissed = true
+        prefs.edit().putBoolean(key("explore_dismissed"), true).apply()
+    }
+
+    // ponytail: giới hạn 20.000 ô (~450 km²) trong SharedPreferences; nếu cần hành trình dài hơn thì chuyển sang SQLite/Room với chỉ mục không gian hoặc nén quadtree
+    fun recordExplored(lat: Double, lng: Double) {
+        if (!exploreEnabled) return
+        val cell = toGridCell(lat, lng)
+        if (cell in exploredCells && exploredCells.size < MAX_EXPLORED_CELLS) return
+        exploredCells = appendExploredCell(exploredCells, cell, MAX_EXPLORED_CELLS)
+        prefs.edit().putString(key("explored"), encodeExploredCells(exploredCells)).apply()
+    }
+
+    fun clearExplored() {
+        exploredCells = emptySet()
+        prefs.edit().remove(key("explored")).apply()
     }
 
     private fun Saved.same(o: Saved) = kind == o.kind && id == o.id

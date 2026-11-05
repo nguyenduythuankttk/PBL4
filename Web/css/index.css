@@ -1,0 +1,7 @@
+@import './shared/style.css';
+
+@layer components {
+  .link {
+    @apply font-medium text-primary underline-offset-4 hover:underline;
+  }
+}

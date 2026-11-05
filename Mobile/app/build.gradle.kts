@@ -53,7 +53,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.ui)
-    implementation(libs.maplibre)
+    implementation(libs.vietmap) // SDK Vietmap (bản sửa từ MapLibre): đọc được tile vector đã mã hoá của Vietmap
+    // POM của SDK Vietmap không khai báo dependency: tự thêm các thư viện nó dùng, thiếu là crash lúc chạy
+    implementation(libs.vietmap.geojson)
+    implementation(libs.vietmap.turf)
+    implementation(libs.okhttp)
+    implementation(libs.gson)
     implementation(libs.code.scanner) // quét QR kết nối camera ESP32
     testImplementation(libs.junit)
 }

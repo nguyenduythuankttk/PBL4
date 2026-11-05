@@ -7,11 +7,13 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
-	"gorm.io/gorm"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 // ponytail: không xoá ảnh trên R2 khi sửa/xoá review vì link có thể trỏ tới ảnh của dữ liệu khác;
@@ -31,7 +33,7 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrEmptyUpdate):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-	case errors.Is(err, gorm.ErrDuplicatedKey):
+	case mongo.IsDuplicateKeyError(err):
 		c.JSON(http.StatusConflict, gin.H{"error": "you have already reviewed this item"})
 	default:
 		log.Printf("review: %v", err)
@@ -57,7 +59,7 @@ func (h *Handler) Create(c *gin.Context) {
 	if !h.images.RequireOwned(c, req.ImageURLs) {
 		return
 	}
-	result, err := h.svc.Create(id, userID, &req)
+	result, err := h.svc.Create(c.Request.Context(), id, userID, &req)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -75,7 +77,7 @@ func (h *Handler) List(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	result, err := h.svc.List(id, q)
+	result, err := h.svc.List(c.Request.Context(), viewer(c), id, q)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -83,11 +85,25 @@ func (h *Handler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-func key(c *gin.Context) (id, reviewID uint, ok bool) {
+// viewer: user_id khi request có token (OptionalAuth), "" với khách
+func viewer(c *gin.Context) string {
+	if id, ok := middleware.UserID(c); ok {
+		return id.String()
+	}
+	return ""
+}
+
+// Parent: đánh giá trong URL, cho route react + trả lời dùng chung (post.Replies)
+func (h *Handler) Parent(c *gin.Context) (post.Parent, bool) {
+	id, reviewID, ok := key(c)
+	return h.svc.repo.Parent(id, reviewID), ok
+}
+
+func key(c *gin.Context) (id uint, reviewID bson.ObjectID, ok bool) {
 	if id, ok = httpx.ParseID(c, "id"); !ok {
 		return
 	}
-	reviewID, ok = httpx.ParseID(c, "review_id")
+	reviewID, ok = httpx.ParseObjectID(c, "review_id")
 	return
 }
 
@@ -96,7 +112,7 @@ func (h *Handler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	result, err := h.svc.Get(id, reviewID)
+	result, err := h.svc.Get(c.Request.Context(), viewer(c), id, reviewID)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -122,7 +138,7 @@ func (h *Handler) Update(c *gin.Context) {
 	if req.ImageURLs != nil && !h.images.RequireOwned(c, *req.ImageURLs) {
 		return
 	}
-	result, err := h.svc.Update(id, reviewID, userID, &req)
+	result, err := h.svc.Update(c.Request.Context(), id, reviewID, userID, &req)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -140,7 +156,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	if err := h.svc.Delete(id, reviewID, userID); err != nil {
+	if err := h.svc.Delete(c.Request.Context(), id, reviewID, userID); err != nil {
 		respondError(c, err)
 		return
 	}

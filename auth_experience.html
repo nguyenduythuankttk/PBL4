@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng Nhập & Đăng Ký - Animation Experience</title>
+
+  <!-- Google Fonts & FontAwesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    /* ==========================================
+       1. VARIABLES & RESET
+       ========================================== */
+    :root {
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.4);
+      --secondary: #ec4899;
+      --secondary-glow: rgba(236, 72, 153, 0.4);
+      --bg-dark: #0f172a;
+      --glass-bg: rgba(255, 255, 255, 0.07);
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --input-bg: rgba(15, 23, 42, 0.6);
+      --facebook-color: #1877f2;
+      --google-color: #ea4335;
+      --transition-smooth: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background-color: var(--bg-dark);
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 20px 10px;
+      color: var(--text-main);
+      position: relative;
+    }
+
+    /* ==========================================
+       2. BACKGROUND ANIMATIONS (Particles & Glows)
+       ========================================== */
+    #particles-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .ambient-glow {
+      position: fixed;
+      width: 350px;
+      height: 350px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.5;
+      z-index: 0;
+      animation: floatGlow 10s infinite alternate ease-in-out;
+      pointer-events: none;
+    }
+
+    .glow-1 {
+      top: 10%;
+      left: 15%;
+      background: var(--primary);
+    }
+
+    .glow-2 {
+      bottom: 10%;
+      right: 15%;
+      background: var(--secondary);
+      animation-delay: -5s;
+    }
+
+    @keyframes floatGlow {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(60px, 40px) scale(1.2); }
+    }
+
+    /* ==========================================
+       3. MAIN CONTAINER & 3D FLIP CARD
+       ========================================== */
+    .auth-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      min-height: 640px;
+      z-index: 10;
+      perspective: 1200px;
+    }
+
+    .card-3d-wrapper {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    }
+
+    /* Activated by JS for flip toggle */
+    .auth-wrapper.flipped .card-3d-wrapper {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      top: 0;
+      left: 0;
+      backface-visibility: hidden;
+      border-radius: 24px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
+                  0 0 30px rgba(99, 102, 241, 0.15);
+      padding: 40px 32px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-front {
+      z-index: 2;
+      transform: rotateY(0deg);
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Header & Navigation Tabs */
+    .card-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .card-header h2 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .card-header p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .switch-tabs {
+      display: flex;
+      background: rgba(15, 23, 42, 0.5);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+
+    /* ==========================================
+       4. FORM CONTROLS & FLOATING LABELS
+       ========================================== */
+    .form-group {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 16px 45px 16px 45px;
+      background: var(--input-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+      transition: var(--transition-smooth);
+    }
+
+    .input-field::placeholder {
+      color: transparent; /* For floating label logic */
+    }
+
+    .field-icon {
+      position: absolute;
+      left: 16px;
+      color: var(--text-muted);
+      font-size: 16px;
+      transition: var(--transition-smooth);
+      pointer-events: none;
+    }
+
+    .floating-label {
+      position: absolute;
+      left: 45px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+      pointer-events: none;
+      transition: var(--transition-smooth);
+    }
+
+    /* Floating effect on Focus/Has-Value */
+    .input-field:focus ~ .floating-label,
+    .input-field:not(:placeholder-shown) ~ .floating-label {
+      top: 0;
+      left: 16px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px var(--primary-glow);
+    }
+
+    .input-field:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 20px var(--primary-glow);
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .input-field:focus ~ .field-icon {
+      color: var(--primary);
+    }
+
+    /* Password Toggle Icon */
+    .toggle-password {
+      position: absolute;
+      right: 16px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      font-size: 15px;
+      transition: var(--transition-smooth);
+    }
+
+    .toggle-password:hover {
+      color: var(--text-main);
+    }
+
+    /* Forgot Password Link */
+    .forgot-link {
+      display: block;
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-decoration: none;
+      margin-top: -10px;
+      margin-bottom: 20px;
+      transition: var(--transition-smooth);
+    }
+
+    .forgot-link:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+
+    /* ==========================================
+       5. BUTTONS & RIPPLE EFFECT
+       ========================================== */
+    .btn-submit {
+      position: relative;
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+      border: none;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      overflow: hidden;
+      transition: var(--transition-smooth);
+      box-shadow: 0 10px 20px -5px var(--primary-glow);
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 25px -5px var(--primary-glow);
+    }
+
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    /* Ripple Effect Styling */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      animation: rippleAnim 0.6s linear;
+      background-color: rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+    }
+
+    @keyframes rippleAnim {
+      to {
+        transform: scale(4);
+        opacity: 0;
+      }
+    }
+
+    /* ==========================================
+       6. SOCIAL LOGIN & DIVIDER
+       ========================================== */
+    .divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      margin: 24px 0;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .divider span {
+      padding: 0 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .social-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-social {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px;
+      background: var(--input-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .btn-social i {
+      font-size: 16px;
+    }
+
+    .btn-social.facebook:hover {
+      border-color: var(--facebook-color);
+      background: rgba(24, 119, 242, 0.15);
+      color: #fff;
+      box-shadow: 0 5px 15px rgba(24, 119, 242, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .btn-social.facebook i { color: var(--facebook-color); }
+
+    .btn-social.google:hover {
+      border-color: var(--google-color);
+      background: rgba(234, 67, 53, 0.15);
+      color: #fff;
+      box-shadow: 0 5px 15px rgba(234, 67, 53, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .btn-social.google i { color: var(--google-color); }
+
+    /* ==========================================
+       7. NOTIFICATION MESSAGE BOX
+       ========================================== */
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 14px 24px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      transform: translateX(150%);
+      transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .notification.show {
+      transform: translateX(0);
+    }
+
+    /* Responsive adjustment */
+    @media (max-width: 480px) {
+      .auth-wrapper {
+        min-height: 680px;
+      }
+      .card-face {
+        padding: 30px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Animated Background Glows -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+
+  <!-- Interactive Particles Canvas -->
+  <canvas id="particles-canvas"></canvas>
+
+  <!-- Notification Toast -->
+  <div id="toast-notification" class="notification">
+    <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+    <span id="toast-message">Thao tác thành công!</span>
+  </div>
+
+  <!-- Main Flip Card Container -->
+  <div class="auth-wrapper" id="authWrapper">
+    <div class="card-3d-wrapper">
+      
+      <!-- ================= FRONT: LOGIN FORM ================= -->
+      <div class="card-face card-front">
+        
+        <div class="card-header">
+          <h2>Chào Mừng Trở Lại!</h2>
+          <p>Nhập thông tin của bạn để truy cập tài khoản</p>
+        </div>
+
+        <div class="switch-tabs">
+          <button class="tab-btn active" onclick="showLogin()">Đăng Nhập</button>
+          <button class="tab-btn" onclick="showRegister()">Đăng Ký</button>
+        </div>
+
+        <form id="loginForm" onsubmit="handleFormSubmit(event, 'Đăng nhập thành công!')">
+          
+          <!-- Username Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="text" class="input-field" id="login-user" placeholder=" " required autocomplete="off">
+              <i class="fa-solid fa-user field-icon"></i>
+              <label for="login-user" class="floating-label">Tên đăng nhập</label>
+            </div>
+          </div>
+
+          <!-- Password Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="password" class="input-field" id="login-pass" placeholder=" " required>
+              <i class="fa-solid fa-lock field-icon"></i>
+              <label for="login-pass" class="floating-label">Mật khẩu</label>
+              <i class="fa-solid fa-eye toggle-password" onclick="togglePasswordVisibility('login-pass', this)"></i>
+            </div>
+          </div>
+
+          <a href="#" class="forgot-link" onclick="showToast('Tính năng quên mật khẩu đang phát triển!')">Quên mật khẩu?</a>
+
+          <button type="submit" class="btn-submit ripple-btn">
+            Đăng Nhập <i class="fa-solid fa-arrow-right-long" style="margin-left: 8px;"></i>
+          </button>
+        </form>
+
+        <div class="divider">
+          <span>Hoặc đăng nhập bằng</span>
+        </div>
+
+        <div class="social-buttons">
+          <button type="button" class="btn-social facebook ripple-btn" onclick="showToast('Đăng nhập bằng Facebook')">
+            <i class="fa-brands fa-facebook-f"></i> Facebook
+          </button>
+          <button type="button" class="btn-social google ripple-btn" onclick="showToast('Đăng nhập bằng Google')">
+            <i class="fa-brands fa-google"></i> Google
+          </button>
+        </div>
+
+      </div>
+
+      <!-- ================= BACK: REGISTER FORM ================= -->
+      <div class="card-face card-back">
+        
+        <div class="card-header">
+          <h2>Tạo Tài Khoản</h2>
+          <p>Điền thông tin bên dưới để bắt đầu trải nghiệm</p>
+        </div>
+
+        <div class="switch-tabs">
+          <button class="tab-btn" onclick="showLogin()">Đăng Nhập</button>
+          <button class="tab-btn active" onclick="showRegister()">Đăng Ký</button>
+        </div>
+
+        <form id="registerForm" onsubmit="handleFormSubmit(event, 'Đăng ký tài khoản thành công!')">
+          
+          <!-- Email Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="email" class="input-field" id="reg-email" placeholder=" " required autocomplete="off">
+              <i class="fa-solid fa-envelope field-icon"></i>
+              <label for="reg-email" class="floating-label">Email</label>
+            </div>
+          </div>
+
+          <!-- Username Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="text" class="input-field" id="reg-user" placeholder=" " required autocomplete="off">
+              <i class="fa-solid fa-user field-icon"></i>
+              <label for="reg-user" class="floating-label">Tên đăng nhập</label>
+            </div>
+          </div>
+
+          <!-- Password Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="password" class="input-field" id="reg-pass" placeholder=" " required>
+              <i class="fa-solid fa-lock field-icon"></i>
+              <label for="reg-pass" class="floating-label">Mật khẩu</label>
+              <i class="fa-solid fa-eye toggle-password" onclick="togglePasswordVisibility('reg-pass', this)"></i>
+            </div>
+          </div>
+
+          <!-- Phone Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input type="tel" class="input-field" id="reg-phone" placeholder=" " required pattern="[0-9]{10,11}" title="Vui lòng nhập số điện thoại hợp lệ (10-11 chữ số)">
+              <i class="fa-solid fa-phone field-icon"></i>
+              <label for="reg-phone" class="floating-label">Số điện thoại</label>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-submit ripple-btn">
+            Tạo Tài Khoản <i class="fa-solid fa-user-plus" style="margin-left: 8px;"></i>
+          </button>
+        </form>
+
+        <div class="divider">
+          <span>Hoặc đăng ký bằng</span>
+        </div>
+
+        <div class="social-buttons">
+          <button type="button" class="btn-social facebook ripple-btn" onclick="showToast('Đăng ký bằng Facebook')">
+            <i class="fa-brands fa-facebook-f"></i> Facebook
+          </button>
+          <button type="button" class="btn-social google ripple-btn" onclick="showToast('Đăng ký bằng Google')">
+            <i class="fa-brands fa-google"></i> Google
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================
+       1. FLIP TAB TOGGLE LOGIC
+       ========================================== */
+    const authWrapper = document.getElementById('authWrapper');
+
+    function showRegister() {
+      authWrapper.classList.add('flipped');
+    }
+
+    function showLogin() {
+      authWrapper.classList.remove('flipped');
+    }
+
+    /* ==========================================
+       2. TOGGLE PASSWORD VISIBILITY
+       ========================================== */
+    function togglePasswordVisibility(inputId, icon) {
+      const input = document.getElementById(inputId);
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+        icon.style.color = 'var(--primary)';
+      } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+        icon.style.color = 'var(--text-muted)';
+      }
+    }
+
+    /* ==========================================
+       3. RIPPLE CLICK EFFECT
+       ========================================== */
+    document.addEventListener('click', function (e) {
+      const target = e.target.closest('.ripple-btn');
+      if (!target) return;
+
+      const rect = target.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      
+      const x = e.clientX - rect.left - (rect.width / 2);
+      const y = e.clientY - rect.top - (rect.width / 2);
+      
+      ripple.style.width = ripple.style.height = `${Math.max(rect.width, rect.height)}px`;
+      ripple.style.left = `${x}px`;
+      ripple.style.top = `${y}px`;
+      ripple.classList.add('ripple');
+
+      const existingRipple = target.querySelector('.ripple');
+      if (existingRipple) {
+        existingRipple.remove();
+      }
+
+      target.appendChild(ripple);
+    });
+
+    /* ==========================================
+       4. TOAST NOTIFICATION SYSTEM
+       ========================================== */
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast-notification');
+      const toastMsg = document.getElementById('toast-message');
+      
+      toastMsg.textContent = message;
+      toast.classList.add('show');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    function handleFormSubmit(event, successMessage) {
+      event.preventDefault();
+      showToast(successMessage);
+    }
+
+    /* ==========================================
+       5. PARTICLE BACKGROUND CANVAS ANIMATION
+       ========================================== */
+    const canvas = document.getElementById('particles-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particlesArray = [];
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      initParticles();
+    });
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.size = Math.random() * 2 + 0.5;
+        this.speedX = (Math.random() - 0.5) * 0.6;
+        this.speedY = (Math.random() - 0.5) * 0.6;
+        this.opacity = Math.random() * 0.5 + 0.2;
+      }
+
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+
+        if (this.x > width) this.x = 0;
+        else if (this.x < 0) this.x = width;
+
+        if (this.y > height) this.y = 0;
+        else if (this.y < 0) this.y = height;
+      }
+
+      draw() {
+        ctx.fillStyle = `rgba(148, 163, 184, ${this.opacity})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function initParticles() {
+      particlesArray = [];
+      const particleCount = Math.floor((width * height) / 12000);
+      for (let i = 0; i < particleCount; i++) {
+        particlesArray.push(new Particle());
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particlesArray.length; i++) {
+        particlesArray[i].update();
+        particlesArray[i].draw();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+
+    // Initialize Particles On Load
+    window.onload = () => {
+      initParticles();
+      animateParticles();
+    };
+  </script>
+</body>
+</html>

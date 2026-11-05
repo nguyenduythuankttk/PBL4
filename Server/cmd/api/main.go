@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
 	"log"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
@@ -14,6 +18,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/history"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/menu"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/scan"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
@@ -31,6 +36,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("Khong ket noi duoc DB: %v", err)
 	}
+
+	// UseLocalTimeZone: trả giờ theo múi giờ máy chủ như MySQL (loc=Local), app đang hiện thẳng chuỗi giờ
+	mclient, err := mongo.Connect(options.Client().ApplyURI(cfg.Mongo.URI).
+		SetBSONOptions(&options.BSONOptions{UseLocalTimeZone: true}))
+	if err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err = mclient.Ping(ctx, nil)
+		cancel()
+	}
+	if err != nil {
+		log.Fatalf("Khong ket noi duoc MongoDB (%s): %v", cfg.Mongo.URI, err)
+	}
+	mdb := mclient.Database(cfg.Mongo.DB)
 
 	if n, err := menu.DeleteOrphans(db); err != nil {
 		log.Fatalf("Don dep bang menus loi: %v", err)
@@ -56,7 +74,6 @@ func main() {
 		log.Fatalf("Migrate loi: %v", err)
 	}
 	if err := db.AutoMigrate(
-		&review.ReviewStore{}, &review.ReviewFood{},
 		&favorite.FavoriteStore{}, &favorite.FavoriteFood{},
 		&history.SearchHistory{},
 		&store.Suggestion{},
@@ -65,13 +82,19 @@ func main() {
 	); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}
+	if err := review.Migrate(context.Background(), db, mdb); err != nil {
+		log.Fatalf("Chuyen danh gia sang MongoDB loi: %v", err)
+	}
+	if err := post.Migrate(context.Background(), mdb); err != nil {
+		log.Fatalf("Tao index bai dang loi: %v", err)
+	}
 	if err := auth.SeedAdmin(user.NewRepository(db), cfg.Admin); err != nil {
 		log.Fatalf("Tao tai khoan admin loi: %v", err)
 	}
 
 	r := gin.Default()
 	r.Use(middleware.CORS(cfg.AdminWebURLs))
-	routes.Register(r, db, cfg)
+	routes.Register(r, db, mdb, cfg)
 
 	if err := r.Run(":" + cfg.Port); err != nil {
 		log.Fatal(err)

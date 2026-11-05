@@ -1,0 +1,374 @@
+// Gọi backend Go (Server/) và AI service, kiểu dữ liệu khớp DTO trong Server/internal/*/dto.go
+
+const trimUrl = (v, fallback) => (v ?? '').trim().replace(/\/+$/, '') || fallback
+
+/** Gốc server (không kèm /api/v1), dùng cho /health */
+export const API_ORIGIN = trimUrl(import.meta.env.VITE_API_URL, 'http://localhost:8080')
+const API_BASE = `${API_ORIGIN}/api/v1`
+/** AI service đang đọc camera (AI/ai-service/demo_web.py): /video và /api/result */
+export const AI_ORIGIN = trimUrl(import.meta.env.VITE_AI_URL, 'http://localhost:8002')
+
+if (import.meta.env.DEV && !import.meta.env.VITE_API_URL) {
+  console.warn(`[env] Chưa đặt VITE_API_URL, dùng mặc định ${API_ORIGIN}`)
+}
+
+// ================= lỗi =================
+
+/** Lỗi trả về từ API, message đã dịch sang tiếng Việt để hiển thị thẳng cho người dùng */
+class ApiError extends Error {
+  constructor(status, message, code = '') {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    /** Nguyên văn lỗi backend gửi về (field "error"), hoặc mã nội bộ của frontend */
+    this.code = code
+  }
+}
+
+// Lỗi backend trả về dạng {"error": "<chuỗi tiếng Anh>"}; khoá viết thường
+const KNOWN_ERRORS = {
+  'invalid email or password': 'Email hoặc mật khẩu không đúng.',
+  'invalid or expired refresh token': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+  'invalid or expired token': 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
+  'missing authorization header': 'Bạn chưa đăng nhập.',
+  'invalid token subject': 'Phiên đăng nhập không hợp lệ.',
+  unauthorized: 'Bạn chưa đăng nhập.',
+  forbidden: 'Bạn không có quyền thực hiện thao tác này.',
+  'email already in use': 'Email đã được sử dụng.',
+  'phone already in use': 'Số điện thoại đã được sử dụng.',
+  'email or phone already in use': 'Email hoặc số điện thoại đã được sử dụng.',
+  'duplicated key not allowed': 'Dữ liệu bị trùng (email hoặc số điện thoại đã được sử dụng).',
+  'password must be at most 72 bytes': 'Mật khẩu quá dài (tối đa 72 byte).',
+  'user not found': 'Không tìm thấy tài khoản.',
+  'food not found': 'Không tìm thấy món ăn.',
+  'provide either food_name or food_id': 'Vui lòng nhập tên món ăn.',
+  'multiple foods have this name': 'Có nhiều món cùng tên. Hãy đổi tên để phân biệt trong danh mục Món ăn rồi thử lại.',
+  'food is not sold in this size': 'Món ăn không có kích cỡ này. Hãy chọn kích cỡ khác.',
+  'image not found': 'Không tìm thấy ảnh.',
+  'label already exists': 'Label đã tồn tại, hãy chọn label khác.',
+  'store not found': 'Không tìm thấy quán.',
+  'device not found': 'Không tìm thấy thiết bị ESP.',
+  'only the device owner can do this': 'Chỉ tài khoản đã đăng ký thiết bị mới làm được thao tác này.',
+  'device name must contain 1 to 100 characters': 'Tên thiết bị phải có từ 1 đến 100 ký tự.',
+  'provide both latitude (-90 to 90) and longitude (-180 to 180)': 'Nhập đủ vĩ độ từ -90 đến 90 và kinh độ từ -180 đến 180.',
+  'place_id already exists': 'Place ID đã được dùng cho một quán khác.',
+  'menu item already exists': 'Món này (cùng size) đã có trong menu của quán.',
+  'menu item not found': 'Không tìm thấy món trong menu.',
+  'store or food not found': 'Không tìm thấy quán hoặc món ăn (có thể vừa bị xoá).',
+  'price must be greater than 0': 'Giá phải lớn hơn 0.',
+  'size must be s, m or l': 'Size phải là S, M hoặc L.',
+  'unknown size': 'Kích cỡ không tồn tại. Vui lòng tải lại danh sách kích cỡ.',
+  'cannot delete the last image of a food': 'Món ăn phải có ít nhất một ảnh.',
+  'review not found': 'Không tìm thấy đánh giá hoặc bạn không có quyền sửa đánh giá này.',
+  'favorite not found': 'Món hoặc quán chưa có trong danh sách yêu thích.',
+  'provide score, comment or image_urls': 'Nhập điểm, nội dung hoặc ảnh cần thay đổi.',
+  'images must be uploaded via /uploads': 'Ảnh phải được tải lên từ máy, không dùng link ngoài.',
+  'suggestion not found': 'Đề nghị này đã được duyệt hoặc từ chối.',
+  'internal server error': 'Máy chủ gặp lỗi, vui lòng thử lại sau.',
+  'only jpeg, png, webp are allowed': 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
+  'cannot read image': 'Không đọc được ảnh hoặc ảnh lớn hơn 5MB.',
+  'upload failed': 'Tải ảnh lên thất bại, vui lòng thử lại.',
+  'image upload is not configured': 'Máy chủ chưa cấu hình nơi lưu ảnh (Cloudflare R2).',
+}
+
+// Tên field trong struct Go -> nhãn hiển thị
+const FIELD_LABELS = {
+  Name: 'Tên', Label: 'Label', SearchKey: 'Từ khoá tìm kiếm', Description: 'Mô tả', ImageURLs: 'Ảnh', Images: 'Ảnh',
+  URL: 'URL ảnh', URLs: 'Danh sách ảnh', PlaceID: 'Place ID', Address: 'Địa chỉ', Phone: 'Số điện thoại',
+  Latitude: 'Vĩ độ', Longitude: 'Kinh độ', OpenTime: 'Giờ mở cửa', CloseTime: 'Giờ đóng cửa', Email: 'Email',
+  Password: 'Mật khẩu', Username: 'Tên người dùng', AvatarURL: 'Ảnh đại diện', FoodID: 'Mã món', FoodName: 'Tên món',
+  Size: 'Size', Sizes: 'Kích cỡ', Score: 'Điểm đánh giá', Comment: 'Nội dung đánh giá', Keyword: 'Từ khoá',
+  Price: 'Giá', RefreshToken: 'Refresh token',
+}
+
+const TAG_MESSAGES = {
+  required: 'là bắt buộc',
+  email: 'không phải email hợp lệ',
+  url: 'không phải URL hợp lệ',
+  max: 'vượt quá độ dài cho phép',
+  min: 'quá ngắn',
+  latitude: 'phải nằm trong khoảng -90 đến 90',
+  longitude: 'phải nằm trong khoảng -180 đến 180',
+  e164: 'phải theo định dạng quốc tế, ví dụ +84901234567',
+  oneof: 'không nằm trong các giá trị cho phép',
+}
+
+const VALIDATION_RE = /Key: '[^']*?\.?([A-Za-z]+)(?:\[\d+\])?' Error:Field validation for '[^']+' failed on the '([^']+)' tag/g
+
+function translateValidation(raw) {
+  const parts = []
+  for (const m of raw.matchAll(VALIDATION_RE)) {
+    const text = `${FIELD_LABELS[m[1]] ?? m[1]} ${TAG_MESSAGES[m[2]] ?? `không hợp lệ (${m[2]})`}`
+    if (!parts.includes(text)) parts.push(text)
+  }
+  return parts.length ? `Dữ liệu không hợp lệ: ${parts.join('; ')}.` : null
+}
+
+function defaultMessage(status) {
+  if (status === 0) return 'Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ backend.'
+  if (status === 400) return 'Dữ liệu gửi lên không hợp lệ.'
+  if (status === 401) return 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'
+  if (status === 403) return 'Bạn không có quyền thực hiện thao tác này.'
+  if (status === 404) return 'Không tìm thấy dữ liệu hoặc chức năng chưa được backend hỗ trợ.'
+  if (status === 409) return 'Dữ liệu bị trùng với bản ghi đã có.'
+  if (status >= 500) return 'Máy chủ gặp lỗi, vui lòng thử lại sau.'
+  return `Yêu cầu thất bại (mã ${status}).`
+}
+
+function translateError(status, raw) {
+  const text = raw.trim()
+  const known = KNOWN_ERRORS[text.toLowerCase()]
+  if (known) return known
+  const validation = translateValidation(text)
+  if (validation) return validation
+  if (/gio khong hop le/i.test(text)) return 'Giờ không hợp lệ, dùng định dạng HH:MM (00:00 – 23:59).'
+  if (status === 400 && /^invalid [a-z_]+$/i.test(text)) return 'ID trên đường dẫn không hợp lệ.'
+  if (status === 400 && /json|unmarshal|cannot|decimal|EOF/i.test(text)) return 'Dữ liệu gửi lên sai định dạng.'
+  if (/duplicate/i.test(text)) return 'Dữ liệu bị trùng với bản ghi đã có.'
+  return defaultMessage(status)
+}
+
+function toApiError(status, body) {
+  const raw = typeof body?.error === 'string' ? body.error : typeof body === 'string' ? body : ''
+  return new ApiError(status, translateError(status, raw), raw)
+}
+
+/** Lấy thông điệp hiển thị được từ một lỗi bất kỳ */
+export function errorMessage(err, fallback = 'Đã có lỗi xảy ra, vui lòng thử lại.') {
+  return err instanceof Error && err.message ? err.message : fallback
+}
+
+export const isApiError = (err, status) => err instanceof ApiError && (status === undefined || err.status === status)
+
+// ================= phiên đăng nhập =================
+
+/**
+ * Đọc payload của JWT (không kiểm tra chữ ký: việc đó do backend làm).
+ * Frontend chỉ dùng để biết role, user id và thời điểm hết hạn.
+ */
+export function decodeJwt(token) {
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0))
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    return null
+  }
+}
+
+/** Token hết hạn hoặc sắp hết hạn trong 15 giây tới */
+const isTokenExpired = (token) => (decodeJwt(token)?.exp ?? 0) * 1000 <= Date.now() + 15_000
+const isAdminToken = (token) => decodeJwt(token)?.role === 'admin'
+
+/*
+ * Backend trả token trong body JSON (không dùng cookie) nên lưu ở localStorage
+ * để giữ phiên khi tải lại trang và dùng chung giữa các tab.
+ */
+const SESSION_KEY = 'pbl4.admin.session'
+/** Lý do phiên vừa kết thúc, để trang đăng nhập hiển thị thông báo: expired | forbidden */
+export const END_REASON_KEY = 'pbl4.admin.endReason'
+
+export function readSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY))
+    return typeof s?.accessToken === 'string' && typeof s.refreshToken === 'string' ? s : null
+  } catch {
+    return null
+  }
+}
+
+const writeSession = (s) => localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+export const clearSession = () => localStorage.removeItem(SESSION_KEY)
+
+/** Phiên hợp lệ của admin, hoặc null (vd token còn sót lại sau khi bị hạ quyền) */
+export function adminClaims() {
+  const s = readSession()
+  return s && isAdminToken(s.accessToken) ? decodeJwt(s.accessToken) : null
+}
+
+/** Kết thúc phiên do lỗi xác thực: về trang đăng nhập kèm lý do */
+function endSession(reason) {
+  clearSession()
+  sessionStorage.setItem(END_REASON_KEY, reason)
+  location.replace(`/login.html?next=${encodeURIComponent(location.pathname + location.search)}`)
+}
+
+const sessionExpiredError = () => new ApiError(401, 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'session_expired')
+
+// ================= gọi API =================
+
+function buildUrl(path, query, root) {
+  const url = new URL((root ? API_ORIGIN : API_BASE) + path)
+  for (const [k, v] of Object.entries(query ?? {})) {
+    if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
+  }
+  return url
+}
+
+async function send(url, method, body, token) {
+  const headers = { Accept: 'application/json' }
+  // FormData: để trình duyệt tự đặt Content-Type kèm boundary
+  const form = body instanceof FormData
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+  try {
+    return await fetch(url, { method, headers, body: body === undefined || form ? body : JSON.stringify(body) })
+  } catch {
+    // fetch chỉ ném lỗi khi không tới được server (mất mạng, sai địa chỉ, bị CORS chặn)
+    throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ backend (VITE_API_URL).', 'network_error')
+  }
+}
+
+async function parseBody(res) {
+  const text = res.status === 204 ? '' : await res.text()
+  if (!text) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
+/** Thu hồi refresh token, lỗi thì bỏ qua (dùng khi đăng xuất / tài khoản mất quyền) */
+export async function revokeRefreshToken(refreshToken) {
+  try {
+    await send(buildUrl('/auth/logout'), 'POST', { refresh_token: refreshToken })
+  } catch {
+    // không chặn việc đăng xuất ở phía trình duyệt
+  }
+}
+
+async function performRefresh(staleAccessToken) {
+  const current = readSession()
+  if (!current) {
+    endSession('expired')
+    throw sessionExpiredError()
+  }
+  // Tab khác (hoặc request khác) đã gia hạn xong trong lúc chờ
+  if (current.accessToken !== staleAccessToken && !isTokenExpired(current.accessToken)) return current
+
+  const res = await send(buildUrl('/auth/refresh'), 'POST', { refresh_token: current.refreshToken })
+  const data = await parseBody(res)
+  if (!res.ok) {
+    if (res.status === 400 || res.status === 401) {
+      // refresh token xoay vòng: nếu tab khác vừa đổi token thì dùng cặp mới thay vì đăng xuất
+      const latest = readSession()
+      if (latest && latest.refreshToken !== current.refreshToken) return latest
+      endSession('expired')
+      throw sessionExpiredError()
+    }
+    throw toApiError(res.status, data)
+  }
+
+  const next = { accessToken: data.access_token, refreshToken: data.refresh_token }
+  // role được đọc lại từ DB mỗi lần refresh: tài khoản bị hạ quyền thì kết thúc phiên
+  if (!isAdminToken(next.accessToken)) {
+    void revokeRefreshToken(next.refreshToken)
+    endSession('forbidden')
+    throw new ApiError(403, 'Tài khoản không còn quyền quản trị.', 'not_admin')
+  }
+  writeSession(next)
+  return next
+}
+
+let inflightRefresh = null
+
+/**
+ * Gia hạn access token bằng refresh token. Chỉ chạy 1 lần dù nhiều request cùng gặp 401,
+ * và dùng Web Locks để các tab không cùng lúc dùng 1 refresh token (backend chỉ cho dùng 1 lần).
+ */
+function refreshSession(staleAccessToken) {
+  if (!inflightRefresh) {
+    const run = () => performRefresh(staleAccessToken)
+    inflightRefresh = (navigator.locks ? navigator.locks.request('pbl4-admin-refresh', run) : run()).finally(() => {
+      inflightRefresh = null
+    })
+  }
+  return inflightRefresh
+}
+
+async function getAccessToken() {
+  const s = readSession()
+  if (!s) throw new ApiError(401, 'Bạn chưa đăng nhập.', 'no_session')
+  // Gia hạn trước khi gửi để tránh 1 lượt 401 không cần thiết
+  return isTokenExpired(s.accessToken) ? (await refreshSession(s.accessToken)).accessToken : s.accessToken
+}
+
+/**
+ * options: method, body, query, auth (mặc định true: gửi access token, tự gia hạn),
+ * root (đường dẫn tính từ gốc server thay vì /api/v1)
+ */
+export async function api(path, { method = 'GET', body, query, auth = true, root = false } = {}) {
+  const url = buildUrl(path, query, root)
+  let token = auth ? await getAccessToken() : undefined
+  let res = await send(url, method, body, token)
+
+  if (res.status === 401 && token) {
+    token = (await refreshSession(token)).accessToken
+    res = await send(url, method, body, token)
+    if (res.status === 401) {
+      endSession('expired')
+      throw sessionExpiredError()
+    }
+  }
+
+  const data = await parseBody(res)
+  if (!res.ok) throw toApiError(res.status, data)
+  return data
+}
+
+/** Đăng nhập: chỉ giữ phiên nếu là tài khoản admin */
+export async function login(email, password) {
+  const res = await api('/auth/login', { method: 'POST', body: { email, password }, auth: false })
+  if (!isAdminToken(res.access_token)) {
+    // không giữ phiên của tài khoản thường: thu hồi luôn refresh token vừa cấp
+    await revokeRefreshToken(res.refresh_token)
+    throw new ApiError(403, 'Tài khoản này không có quyền quản trị. Vui lòng đăng nhập bằng tài khoản admin.', 'not_admin')
+  }
+  writeSession({ accessToken: res.access_token, refreshToken: res.refresh_token })
+}
+
+export async function logout() {
+  const current = readSession()
+  clearSession()
+  if (current) await revokeRefreshToken(current.refreshToken)
+}
+
+// ================= ảnh =================
+
+// khớp Server/internal/upload: JPEG/PNG/WebP, tối đa 5MB mỗi ảnh
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Kiểm tra file trước khi gửi, trả thông báo lỗi hoặc null */
+export function imageFilesError(files, max) {
+  if (files.length > max) return `Chọn tối đa ${max} ảnh mỗi lần.`
+  if (files.some((f) => !IMAGE_TYPES.includes(f.type))) return 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.'
+  if (files.some((f) => f.size > 5 << 20)) return 'Mỗi ảnh tối đa 5MB.'
+  return null
+}
+
+/** Multipart field "image": server tự tải lên Cloudflare R2 rồi lưu link */
+export function imageForm(files) {
+  const form = new FormData()
+  for (const file of files) form.append('image', file)
+  return form
+}
+
+// POST /uploads: server tải lên R2, trả link để gửi vào image_urls khi tạo món / quán / đánh giá
+export const uploadImage = async (file) => (await api('/uploads', { method: 'POST', body: imageForm([file]) })).url
+
+// ================= AI service (demo_web.py) =================
+
+export const LIVE_VIDEO_URL = `${AI_ORIGIN}/video`
+
+/** status: waiting (chưa có hình) · lost (mất tín hiệu) · none (dưới ngưỡng) · confirming (đang đếm) · confirmed (đã chốt) */
+export async function getLiveResult() {
+  let res
+  try {
+    res = await fetch(`${AI_ORIGIN}/api/result`, { cache: 'no-store' })
+  } catch {
+    throw new ApiError(0, `Không kết nối được AI service tại ${AI_ORIGIN}. Chạy python demo_web.py (VITE_AI_URL).`, 'network_error')
+  }
+  if (!res.ok) throw new ApiError(res.status, `AI service trả lỗi ${res.status}`)
+  return res.json()
+}

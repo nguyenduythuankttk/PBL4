@@ -47,6 +47,19 @@ func RequireAuth(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
+// OptionalAuth cho API công khai có phần riêng của người xem (vd my_reaction của bài đăng):
+// không gửi token thì đi tiếp như khách, gửi token sai/hết hạn vẫn trả 401 để app gia hạn token.
+func OptionalAuth(cfg *config.Config) gin.HandlerFunc {
+	auth := RequireAuth(cfg)
+	return func(c *gin.Context) {
+		if c.GetHeader("Authorization") == "" {
+			c.Next()
+			return
+		}
+		auth(c)
+	}
+}
+
 func UserID(c *gin.Context) (uuid.UUID, bool) {
 	v, _ := c.Get(ContextUserID)
 	id, ok := v.(uuid.UUID)

@@ -1,5 +1,6 @@
 package com.pbl4.food
 
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,11 @@ object Api {
         "images must be uploaded via /uploads" to "Ảnh phải được tải lên từ máy.",
         "invalid or expired code" to "Phiên đăng nhập đã hết hạn, thử lại nhé.",
         "invalid or expired share code" to "Mã QR không đúng hoặc đã hết hạn, nhờ chủ camera tạo mã mới.",
+        "post not found" to "Bài đăng không còn nữa.",
+        "comment not found" to "Bình luận không còn nữa hoặc bạn không có quyền sửa bình luận này.",
+        "reply not found" to "Trả lời không còn nữa hoặc bạn không có quyền sửa trả lời này.",
+        "review not found" to "Đánh giá không còn nữa.",
+        "provide content or image_urls" to "Viết vài chữ hoặc thêm ảnh nhé.",
     )
 
     private fun errorMessage(code: Int, body: String): String {
@@ -193,7 +199,13 @@ object Api {
         ScanItem(
             o.getLong("scan_id"), o.getString("image_url"), o.getString("source") == "ESP32", o.getString("created_at"),
             o.getJSONArray("results").objects().map { ScanGuess(it.getLong("food_id"), it.getString("food_name"), it.getDouble("confidence")) },
+            if (o.isNull("confirmed_food_id")) null else o.getLong("confirmed_food_id"),
         )
+    }
+
+    /** POST /scans/:id/confirm: chốt món đúng (chọn món khác nếu AI đoán sai), thành viên camera chia sẻ ai sửa sau thì ghi đè */
+    suspend fun confirmScan(scanId: Long, foodId: Long) {
+        authed("POST", "/scans/$scanId/confirm", JSONObject().put("food_id", foodId))
     }
 
     suspend fun deleteAccount() {
@@ -248,23 +260,99 @@ object Api {
         return Page(items, o.getInt("total"))
     }
 
+    /** Đã đăng nhập thì gửi kèm token để server trả my_reaction của đánh giá và trả lời */
     suspend fun reviews(kind: String, id: Long, page: Int = 1): Page<Review> {
-        val o = req("GET", "/${kind}s/$id/reviews?page=$page&size=30") as JSONObject
+        val o = asViewer("/${kind}s/$id/reviews?page=$page&size=30") as JSONObject
         return Page(o.getJSONArray("items").objects().map(::parseReview), o.getInt("total"))
     }
 
     /** images: link từ POST /uploads, tối đa 5; gửi cả danh sách để thay ảnh cũ */
-    suspend fun saveReview(kind: String, id: Long, score: Int, comment: String, images: List<String>, reviewId: Long? = null) {
+    suspend fun saveReview(kind: String, id: Long, score: Int, comment: String, images: List<String>, reviewId: String? = null) {
         authed(if (reviewId == null) "POST" else "PATCH", "/${kind}s/$id/reviews" + (reviewId?.let { "/$it" } ?: ""),
             JSONObject().put("score", score).put("comment", comment.trim()).put("image_urls", JSONArray(images)))
     }
 
-    suspend fun deleteReview(kind: String, id: Long, reviewId: Long) {
+    suspend fun deleteReview(kind: String, id: Long, reviewId: String) {
         authed("DELETE", "/${kind}s/$id/reviews/$reviewId")
     }
 
-    private fun parseReview(o: JSONObject) =
-        Review(o.getLong("review_id"), o.getString("user_id"), o.getInt("score"), o.str("comment"), o.strings("images"), o.getString("created_at"))
+    private fun parseReview(o: JSONObject): Review {
+        val author = o.optJSONObject("author")
+        return Review(
+            o.getString("review_id"), o.getString("user_id"), author?.getString("username"), author?.str("avatar_url"),
+            o.getInt("score"), o.str("comment"), o.strings("images"), o.getString("created_at"),
+            o.counts(), o.optInt("reaction_count"), o.str("my_reaction"), o.optJSONArray("replies")?.objects()?.map(::parseComment).orEmpty(),
+        )
+    }
+
+    // ---------- bài đăng (chồng thẻ kiểu Tinder) ----------
+
+    /** Đã đăng nhập thì gửi kèm token để server trả my_reaction */
+    private suspend fun asViewer(path: String): Any? = if (Local.session != null) authed("GET", path) else req("GET", path)
+
+    /** Mới nhất trước */
+    suspend fun posts(page: Int, size: Int = 10): Page<Post> {
+        val o = asViewer("/posts?page=$page&size=$size") as JSONObject
+        return Page(o.getJSONArray("items").objects().map(::parsePost), o.getInt("total"))
+    }
+
+    suspend fun post(id: String): Post = parsePost(asViewer("/posts/$id") as JSONObject)
+
+    /** images: 1-10 link từ POST /uploads, ảnh đầu là ảnh bìa của thẻ */
+    suspend fun createPost(caption: String, images: List<String>): Post =
+        parsePost(authed("POST", "/posts", JSONObject().put("caption", caption.trim()).put("image_urls", JSONArray(images))) as JSONObject)
+
+    suspend fun deletePost(id: String) {
+        authed("DELETE", "/posts/$id")
+    }
+
+    /** type: like, love, haha, wow, sad, angry; null là bỏ react. Trả bài với số react mới */
+    suspend fun react(id: String, type: String?): Post {
+        if (type != null) return parsePost(authed("PUT", "/posts/$id/reaction", JSONObject().put("type", type)) as JSONObject)
+        authed("DELETE", "/posts/$id/reaction")
+        return post(id)
+    }
+
+    /** Trang bình luận (mới nhất trước), mỗi bình luận kèm các trả lời (1 lớp, cũ trước) */
+    suspend fun comments(postId: String, page: Int): Page<Comment> {
+        val o = asViewer("/posts/$postId/comments?page=$page&size=30") as JSONObject
+        return Page(o.getJSONArray("items").objects().map(::parseComment), o.getInt("total"))
+    }
+
+    /** Bình luận / trả lời: POST vào [path] (vd "/posts/1/comments", "<mục cha>/replies"); edit thì PUT [path] của mục cần sửa */
+    suspend fun saveText(path: String, content: String, images: List<String>, edit: Boolean = false) {
+        authed(if (edit) "PUT" else "POST", path, JSONObject().put("content", content.trim()).put("image_urls", JSONArray(images)))
+    }
+
+    /** Xoá bình luận (kèm các trả lời) hoặc 1 trả lời */
+    suspend fun delete(path: String) {
+        authed("DELETE", path)
+    }
+
+    /** React bình luận, trả lời hoặc đánh giá ở [path]; type: like, love, haha, wow, sad, angry, null là bỏ react */
+    suspend fun reactAt(path: String, type: String?) {
+        if (type == null) authed("DELETE", "$path/reaction") else authed("PUT", "$path/reaction", JSONObject().put("type", type))
+    }
+
+    private fun parsePost(o: JSONObject): Post {
+        val author = o.optJSONObject("author")
+        val counts = o.getJSONObject("reactions")
+        return Post(
+            o.getString("post_id"), o.getString("user_id"), author?.getString("username"), author?.str("avatar_url"),
+            o.str("caption"), o.strings("images"), counts.keys().asSequence().associateWith(counts::getInt),
+            o.getInt("reaction_count"), o.str("my_reaction"), o.getInt("comment_count"), o.getString("created_at"),
+        )
+    }
+
+    private fun parseComment(o: JSONObject): Comment {
+        val author = o.optJSONObject("author")
+        return Comment(
+            o.getString("comment_id"), o.getString("user_id"), author?.getString("username"), author?.str("avatar_url"),
+            o.str("content"), o.strings("images"), o.getString("created_at"),
+            o.counts(), o.optInt("reaction_count"), o.str("my_reaction"),
+            o.optJSONArray("replies")?.objects()?.map(::parseComment).orEmpty(),
+        )
+    }
 
     suspend fun favorites(kind: String): List<Saved> {
         val rows = allPages { page ->
@@ -331,32 +419,62 @@ object Api {
 
 /** Lấy catalog từ GET /foods; không crawl menu trong trang chủ hoặc tìm kiếm. */
 object FoodIndex {
-    private val lock = Mutex()
-    @Volatile private var cache: Catalog? = null
-
-    fun invalidate() {
-        cache = null
-    }
-
-    suspend fun get(refresh: Boolean = false): Catalog {
-        lock.withLock {
-            if (!refresh) cache?.let { return it }
-            return coroutineScope {
-                val stores = async { allPages { Api.stores("", it, 30) } }
-                val foods = async { allPages { Api.foods("", it) } }
-                Catalog(stores.await(), foods.await().map { FoodHit(it.id, it.name, emptyList(), offersLoaded = false) })
-            }.also { cache = it }
+    // is_open, giờ, tên, ảnh quán đổi theo thời điểm gọi API: chỉ giữ 1 phút để thẻ quán ở Khám phá / Món không bị cũ
+    private val catalog = Expiring(60_000, SystemClock::elapsedRealtime) {
+        coroutineScope {
+            val stores = async { allPages { Api.stores("", it, 30) } }
+            val foods = async { allPages { Api.foods("", it) } }
+            Catalog(stores.await(), foods.await().map { FoodHit(it.id, it.name, emptyList(), offersLoaded = false) })
         }
     }
+
+    val stale get() = catalog.stale
+
+    fun invalidate() = catalog.invalidate()
+
+    suspend fun get(refresh: Boolean = false): Catalog = catalog.get(refresh)
 
     /** Server chưa có GET /foods/:id/stores; lấy menu khi người dùng cần giá/quán bán. */
     suspend fun offers(id: Long): FoodHit? {
         val stores = get().stores
-        val gate = Semaphore(6)
-        val menus = coroutineScope {
-            stores.map { s -> async { gate.withPermit { s to Api.menu(s.id).filter { it.foodId == id } } } }.awaitAll()
-        }
+        val menus = menusWith(id, stores, Api::menu)
+        if (menus.size < stores.size) invalidate() // có quán vừa bị xoá: lần sau tải lại danh sách quán
         return groupOffers(menus).firstOrNull()
+    }
+}
+
+/** Giữ kết quả [load] tối đa [maxAgeMs] ([now] tính bằng ms); refresh hoặc invalidate() thì tải lại */
+internal class Expiring<T : Any>(private val maxAgeMs: Long, private val now: () -> Long, private val load: suspend () -> T) {
+    private val lock = Mutex()
+    @Volatile private var value: T? = null
+    @Volatile private var loadedAt = 0L
+
+    val stale: Boolean get() = value == null || now() - loadedAt >= maxAgeMs
+
+    fun invalidate() {
+        value = null
+    }
+
+    suspend fun get(refresh: Boolean = false): T = lock.withLock {
+        value?.takeIf { !refresh && now() - loadedAt < maxAgeMs } ?: load().also { value = it; loadedAt = now() }
+    }
+}
+
+/** Menu món [foodId] ở từng quán; quán đã bị xoá (404) thì bỏ qua thay vì làm hỏng cả trang món */
+internal suspend fun menusWith(foodId: Long, stores: List<Store>, menu: suspend (Long) -> List<MenuItem>): List<Pair<Store, List<MenuItem>>> {
+    val gate = Semaphore(6)
+    return coroutineScope {
+        stores.map { s ->
+            async {
+                gate.withPermit {
+                    try {
+                        s to menu(s.id).filter { it.foodId == foodId }
+                    } catch (e: ApiException) {
+                        if (e.status == 404) null else throw e
+                    }
+                }
+            }
+        }.awaitAll().filterNotNull()
     }
 }
 
@@ -371,6 +489,10 @@ internal suspend fun <T> allPages(fetch: suspend (Int) -> Page<T>): List<T> {
 }
 
 private fun JSONObject.str(key: String): String? = if (isNull(key)) null else getString(key)
+
+/** "reactions": {"love": 3} -> số lượt theo loại; thiếu thì rỗng */
+private fun JSONObject.counts(): Map<String, Int> =
+    optJSONObject("reactions")?.let { c -> c.keys().asSequence().associateWith(c::getInt) }.orEmpty()
 
 private fun JSONObject.strings(key: String): List<String> =
     optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
