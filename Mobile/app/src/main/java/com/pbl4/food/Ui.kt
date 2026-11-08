@@ -5,6 +5,8 @@ package com.pbl4.food
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.provider.Settings
 import android.util.LruCache
@@ -220,6 +222,10 @@ val QrScanIcon = icon(
     "QrScan",
     "M9.5,6.5v3h-3v-3H9.5M11,5H5v6h6V5L11,5zM9.5,14.5v3h-3v-3H9.5M11,13H5v6h6V13L11,13zM17.5,6.5v3h-3v-3H17.5M19,5h-6v6h6V5L19,5zM13,13h1.5v1.5H13V13zM14.5,14.5H16V16h-1.5V14.5zM16,13h1.5v1.5H16V13zM13,16h1.5v1.5H13V16zM14.5,17.5H16V19h-1.5V17.5zM16,16h1.5v1.5H16V16zM17.5,14.5H19V16h-1.5V14.5zM17.5,17.5H19V19h-1.5V17.5zM22,7h-2V4h-3V2h5V7zM22,22v-5h-2v3h-3v2H22zM2,22h5v-2H4v-3H2V22zM2,2v5h2V4h3V2H2z",
 )
+val CameraIcon = icon(
+    "PhotoCamera",
+    "M9,2L7.17,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2h-3.17L15,2H9zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM8.8,12a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0z",
+)
 val HistoryIcon = icon(
     "History",
     "M13,3c-4.97,0 -9,4.03 -9,9L1,12l3.89,3.89 0.07,0.14L9,12L6,12c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7c-1.93,0 -3.68,-0.79 -4.94,-2.06l-1.42,1.42C8.27,19.99 10.51,21 13,21c4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9zM12,8v5l4.28,2.54 0.72,-1.21 -3.5,-2.08L13.5,8L12,8z",
@@ -423,10 +429,22 @@ fun ImagePicker(urls: List<String>, onChange: (List<String>) -> Unit, max: Int, 
     return uploading
 }
 
-/** Ảnh chọn từ máy -> JPEG nhỏ gọn để tải lên (server giới hạn 5MB) */
-// ponytail: BitmapFactory bỏ qua EXIF xoay ảnh; dùng ImageDecoder (API 28+) nếu ảnh chụp bị xoay ngang
+/** Ảnh chọn từ máy / vừa chụp -> JPEG nhỏ gọn, đúng chiều, để tải lên (server giới hạn 5MB) */
 fun toJpeg(bytes: ByteArray, maxSide: Int): ByteArray? = downscale(bytes, maxSide)?.let { b ->
-    ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+    ByteArrayOutputStream().also { upright(b, bytes).compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+}
+
+/** BitmapFactory bỏ qua EXIF: ảnh camera chụp dọc thường lưu nằm ngang kèm cờ xoay, xoay lại theo cờ đó */
+// ponytail: bỏ qua cờ lật gương (EXIF FLIP/TRANSPOSE, hiếm gặp)
+private fun upright(b: Bitmap, bytes: ByteArray): Bitmap {
+    val orientation = runCatching { ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0) }.getOrDefault(0)
+    val degrees = when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> return b
+    }
+    return Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees) }, true)
 }
 
 private fun downscale(bytes: ByteArray, maxSide: Int): Bitmap? {

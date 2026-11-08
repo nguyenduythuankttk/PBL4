@@ -9,7 +9,11 @@ import (
 )
 
 func registerDevice(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
-	h := device.NewHandler(device.NewService(device.NewRepository(db)))
+	svc := device.NewService(device.NewRepository(db))
+	h := device.NewHandler(svc)
+
+	// ESP32 xác thực bằng X-Device-Key, không phải JWT (giống /devices/scans)
+	api.POST("/devices/heartbeat", device.RequireKey(svc), requireActiveUser(db), h.Heartbeat)
 
 	managed := admin.Group("/devices", requireActiveUser(db))
 	managed.POST("", h.AdminCreate)

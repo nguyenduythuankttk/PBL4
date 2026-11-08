@@ -1,6 +1,7 @@
 package com.pbl4.food
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -79,10 +80,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -212,6 +220,33 @@ private fun App() {
             Local.notify(e.message)
         }
     }
+    // PHONE_CAMERA_TEST: chụp bằng app camera của máy (app không khai báo quyền CAMERA nên không phải xin),
+    // ảnh ghi vào cache/camera qua FileProvider rồi gửi POST /scans như ảnh tải lên
+    val photoFile = remember { File(context.cacheDir, "camera/scan.jpg") }
+    val photoUri = remember { FileProvider.getUriForFile(context, "${context.packageName}.files", photoFile) }
+    var recognizing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (!ok || recognizing) return@rememberLauncherForActivityResult
+        recognizing = true
+        scope.launch {
+            try { recognizePhoto(context, photoUri, nav) } finally { recognizing = false }
+        }
+    }
+    val shootPhoto = {
+        when {
+            recognizing -> Unit
+            Local.session == null -> {
+                nav.go("login")
+                Local.notify("Đăng nhập để nhận diện món nhé.")
+            }
+            else -> {
+                photoFile.parentFile?.mkdirs()
+                photoFile.delete() // app camera trả OK mà không ghi ảnh thì đọc lỗi, không gửi lại ảnh cũ
+                try { takePhoto.launch(photoUri) } catch (_: ActivityNotFoundException) { Local.notify("Máy không có app camera.") }
+            }
+        }
+    }
     val scanCamera = {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         GmsBarcodeScanning.getClient(context, options).startScan()
@@ -240,7 +275,7 @@ private fun App() {
                     tonalElevation = 0.dp,
                 ) {
                     tabs.forEachIndexed { i, t ->
-                        if (i == tabs.size / 2) ScanButton(scanCamera)
+                        if (i == tabs.size / 2) ScanButton(recognizing, if (PHONE_CAMERA_TEST) shootPhoto else scanCamera)
                         val selected = nav.root == t.route
                         NavigationBarItem(
                             selected = selected,
@@ -303,9 +338,18 @@ private fun App() {
 
 private const val DEVICE_QR = "pbl4://devices/join?code=" // server: device.qrPrefix
 
-/** Nút quét QR to ở giữa thanh điều hướng (màn quét do Google Play services cung cấp, không cần quyền camera) */
+/**
+ * Demo tạm: nút giữa chụp bằng camera điện thoại để nhận diện món thay cho quét QR kết nối ESP32-CAM.
+ * Đổi về false là nút giữa quét QR như cũ (xem trực tiếp ESP vẫn ở màn Camera nhận diện).
+ */
+const val PHONE_CAMERA_TEST = true
+
+/**
+ * Nút to ở giữa thanh điều hướng: quét QR kết nối camera ESP32 (màn quét của Google Play services),
+ * hoặc PHONE_CAMERA_TEST thì chụp bằng app camera của máy. Cả hai đều không cần quyền camera.
+ */
 @Composable
-private fun RowScope.ScanButton(onClick: () -> Unit) = Box(Modifier.weight(1f).align(Alignment.CenterVertically), Alignment.Center) {
+private fun RowScope.ScanButton(busy: Boolean, onClick: () -> Unit) = Box(Modifier.weight(1f).align(Alignment.CenterVertically), Alignment.Center) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { MutableInteractionSource() }
@@ -326,7 +370,14 @@ private fun RowScope.ScanButton(onClick: () -> Unit) = Box(Modifier.weight(1f).a
             .background(Brush.linearGradient(listOf(c.primary, lerp(c.primary, c.inversePrimary, 0.28f))), shape),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(QrScanIcon, "Quét QR kết nối camera", Modifier.size(32.dp), tint = c.onPrimary)
+            when {
+                busy -> CircularProgressIndicator(
+                    Modifier.size(28.dp).semantics { contentDescription = "Đang nhận diện món" },
+                    color = c.onPrimary, strokeWidth = 3.dp,
+                )
+                PHONE_CAMERA_TEST -> Icon(CameraIcon, "Chụp món để nhận diện", Modifier.size(32.dp), tint = c.onPrimary)
+                else -> Icon(QrScanIcon, "Quét QR kết nối camera", Modifier.size(32.dp), tint = c.onPrimary)
+            }
         }
     }
 }
@@ -344,6 +395,7 @@ private fun Screen(route: String, nav: Nav) {
         "profile" -> ProfileScreen(nav)
         "history" -> HistoryScreen(nav)
         "scans" -> ScansScreen(nav)
+        "live" -> LiveCameraScreen(nav, arg.toLong())
         "suggest" -> SuggestStoreScreen(nav)
         "login" -> AuthScreen(nav, register = false)
         "register" -> AuthScreen(nav, register = true)

@@ -95,6 +95,9 @@ data class ScanGuess(val foodId: Long, val foodName: String, val confidence: Dou
 /** confirmedFoodId: món người dùng chốt là đúng (có thể không nằm trong results nếu AI đoán sai) */
 data class ScanItem(val id: Long, val imageUrl: String, val fromCamera: Boolean, val createdAt: String, val results: List<ScanGuess>, val confirmedFoodId: Long?)
 
+/** Camera ESP32 mình sở hữu (role = owner) hoặc đã quét QR tham gia (member) */
+data class Device(val id: Long, val name: String, val role: String, val lanIp: String?, val lastSeenAt: String?)
+
 /** Danh sách công khai; chỉ tải giá/quán bán khi mở chi tiết món. */
 data class Catalog(val stores: List<Store>, val foods: List<FoodHit>)
 

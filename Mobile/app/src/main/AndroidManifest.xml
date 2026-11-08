@@ -17,6 +17,16 @@
         android:usesCleartextTraffic="true">
         <!-- tải sẵn màn quét QR của Google Play services lúc cài app (nút "Kết nối camera") -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+        <!-- PHONE_CAMERA_TEST: app camera của máy ghi ảnh vừa chụp vào cache/camera (MainActivity) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"

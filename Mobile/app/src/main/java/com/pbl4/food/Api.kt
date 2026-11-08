@@ -47,7 +47,11 @@ object Api {
         "reply not found" to "Trả lời không còn nữa hoặc bạn không có quyền sửa trả lời này.",
         "review not found" to "Đánh giá không còn nữa.",
         "provide content or image_urls" to "Viết vài chữ hoặc thêm ảnh nhé.",
+        "AI service unavailable" to "AI nhận diện đang tắt, thử lại sau nhé.",
     )
+
+    /** Câu tiếng Việt cho mã lỗi server (dùng cả cho lỗi ESP32 chuyển lại từ server) */
+    internal fun messageFor(raw: String): String? = messages[raw]
 
     private fun errorMessage(code: Int, body: String): String {
         val raw = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
@@ -193,15 +197,31 @@ object Api {
     suspend fun joinDevice(qr: String): String =
         (authed("POST", "/devices/join", JSONObject().put("code", qr)) as JSONObject).getString("name")
 
+    /** GET /devices: camera mình sở hữu + được chia sẻ; lan_ip do ESP32 báo qua heartbeat (null nếu chưa báo) */
+    suspend fun devices(): List<Device> = (authed("GET", "/devices") as JSONArray).objects().map { parseDevice(it) }
+
+    /** GET /devices/:id: người ngoài nhận 404 */
+    suspend fun device(id: Long): Device = parseDevice(authed("GET", "/devices/$id") as JSONObject)
+
+    private fun parseDevice(o: JSONObject) = Device(
+        o.getLong("device_id"), o.getString("name"), o.getString("role"),
+        if (o.isNull("lan_ip")) null else o.getString("lan_ip"),
+        if (o.isNull("last_seen_at")) null else o.getString("last_seen_at"),
+    )
+
     /** GET /scans: ảnh camera của mình + camera được chia sẻ (từ lúc tham gia), mới nhất trước */
     // ponytail: chỉ 50 ảnh mới nhất; cần xem cũ hơn thì phân trang như StorePager
-    suspend fun scans(): List<ScanItem> = (authed("GET", "/scans?size=50") as JSONObject).getJSONArray("items").objects().map { o ->
-        ScanItem(
-            o.getLong("scan_id"), o.getString("image_url"), o.getString("source") == "ESP32", o.getString("created_at"),
-            o.getJSONArray("results").objects().map { ScanGuess(it.getLong("food_id"), it.getString("food_name"), it.getDouble("confidence")) },
-            if (o.isNull("confirmed_food_id")) null else o.getLong("confirmed_food_id"),
-        )
-    }
+    suspend fun scans(): List<ScanItem> = (authed("GET", "/scans?size=50") as JSONObject).getJSONArray("items").objects().map { parseScan(it) }
+
+    /** POST /scans: ảnh trong máy, server lưu ảnh rồi gửi qua AI, trả scan kèm các món AI đoán (cao nhất trước) */
+    suspend fun scanPhoto(jpeg: ByteArray): ScanItem = parseScan(authed("POST", "/scans", image = jpeg) as JSONObject)
+
+    // Esp.capture dùng lại: ESP trả nguyên JSON scan mà server trả cho nó
+    internal fun parseScan(o: JSONObject) = ScanItem(
+        o.getLong("scan_id"), o.getString("image_url"), o.getString("source") == "ESP32", o.getString("created_at"),
+        o.getJSONArray("results").objects().map { ScanGuess(it.getLong("food_id"), it.getString("food_name"), it.getDouble("confidence")) },
+        if (o.isNull("confirmed_food_id")) null else o.getLong("confirmed_food_id"),
+    )
 
     /** POST /scans/:id/confirm: chốt món đúng (chọn món khác nếu AI đoán sai), thành viên camera chia sẻ ai sửa sau thì ghi đè */
     suspend fun confirmScan(scanId: Long, foodId: Long) {

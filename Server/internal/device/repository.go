@@ -104,6 +104,11 @@ func (r *Repository) Touch(id uint) error {
 		UpdateColumn("last_seen_at", time.Now()).Error
 }
 
+func (r *Repository) SetLanIP(id uint, ip string) error {
+	return r.db.Model(&Device{}).Where("device_id = ?", id).
+		UpdateColumn("lan_ip", ip).Error
+}
+
 // ---------- thành viên ----------
 
 func (r *Repository) IsMember(deviceID uint, userID uuid.UUID) (bool, error) {

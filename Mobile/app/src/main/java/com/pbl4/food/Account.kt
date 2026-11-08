@@ -2,6 +2,7 @@
 
 package com.pbl4.food
 
+import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
 import android.util.Patterns
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +48,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -158,7 +162,7 @@ fun AccountScreen(nav: Nav) {
             item { NavRow(Icons.Filled.Favorite, "Yêu thích", "${Local.favorites.size} mục đã lưu") { nav.go("favorites") } }
             item { NavRow(Icons.Filled.Add, "Đề nghị thêm quán", "Giới thiệu quán bạn biết") { nav.go("suggest") } }
             if (session != null) {
-                item { NavRow(QrScanIcon, "Camera nhận diện", "Món camera ESP32 đã chụp và nhận diện") { nav.go("scans") } }
+                item { NavRow(QrScanIcon, "Camera nhận diện", "Nhận diện món từ camera ESP32 hoặc ảnh tải lên") { nav.go("scans") } }
                 item { NavRow(EditIcon, "Chỉnh sửa hồ sơ", "Tên, email, số điện thoại và ảnh đại diện") { nav.go("profile") } }
                 item {
                     OutlinedButton(
@@ -954,10 +958,35 @@ fun HistoryScreen(nav: Nav) {
 
 // ================= Camera nhận diện =================
 
-/** Ảnh camera ESP32 chụp (nút trên camera), server đã gửi qua AI. Chạm vào món để xem chi tiết. */
+/**
+ * Ảnh trong máy hoặc vừa chụp -> POST /scans. AI chắc từ 50% (ngưỡng của model) thì mở luôn trang món để xem quán bán,
+ * chưa chắc thì về danh sách Camera nhận diện để người dùng xem gợi ý và chọn món đúng
+ */
+suspend fun recognizePhoto(context: Context, uri: Uri, nav: Nav) {
+    try {
+        val top = Api.scanPhoto(readJpeg(context, uri, 1280)).results.firstOrNull()
+        if (top != null && top.confidence >= 0.5) {
+            Local.notify("Nhận ra ${top.foodName} (${(top.confidence * 100).toInt()}%), đây là các quán đang bán.")
+            return nav.go("food/${top.foodId}")
+        }
+        Local.notify(
+            if (top == null) "Không nhận ra món nào, chọn món đúng giúp mình nhé."
+            else "AI chưa chắc lắm (${(top.confidence * 100).toInt()}%), xem gợi ý rồi chọn món đúng nhé.",
+        )
+        if (nav.current != "scans") nav.go("scans")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Local.notify(errorText(e))
+    }
+}
+
+/** Ảnh camera ESP32 chụp (nút trên camera) hoặc ảnh tải lên từ máy, server đã gửi qua AI. Chạm vào món để xem quán bán. */
 @Composable
 fun ScansScreen(nav: Nav) {
     val data = rememberLoader(Local.sessionGeneration) { Api.scans() }
+    // camera mình sở hữu hoặc đã quét QR: chạm để xem trực tiếp và chụp (điện thoại cùng WiFi với camera)
+    val cameras = rememberLoader(Local.sessionGeneration) { Api.devices() }
     // Camera chốt món liên tục (PA 1a) nên tự tải lại mỗi 3 giây, chỉ khi app đang mở trên màn hình
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(data, lifecycle) {
@@ -965,6 +994,7 @@ fun ScansScreen(nav: Nav) {
             while (true) {
                 delay(3_000)
                 if (data.state != Load.Loading && !data.refreshing) data.load(refresh = true)
+                if (cameras.state != Load.Loading && !cameras.refreshing) cameras.load(refresh = true) // chấm bật/tắt
             }
         }
     }
@@ -992,19 +1022,51 @@ fun ScansScreen(nav: Nav) {
             }
         }
     }
-    Scaffold(topBar = {
-        BackBar("Camera nhận diện", nav::back) {
-            TextButton(enabled = !data.refreshing, onClick = { data.load(refresh = true) }) { Text("Tải lại") }
+    val context = LocalContext.current
+    var uploading by remember { mutableStateOf(false) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null || uploading) return@rememberLauncherForActivityResult
+        uploading = true
+        scope.launch {
+            try {
+                recognizePhoto(context, uri, nav)
+                data.load(refresh = true)
+            } finally {
+                uploading = false
+            }
         }
-    }) { pad ->
+    }
+    // LazyColumn có key giữ nguyên thẻ đang ở trên cùng khi có scan mới chèn lên đầu (ảnh vừa tải, camera vừa chụp),
+    // nên thẻ mới nằm khuất phía trên: đang xem ở đầu danh sách thì cuộn lên cho thấy nó
+    val listState = rememberLazyListState()
+    val newest = (data.state as? Load.Ok)?.data?.firstOrNull()?.id
+    LaunchedEffect(newest) { if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0) }
+    Scaffold(
+        topBar = {
+            BackBar("Camera nhận diện", nav::back) {
+                TextButton(enabled = !data.refreshing, onClick = { data.load(refresh = true) }) { Text("Tải lại") }
+            }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { if (!uploading) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                icon = { if (uploading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Add, null) },
+                text = { Text(if (uploading) "Đang nhận diện…" else "Tải ảnh lên") },
+            )
+        },
+    ) { pad ->
         when (val s = data.state) {
             Load.Loading -> Loading(Modifier.fillMaxSize().padding(pad))
             is Load.Err -> ErrorState(s.message, Modifier.padding(pad)) { data.load() }
-            is Load.Ok -> LazyColumn(Modifier.fillMaxSize().padding(pad)) {
+            // chừa chỗ dưới cùng để nút "Tải ảnh lên" không che thẻ cuối
+            is Load.Ok -> LazyColumn(Modifier.fillMaxSize().padding(pad), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
+                val devices = (cameras.state as? Load.Ok)?.data.orEmpty()
+                if (devices.isNotEmpty()) item(key = "cameras") { CameraChips(devices) { nav.go("live/$it") } }
                 if (s.data.isEmpty()) item {
                     EmptyState(
                         QrScanIcon, "Chưa có ảnh nào",
-                        "Quét QR của chủ camera để kết nối, rồi nhấn nút chụp trên camera. Món nhận diện được sẽ hiện ở đây.",
+                        if (PHONE_CAMERA_TEST) "Bấm nút chụp ở giữa thanh dưới để chụp món, hoặc Tải ảnh lên từ ảnh trong máy."
+                        else "Bấm Tải ảnh lên để nhận diện món từ ảnh trong máy, hoặc quét QR của chủ camera rồi nhấn nút chụp trên camera.",
                     )
                 }
                 items(s.data, key = { it.id }) { scan ->
@@ -1018,6 +1080,25 @@ fun ScansScreen(nav: Nav) {
     }
     picking?.let { scan ->
         FoodPickerSheet(scan, catalog, busy = saving == scan.id, onDismiss = { picking = null }) { confirm(scan, it) { picking = null } }
+    }
+}
+
+/** Camera mình sở hữu hoặc đã quét QR; chấm màu chính = ESP gửi heartbeat trong 3 phút gần đây */
+@Composable
+private fun CameraChips(cameras: List<Device>, onOpen: (Long) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp)) {
+        Text("Xem trực tiếp", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            cameras.forEach { d ->
+                val online = Esp.isOnline(d.lastSeenAt)
+                AssistChip(
+                    onClick = { onOpen(d.id) },
+                    label = { Text(d.name + if (online) "" else " · tắt", maxLines = 1) },
+                    leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(if (online) c.primary else c.outline)) },
+                )
+            }
+        }
     }
 }
 
