@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
+	"net"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -28,6 +29,7 @@ var (
 	ErrOwnerCannotLeave = errors.New("owner cannot leave the device, delete it instead")
 	ErrInvalidDetails   = errors.New("device name must contain 1 to 100 characters")
 	ErrInvalidLocation  = errors.New("provide both latitude (-90 to 90) and longitude (-180 to 180)")
+	ErrInvalidLanIP     = errors.New("invalid lan ip")
 )
 
 type Service struct {
@@ -64,6 +66,7 @@ func toResponse(d *Device, userID uuid.UUID) Response {
 		OwnerID:    d.OwnerID,
 		Role:       role,
 		LastSeenAt: d.LastSeenAt,
+		LanIP:      d.LanIP,
 		CreatedAt:  d.CreatedAt,
 	}
 }
@@ -294,4 +297,14 @@ func (s *Service) Authenticate(key string) (*Device, error) {
 		return nil, err
 	}
 	return d, nil
+}
+
+// Heartbeat lưu IPv4 nội bộ ESP32 báo lên (10.x, 172.16-31.x, 192.168.x). App chỉ mở URL dựng từ IP này,
+// nên không nhận IP công cộng, IPv6 hay chuỗi có cổng/đường dẫn.
+func (s *Service) Heartbeat(deviceID uint, ip string) error {
+	parsed := net.ParseIP(strings.TrimSpace(ip))
+	if parsed == nil || parsed.To4() == nil || !parsed.IsPrivate() {
+		return ErrInvalidLanIP
+	}
+	return s.repo.SetLanIP(deviceID, parsed.To4().String())
 }

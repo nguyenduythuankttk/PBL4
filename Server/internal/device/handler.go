@@ -41,7 +41,8 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrInvalidKey):
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrInvalidShareCode), errors.Is(err, ErrOwnerCannotLeave), errors.Is(err, ErrInvalidDetails), errors.Is(err, ErrInvalidLocation):
+	case errors.Is(err, ErrInvalidShareCode), errors.Is(err, ErrOwnerCannotLeave), errors.Is(err, ErrInvalidDetails), errors.Is(err, ErrInvalidLocation),
+		errors.Is(err, ErrInvalidLanIP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		log.Printf("device: %v", err)
@@ -69,6 +70,20 @@ func RequireKey(svc *Service) gin.HandlerFunc {
 // CurrentDeviceID đọc device id do RequireKey gắn vào (dùng ở module scan)
 func CurrentDeviceID(c *gin.Context) uint {
 	return c.GetUint(ContextDeviceID)
+}
+
+// POST /devices/heartbeat (X-Device-Key): ESP32 báo IP trong mạng LAN, gọi lúc khởi động và mỗi 60 giây
+func (h *Handler) Heartbeat(c *gin.Context) {
+	var req HeartbeatRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.svc.Heartbeat(CurrentDeviceID(c), req.IP); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // POST /devices

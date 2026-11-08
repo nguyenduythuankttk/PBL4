@@ -57,7 +57,13 @@ type Response struct {
 	OwnerID    uuid.UUID  `json:"owner_id"`
 	Role       string     `json:"role"` // owner | member; admin trong API quản trị
 	LastSeenAt *time.Time `json:"last_seen_at"`
+	LanIP      *string    `json:"lan_ip"` // chỉ chủ và thành viên thấy (người ngoài nhận 404)
 	CreatedAt  time.Time  `json:"created_at"`
+}
+
+// HeartbeatRequest: ESP32 báo IPv4 trong mạng LAN của nó
+type HeartbeatRequest struct {
+	IP string `json:"ip" binding:"required"`
 }
 
 // CreatedResponse chỉ trả 1 lần lúc tạo: chủ thiết bị nạp DeviceKey vào firmware ESP32.

@@ -20,9 +20,11 @@ type Device struct {
 	ShareCodeHash  *string `gorm:"type:char(64);uniqueIndex"`
 	ShareExpiresAt *time.Time
 	LastSeenAt     *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	Members        []DeviceMember `gorm:"foreignKey:DeviceID;references:DeviceID;constraint:OnDelete:CASCADE"`
+	// IPv4 trong mạng LAN do ESP32 báo qua heartbeat; app cùng WiFi mở thẳng http://<LanIP>:81/stream
+	LanIP     *string `gorm:"type:varchar(15)"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Members   []DeviceMember `gorm:"foreignKey:DeviceID;references:DeviceID;constraint:OnDelete:CASCADE"`
 }
 
 // DeviceMember là user được chia sẻ thiết bị (đã quét QR). Chủ thiết bị không nằm trong bảng này.
