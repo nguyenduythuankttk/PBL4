@@ -2,14 +2,16 @@ package user
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 )
 
-// Cùng chuỗi với lỗi đăng ký (auth) để app hiện đúng thông báo
 var (
-	ErrEmailTaken = errors.New("email already in use")
-	ErrPhoneTaken = errors.New("phone already in use")
+	ErrPhoneTaken = errors.New("phone already in use") // cùng chuỗi với lỗi đăng ký (auth) để app hiện đúng thông báo
+	// Email chỉ được xác thực lúc đăng ký (OTP) hoặc qua Google/Facebook. Cho đổi tự do thì kẻ xấu đổi email
+	// tài khoản mình thành email nạn nhân, nạn nhân đăng nhập Google sẽ bị gắn vào tài khoản kẻ xấu.
+	ErrEmailLocked = errors.New("email cannot be changed")
 )
 
 type Service struct {
@@ -54,13 +56,9 @@ func (s *Service) UpdateMe(id uuid.UUID, req UpdateRequest) (*Profile, error) {
 	if req.Username != nil {
 		u.UserName = *req.Username
 	}
-	if req.Email != nil {
-		if taken, err := s.repo.EmailTaken(*req.Email, id); err != nil {
-			return nil, err
-		} else if taken {
-			return nil, ErrEmailTaken
-		}
-		u.Email = *req.Email
+	// app và web gửi lại email hiện tại mỗi lần lưu hồ sơ: chỉ chặn khi email khác đi
+	if req.Email != nil && !strings.EqualFold(strings.TrimSpace(*req.Email), u.Email) {
+		return nil, ErrEmailLocked
 	}
 	if req.Phone != nil {
 		if taken, err := s.repo.PhoneTaken(*req.Phone, id); err != nil {

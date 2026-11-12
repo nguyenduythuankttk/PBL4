@@ -1,7 +1,7 @@
 import { Mail, Phone, ShieldCheck } from 'lucide'
 import { api, errorMessage, imageFilesError, imageForm } from '../shared/api.js'
 import { initAdmin, showUser } from '../shared/layout.js'
-import { E164_RE, EMAIL_RE, alertBox, avatar, badge, formValues, h, icon, render, setBusy, showError, showFieldErrors, toast, trackDirty } from '../shared/ui.js'
+import { E164_RE, alertBox, avatar, badge, formValues, h, icon, render, setBusy, showError, showFieldErrors, toast, trackDirty } from '../shared/ui.js'
 
 const { me } = initAdmin('profile')
 const content = document.getElementById('content')
@@ -86,14 +86,12 @@ function wireForm(profile) {
     // Khớp UpdateRequest trong Server/internal/user/dto.go
     const ok = showFieldErrors(form, {
       username: v.username.length < 3 ? 'Tên tối thiểu 3 ký tự' : v.username.length > 255 ? 'Tên tối đa 255 ký tự' : null,
-      email: !v.email ? 'Nhập email' : !EMAIL_RE.test(v.email) ? 'Email không hợp lệ' : null,
       phone: v.phone && !E164_RE.test(v.phone) ? 'Dùng định dạng quốc tế, ví dụ +84901234567' : null,
     })
     if (!ok) return
     // chỉ gửi trường đã đổi; không gửi chuỗi rỗng: backend sẽ lưu "" vào cột phone (unique) và dễ báo trùng
     const input = {}
     if (v.username !== original.username) input.username = v.username
-    if (v.email !== original.email) input.email = v.email
     if (v.phone && v.phone !== (original.phone ?? '')) input.phone = v.phone
     if (!Object.keys(input).length) return toast('Không có thay đổi nào để lưu', 'info')
 

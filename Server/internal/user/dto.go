@@ -7,7 +7,7 @@ type LoginRequest struct {
 
 type UpdateRequest struct {
 	Username  *string `json:"username"   binding:"omitempty,min=3,max=255"`
-	Email     *string `json:"email"      binding:"omitempty,email"`
+	Email     *string `json:"email"      binding:"omitempty,email"` // không đổi được, chỉ nhận lại email hiện tại
 	Phone     *string `json:"phone"      binding:"omitempty,e164"`
 	AvatarURL *string `json:"avatar_url" binding:"omitempty,url"`
 }

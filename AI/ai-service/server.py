@@ -4,8 +4,10 @@ Trả về: {"predictions": [{"label": "bun_bo_hue", "confidence": 0.92}, ...]}
 label = mã món (labels_map.to_dish_code), phải khớp cột foods.label trong database.
 
 Chạy:
-  python server.py                  # http://0.0.0.0:8001, backend đặt AI_URL=http://localhost:8001
+  python server.py                  # http://127.0.0.1:8001, backend (cùng máy) đặt AI_URL=http://localhost:8001
   python server.py --port 9000
+  python server.py --host 0.0.0.0   # chỉ khi Go chạy ở máy khác: mọi máy trong LAN gọi được /predict
+Chỉ Go gọi service này (ảnh tải lên từ app). Camera ESP32 đi qua demo_web.py, không qua đây.
 Cổng 8000 đã dành cho web admin (Vite) nên mặc định dùng 8001.
 """
 import argparse
@@ -66,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser(description="AI service nhận diện món cho backend Go")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 = mở cho cả mạng LAN (không có xác thực)")
     ap.add_argument("--port", type=int, default=8001)
     args = ap.parse_args()
     # mở cổng trước khi nạp model: cổng bị trùng thì báo lỗi ngay

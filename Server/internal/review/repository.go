@@ -48,16 +48,20 @@ func NewRepository(db *gorm.DB, mdb *mongo.Database, target Target) *Repository 
 	return &Repository{db: db, coll: mdb.Collection(target.collection()), target: target}
 }
 
-func (r *Repository) ensureTarget(id uint, lock bool) error {
-	var model any = &food.Food{}
-	if r.target == StoreTarget {
-		model = &store.Store{}
+// model: bảng MySQL của quán/món
+func (t Target) model() any {
+	if t == StoreTarget {
+		return &store.Store{}
 	}
+	return &food.Food{}
+}
+
+func (r *Repository) ensureTarget(id uint, lock bool) error {
 	tx := r.db
 	if lock {
 		tx = tx.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
-	return tx.Select(r.target.column()).First(model, id).Error
+	return tx.Select(r.target.column()).First(r.target.model(), id).Error
 }
 
 // owned: đánh giá thuộc quán/món này và do chính người này viết

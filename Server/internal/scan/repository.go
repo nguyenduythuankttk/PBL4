@@ -73,3 +73,24 @@ func (r *Repository) Confirm(id, foodID uint) error {
 		"confirmed_at":      time.Now(),
 	}).Error
 }
+
+// accuracyCell: số scan theo cặp (món người dùng xác nhận, món AI đoán đứng đầu).
+// Truth nil = chưa ai xác nhận; Pred nil = scan không có kết quả nào trong danh mục.
+type accuracyCell struct {
+	Truth   *uint
+	Pred    *uint
+	N       int64
+	ConfSum float64
+}
+
+func (r *Repository) accuracyCells(source SourceType) ([]accuracyCell, error) {
+	tx := r.db.Table("scans s").
+		Select("s.confirmed_food_id AS truth, r.food_id AS pred, COUNT(*) AS n, COALESCE(SUM(r.confidence), 0) AS conf_sum").
+		Joins("LEFT JOIN scan_results r ON r.scan_id = s.scan_id AND r.`rank` = 1"). // rank là từ khoá MySQL 8
+		Group("s.confirmed_food_id, r.food_id")
+	if source != "" {
+		tx = tx.Where("s.source = ?", source)
+	}
+	var cells []accuracyCell
+	return cells, tx.Scan(&cells).Error
+}

@@ -20,7 +20,8 @@ type Device struct {
 	ShareCodeHash  *string `gorm:"type:char(64);uniqueIndex"`
 	ShareExpiresAt *time.Time
 	LastSeenAt     *time.Time
-	// IPv4 trong mạng LAN do ESP32 báo qua heartbeat; app cùng WiFi mở thẳng http://<LanIP>:81/stream
+	// IPv4 trong mạng LAN do ESP32 báo qua heartbeat; chỉ AI đọc http://<LanIP>:81/stream (demo_web.py --source),
+	// app xem video qua AI và hiện IP này trong lệnh chạy AI khi chưa kết nối được
 	LanIP     *string `gorm:"type:varchar(15)"`
 	CreatedAt time.Time
 	UpdatedAt time.Time

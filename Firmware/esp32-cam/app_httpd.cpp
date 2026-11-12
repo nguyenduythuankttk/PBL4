@@ -654,16 +654,6 @@ static esp_err_t win_handler(httpd_req_t *req) {
   return httpd_resp_send(req, NULL, 0);
 }
 
-String uploadScan();  // esp32-cam.ino
-
-// GET /scan: chụp và gửi ảnh lên backend, trả lại kết quả nhận diện (thử nhanh bằng trình duyệt)
-static esp_err_t scan_handler(httpd_req_t *req) {
-  String body = uploadScan();
-  httpd_resp_set_type(req, "application/json");
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-  return httpd_resp_send(req, body.c_str(), body.length());
-}
-
 static esp_err_t index_handler(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html");
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
@@ -685,7 +675,6 @@ static esp_err_t index_handler(httpd_req_t *req) {
 void startCameraServer() {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.max_uri_handlers = 16;
-  config.stack_size = 8192;  // /scan gọi HTTPClient ngay trong task httpd, 4 KB mặc định không đủ
 
   httpd_uri_t index_uri = {
     .uri = "/",
@@ -830,8 +819,6 @@ void startCameraServer() {
 #endif
   };
 
-  httpd_uri_t scan_uri = {.uri = "/scan", .method = HTTP_GET, .handler = scan_handler, .user_ctx = NULL};
-
   ra_filter_init(&ra_filter, 20);
 
   log_i("Starting web server on port: '%u'", config.server_port);
@@ -847,7 +834,6 @@ void startCameraServer() {
     httpd_register_uri_handler(camera_httpd, &greg_uri);
     httpd_register_uri_handler(camera_httpd, &pll_uri);
     httpd_register_uri_handler(camera_httpd, &win_uri);
-    httpd_register_uri_handler(camera_httpd, &scan_uri);
   }
 
   config.server_port += 1;

@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-/** Luồng :81/stream của firmware: mỗi khung = boundary + header + đúng Content-Length byte JPEG */
+/** Luồng MJPEG (:81/stream của firmware, /video của demo_web.py): mỗi khung = boundary + header + đúng Content-Length byte JPEG */
 class MjpegReaderTest {
     private val boundary = "123456789000000000000987654321" // PART_BOUNDARY trong app_httpd.cpp
 
@@ -25,6 +25,17 @@ class MjpegReaderTest {
     @Test
     fun readsConsecutiveFramesByContentLength() {
         val reader = MjpegReader(ByteArrayInputStream(part(first) + part(second)))
+        assertArrayEquals(first, reader.nextFrame())
+        assertArrayEquals(second, reader.nextFrame())
+        assertNull(reader.nextFrame())
+    }
+
+    // /video của demo_web.py (app xem qua AI): boundary "--frame" đứng đầu khung, "\r\n" sau JPEG
+    @Test
+    fun readsAiRelayFrames() {
+        fun relay(jpeg: ByteArray) =
+            "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.size}\r\n\r\n".toByteArray() + jpeg + "\r\n".toByteArray()
+        val reader = MjpegReader(ByteArrayInputStream(relay(first) + relay(second)))
         assertArrayEquals(first, reader.nextFrame())
         assertArrayEquals(second, reader.nextFrame())
         assertNull(reader.nextFrame())

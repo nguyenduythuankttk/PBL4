@@ -12,8 +12,8 @@ import (
 	"gorm.io/gorm"
 )
 
-func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
-	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL))
+func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL), cfg.AIMinConfidence)
 	h := scan.NewHandler(svc, images)
 
 	// app: đăng nhập bằng JWT
@@ -23,7 +23,10 @@ func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images 
 	scans.GET("/:id", h.Get)
 	scans.POST("/:id/confirm", h.Confirm)
 
-	// ESP32: xác thực bằng header X-Device-Key nên nằm ngoài group /devices (group đó cần JWT)
+	// camera ESP32: demo_web.py chốt món trên luồng video rồi gửi kết quả, xác thực bằng X-Device-Key của camera
+	// nên nằm ngoài group /devices (group đó cần JWT)
 	devices := device.NewService(device.NewRepository(db))
-	api.POST("/devices/scans", device.RequireKey(devices), requireActiveUser(db), h.UploadFromDevice)
+	api.POST("/devices/recognitions", device.RequireKey(devices), requireActiveUser(db), h.Recognize)
+
+	admin.GET("/scans/accuracy", h.Accuracy)
 }

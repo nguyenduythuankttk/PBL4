@@ -15,10 +15,11 @@ func registerDevice(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config
 	// ESP32 xác thực bằng X-Device-Key, không phải JWT (giống /devices/scans)
 	api.POST("/devices/heartbeat", device.RequireKey(svc), requireActiveUser(db), h.Heartbeat)
 
-	managed := admin.Group("/devices", requireActiveUser(db))
+	managed := admin.Group("/devices")
 	managed.POST("", h.AdminCreate)
 	managed.GET("", h.AdminList)
 	managed.PATCH("/:id", h.AdminUpdate)
+	managed.POST("/:id/rotate-key", h.AdminRotateKey) // key bị lộ: key cũ hết hiệu lực ngay
 
 	devices := api.Group("/devices", middleware.RequireAuth(cfg), requireActiveUser(db))
 	devices.POST("", h.Create)

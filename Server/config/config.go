@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,6 +85,8 @@ type Config struct{
 	R2 R2Config
 	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
+	// top-1 dưới ngưỡng này thì scan trả recognized=false ("không nhận diện được"); cùng số với AI/ai-service/config.py
+	AIMinConfidence float64
 	SMTP SMTPConfig
 }
 func getENV(key,defaultValue string) string{
@@ -109,6 +112,12 @@ func getListENV(key, defaultValue string) []string{
 		}
 	}
 	return list
+}
+func getFloatENV(key string, defaultValue float64) float64{
+	if v, err := strconv.ParseFloat(os.Getenv(key), 64); err == nil {
+		return v
+	}
+	return defaultValue
 }
 func getDurationENV(key string, defaultValue time.Duration) time.Duration{
 	if value  := os.Getenv(key); value == ""{
@@ -177,6 +186,7 @@ func Load() *Config{
 			PublicURL: strings.TrimRight(getENV("UPLOAD_PUBLIC_URL", "http://localhost:8080/uploads"), "/"),
 		},
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
+		AIMinConfidence: getFloatENV("AI_MIN_CONFIDENCE", 0.6),
 		SMTP: SMTPConfig{
 			Host:     getENV("SMTP_HOST", ""),
 			Port:     getENV("SMTP_PORT", "587"),

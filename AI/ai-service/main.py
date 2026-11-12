@@ -72,11 +72,12 @@ def run_live(source, prep, clf):
             # Chỉ đoán trên khung MỚI: camera chậm thì không đếm 1 khung nhiều lần vào logic chốt
             if frame_id != last_id and now - last_infer >= interval:
                 last_id, last_infer = frame_id, now
-                top = clf.predict(prep(frame), topk=3)
-                d = decider.update(*top[0])
+                top = clf.predict(prep(frame), topk=5)
+                d = decider.update(top)
                 if d.just_confirmed:
-                    print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
-                    reporter.report(frame, *top[0])  # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi ở luồng nền
+                    conf = d.result[0][1]
+                    print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({conf:.1%}, trung bình {config.CONFIRM_FRAMES} khung)")
+                    reporter.report(frame, d.result)  # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi ở luồng nền
             draw(frame, top, d)
             cv2.imshow(WINDOW, frame)
             key = cv2.waitKey(15) & 0xFF

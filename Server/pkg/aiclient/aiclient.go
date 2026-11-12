@@ -24,7 +24,8 @@ type Client struct {
 func New(baseURL string) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
-		http:    &http.Client{Timeout: 30 * time.Second},
+		// model chạy ~40 ms/ảnh và đã nạp sẵn lúc server.py khởi động: quá 10 giây là AI treo, báo lỗi sớm
+		http: &http.Client{Timeout: 10 * time.Second},
 	}
 }
 

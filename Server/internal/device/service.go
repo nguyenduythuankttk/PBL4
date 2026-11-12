@@ -182,6 +182,26 @@ func (s *Service) UpdateByAdmin(id uint, userID uuid.UUID, req *UpdateRequest) (
 	return &res, nil
 }
 
+// RotateKey (admin) tạo device key mới, key cũ hết hiệu lực ngay (dùng khi key bị lộ).
+// Giữ nguyên thiết bị, thành viên và lịch sử scan; nạp key mới vào firmware (secrets.h) và PBL4_DEVICE_KEY của demo_web.py.
+func (s *Service) RotateKey(id uint, userID uuid.UUID) (*CreatedResponse, error) {
+	d, err := s.repo.FindByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrDeviceNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	key, err := randomHex(24)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetKeyHash(id, hashKey(key)); err != nil {
+		return nil, err
+	}
+	return &CreatedResponse{Response: adminResponse(d, userID), DeviceKey: key}, nil
+}
+
 func (s *Service) List(userID uuid.UUID) ([]Response, error) {
 	devices, err := s.repo.ListByUser(userID)
 	if err != nil {

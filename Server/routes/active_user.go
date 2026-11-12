@@ -11,7 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// A signed access token may outlive the account that created it.
+// A signed access token may outlive the account that created it, or its admin role:
+// role lấy lại từ DB để RequireRole phía sau không tin role ghi trong token.
 func requireActiveUser(db *gorm.DB) gin.HandlerFunc {
 	repo := user.NewRepository(db)
 	return func(c *gin.Context) {
@@ -20,7 +21,7 @@ func requireActiveUser(db *gorm.DB) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 			return
 		}
-		_, err := repo.FindByID(id)
+		u, err := repo.FindByID(id)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "user no longer exists"})
 			return
@@ -30,6 +31,7 @@ func requireActiveUser(db *gorm.DB) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 			return
 		}
+		c.Set(middleware.ContextRole, u.Role)
 		c.Next()
 	}
 }

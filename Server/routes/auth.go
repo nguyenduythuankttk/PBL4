@@ -1,12 +1,15 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/auth"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/oauth"
 )
 
@@ -24,9 +27,11 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 
 	a := rg.Group("/auth")
 	{
-		a.POST("/register/otp", h.SendRegisterOTP)
+		// chống dò mật khẩu / spam email OTP (mật khẩu tối thiểu chỉ 6 ký tự)
+		a.POST("/register/otp", middleware.RateLimit(5, 10*time.Minute, middleware.ByIP), h.SendRegisterOTP)
 		a.POST("/register", h.Register)
-		a.POST("/login", h.Login)
+		a.POST("/login", middleware.RateLimit(10, time.Minute, middleware.ByIP),
+			middleware.RateLimit(5, time.Minute, middleware.ByEmail), h.Login)
 		a.POST("/refresh", h.Refresh)
 		a.POST("/logout", h.Logout)
 

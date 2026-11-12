@@ -67,3 +67,21 @@ func (h *Handler) AdminUpdate(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// POST /admin/devices/:id/rotate-key: tạo key mới (trả đúng một lần), key cũ hết hiệu lực.
+func (h *Handler) AdminRotateKey(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.RotateKey(id, userID)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

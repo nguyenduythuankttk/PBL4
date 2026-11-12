@@ -657,6 +657,7 @@ private fun Field(
     trailing: (@Composable () -> Unit)? = null,
     cap: KeyboardCapitalization = KeyboardCapitalization.None,
     lines: Int = 1,
+    readOnly: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val pill = if (error != null) c.error else c.primary
@@ -666,6 +667,7 @@ private fun Field(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth().semantics { if (type != null) contentType = type },
+        readOnly = readOnly,
         interactionSource = focus,
         label = {
             Text(
@@ -714,7 +716,6 @@ fun ProfileScreen(nav: Nav) {
 @Composable
 private fun ProfileForm(nav: Nav, profile: Profile, modifier: Modifier) {
     var username by rememberSaveable { mutableStateOf(profile.username) }
-    var email by rememberSaveable { mutableStateOf(profile.email) }
     var phone by rememberSaveable { mutableStateOf(profile.phone.orEmpty()) }
     var avatar by rememberSaveable { mutableStateOf(profile.avatarUrl) }
     var errors by remember { mutableStateOf(mapOf<String, String>()) }
@@ -742,7 +743,6 @@ private fun ProfileForm(nav: Nav, profile: Profile, modifier: Modifier) {
 
     fun validate() = buildMap {
         if (username.trim().length < 3) put("username", "Tên cần ít nhất 3 ký tự.")
-        if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) put("email", "Email chưa đúng định dạng, ví dụ ten@gmail.com.")
         when {
             // backend coi phone rỗng là không đổi, chưa có cách xoá số
             phone.isBlank() && profile.phone != null -> put("phone", "Chưa xoá được số điện thoại, nhập số mới hoặc giữ số cũ.")
@@ -758,7 +758,7 @@ private fun ProfileForm(nav: Nav, profile: Profile, modifier: Modifier) {
         busy = true
         scope.launch {
             try {
-                Api.updateProfile(username.trim(), email.trim(), phone.takeIf { it.isNotBlank() }?.let(::toE164), avatar)
+                Api.updateProfile(username.trim(), phone.takeIf { it.isNotBlank() }?.let(::toE164), avatar)
                 Local.notify("Đã lưu hồ sơ.")
                 nav.back()
             } catch (e: ApiException) {
@@ -785,7 +785,8 @@ private fun ProfileForm(nav: Nav, profile: Profile, modifier: Modifier) {
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) { Text(if (uploading) "Đang tải ảnh…" else "Đổi ảnh đại diện") }
                 Field(username, { username = it }, "Tên hiển thị", errors["username"], ContentType.Username, leading = Icons.Filled.Person, cap = KeyboardCapitalization.Words)
-                Field(email, { email = it }, "Email", errors["email"], ContentType.EmailAddress, KeyboardType.Email, leading = Icons.Filled.Email)
+                // không đổi được email: đăng nhập Google/Facebook tự gắn vào tài khoản có cùng email
+                Field(profile.email, {}, "Email (không đổi được)", null, ContentType.EmailAddress, KeyboardType.Email, leading = Icons.Filled.Email, readOnly = true)
                 Field(
                     phone, { phone = it }, "Số điện thoại", errors["phone"], ContentType.PhoneNumber, KeyboardType.Phone,
                     imeAction = ImeAction.Done, onDone = ::submit, leading = Icons.Filled.Phone,
@@ -959,19 +960,20 @@ fun HistoryScreen(nav: Nav) {
 // ================= Camera nhận diện =================
 
 /**
- * Ảnh trong máy hoặc vừa chụp -> POST /scans. AI chắc từ 50% (ngưỡng của model) thì mở luôn trang món để xem quán bán,
- * chưa chắc thì về danh sách Camera nhận diện để người dùng xem gợi ý và chọn món đúng
+ * Ảnh trong máy hoặc vừa chụp -> POST /scans. Server báo recognized (món đầu đạt ngưỡng AI_MIN_CONFIDENCE, mặc định 60%)
+ * thì mở luôn trang món để xem quán bán; không thì về danh sách Camera nhận diện để người dùng xem gợi ý và chọn món đúng
  */
 suspend fun recognizePhoto(context: Context, uri: Uri, nav: Nav) {
     try {
-        val top = Api.scanPhoto(readJpeg(context, uri, 1280)).results.firstOrNull()
-        if (top != null && top.confidence >= 0.5) {
+        val scan = Api.scanPhoto(readJpeg(context, uri, 1280))
+        val top = scan.results.firstOrNull()
+        if (top != null && scan.recognized) {
             Local.notify("Nhận ra ${top.foodName} (${(top.confidence * 100).toInt()}%), đây là các quán đang bán.")
             return nav.go("food/${top.foodId}")
         }
         Local.notify(
             if (top == null) "Không nhận ra món nào, chọn món đúng giúp mình nhé."
-            else "AI chưa chắc lắm (${(top.confidence * 100).toInt()}%), xem gợi ý rồi chọn món đúng nhé.",
+            else "Không nhận diện được (AI chỉ chắc ${(top.confidence * 100).toInt()}%), xem gợi ý rồi chọn món đúng nhé.",
         )
         if (nav.current != "scans") nav.go("scans")
     } catch (e: CancellationException) {
@@ -981,11 +983,14 @@ suspend fun recognizePhoto(context: Context, uri: Uri, nav: Nav) {
     }
 }
 
-/** Ảnh camera ESP32 chụp (nút trên camera) hoặc ảnh tải lên từ máy, server đã gửi qua AI. Chạm vào món để xem quán bán. */
+/**
+ * Món camera ESP32 đã chốt (AI xem video liên tục, 6 khung liền cùng 1 món) hoặc ảnh tải lên từ máy. Chạm vào món để xem quán bán.
+ * Người dùng bấm Đúng / chọn món khác: đó là dữ liệu web admin dùng để đo độ chính xác AI từng món.
+ */
 @Composable
 fun ScansScreen(nav: Nav) {
     val data = rememberLoader(Local.sessionGeneration) { Api.scans() }
-    // camera mình sở hữu hoặc đã quét QR: chạm để xem trực tiếp và chụp (điện thoại cùng WiFi với camera)
+    // camera mình sở hữu hoặc đã quét QR: chạm để xem trực tiếp (điện thoại cùng WiFi với camera)
     val cameras = rememberLoader(Local.sessionGeneration) { Api.devices() }
     // Camera chốt món liên tục (PA 1a) nên tự tải lại mỗi 3 giây, chỉ khi app đang mở trên màn hình
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -1066,7 +1071,7 @@ fun ScansScreen(nav: Nav) {
                     EmptyState(
                         QrScanIcon, "Chưa có ảnh nào",
                         if (PHONE_CAMERA_TEST) "Bấm nút chụp ở giữa thanh dưới để chụp món, hoặc Tải ảnh lên từ ảnh trong máy."
-                        else "Bấm Tải ảnh lên để nhận diện món từ ảnh trong máy, hoặc quét QR của chủ camera rồi nhấn nút chụp trên camera.",
+                        else "Quét QR của camera bằng nút giữa thanh dưới rồi đặt món trước camera: AI tự chốt món sau 6 khung hình và gửi kết quả về đây. Hoặc Tải ảnh lên từ ảnh trong máy.",
                     )
                 }
                 items(s.data, key = { it.id }) { scan ->
@@ -1118,21 +1123,27 @@ private fun ScanRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = c.onSurfaceVariant,
                 )
-                if (scan.results.isEmpty()) Text("Không nhận ra món nào", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                if (!scan.recognized) Text(
+                    if (scan.results.isEmpty()) "Không nhận ra món nào" else "Không nhận diện được, có thể là:",
+                    Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                )
                 scan.results.take(3).forEachIndexed { i, r ->
+                    val top = i == 0 && scan.recognized
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onFood(r.foodId) }.padding(vertical = 4.dp),
                     ) {
                         Text(
                             "${r.foodName} · ${(r.confidence * 100).toInt()}%",
-                            style = if (i == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
-                            color = if (i == 0) c.primary else c.onSurface,
+                            style = if (top) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (top) FontWeight.Bold else FontWeight.Normal,
+                            color = if (top) c.primary else c.onSurface,
                         )
                         LinearProgressIndicator(
                             progress = { r.confidence.toFloat().coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(CircleShape),
-                            color = if (i == 0) c.primary else c.secondary,
+                            color = if (top) c.primary else c.secondary,
                             trackColor = c.surfaceVariant,
                         )
                     }
@@ -1153,10 +1164,10 @@ private fun ScanRow(
                         }
                         // máy hẹp: "Sai, chọn món khác" xuống dòng thay vì bị bóp thành 2 dòng chữ cạnh nút "Đúng"
                         else -> FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                            scan.results.firstOrNull()?.let { top ->
+                            scan.results.firstOrNull()?.takeIf { scan.recognized }?.let { top ->
                                 OutlinedButton(enabled = enabled, onClick = { onConfirm(top.foodId) }, shape = RoundedCornerShape(10.dp)) { Text("Đúng") }
                             }
-                            TextButton(enabled = enabled, onClick = onPick) { Text(if (scan.results.isEmpty()) "Chọn món" else "Sai, chọn món khác") }
+                            TextButton(enabled = enabled, onClick = onPick) { Text(if (scan.recognized) "Sai, chọn món khác" else "Chọn món đúng") }
                         }
                     }
                 }

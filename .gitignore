@@ -7,6 +7,9 @@ postman/environments/*.environment.json
 .agents/
 .claude
 
+# Firmware: WiFi + device key thật (mẫu: Firmware/esp32-cam/secrets.example.h)
+Firmware/esp32-cam/secrets.h
+
 # AI model (lay tu GitHub Releases / Drive)
 *.onnx
 *.pth

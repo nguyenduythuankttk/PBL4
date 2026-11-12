@@ -9,6 +9,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
+	"gorm.io/gorm"
 )
 
 // newUploader: ưu tiên R2; không có R2 mà có UPLOAD_DIR thì lưu ảnh ra thư mục local.
@@ -36,9 +37,9 @@ func newUploader(r *gin.Engine, cfg *config.Config) *upload.Uploader {
 	return nil
 }
 
-func registerUpload(api *gin.RouterGroup, cfg *config.Config, images *upload.Uploader) {
+func registerUpload(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
 	if images == nil {
 		return
 	}
-	api.POST("/uploads", middleware.RequireAuth(cfg), images.Upload)
+	api.POST("/uploads", middleware.RequireAuth(cfg), requireActiveUser(db), images.Upload)
 }

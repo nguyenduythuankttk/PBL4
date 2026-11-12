@@ -1,9 +1,11 @@
 package scan
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -13,6 +15,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
@@ -40,6 +43,8 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrAIUnavailable):
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrUnknownLabel):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 	default:
 		log.Printf("scan: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
@@ -50,14 +55,14 @@ func tooLarge(c *gin.Context) {
 	c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "image too large (max 5MB)"})
 }
 
-// create tải ảnh lên R2 rồi nhận diện + lưu; lưu lỗi thì xoá ảnh vừa tải để không mồ côi trên R2
-func (h *Handler) create(c *gin.Context, in CreateInput) {
+// store tải ảnh lên R2 rồi lưu scan; lưu lỗi thì xoá ảnh vừa tải để không mồ côi trên R2
+func (h *Handler) store(c *gin.Context, in CreateInput, save func(CreateInput) (*Response, error)) {
 	url, ok := h.images.PutBytes(c, in.Image)
 	if !ok {
 		return
 	}
 	in.ImageURL = url
-	res, err := h.svc.Create(c.Request.Context(), in)
+	res, err := save(in)
 	if err != nil {
 		h.images.Discard(c, []string{url})
 		respondError(c, err)
@@ -66,7 +71,27 @@ func (h *Handler) create(c *gin.Context, in CreateInput) {
 	c.JSON(http.StatusCreated, res)
 }
 
-// POST /scans  (app upload ảnh, multipart/form-data)
+// readImage đọc file ảnh trong form multipart (tối đa 5 MB)
+func readImage(c *gin.Context, fh *multipart.FileHeader) ([]byte, bool) {
+	if fh.Size > MaxImageSize {
+		tooLarge(c)
+		return nil, false
+	}
+	f, err := fh.Open()
+	if err != nil {
+		respondError(c, err)
+		return nil, false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		respondError(c, err)
+		return nil, false
+	}
+	return data, true
+}
+
+// POST /scans  (app upload ảnh, multipart/form-data): Go gửi ảnh sang AI rồi lưu
 func (h *Handler) Upload(c *gin.Context) {
 	userID, ok := currentUser(c)
 	if !ok {
@@ -79,60 +104,51 @@ func (h *Handler) Upload(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if form.Image.Size > MaxImageSize {
-		tooLarge(c)
+	data, ok := readImage(c, form.Image)
+	if !ok {
 		return
 	}
-	f, err := form.Image.Open()
-	if err != nil {
-		respondError(c, err)
-		return
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		respondError(c, err)
-		return
-	}
-	h.create(c, CreateInput{
-		UserID:    userID,
-		Source:    UPLOAD,
-		Image:     data,
-		Latitude:  form.Lat,
-		Longitude: form.Lng,
-	})
+	in := CreateInput{UserID: userID, Source: UPLOAD, Image: data, Latitude: form.Lat, Longitude: form.Lng}
+	h.store(c, in, func(in CreateInput) (*Response, error) { return h.svc.Create(c.Request.Context(), in) })
 }
 
-// POST /devices/scans  (ESP32 gửi ảnh JPEG thô trong body, header X-Device-Key)
-func (h *Handler) UploadFromDevice(c *gin.Context) {
+// POST /devices/recognitions  (demo_web.py, header X-Device-Key của camera, multipart: image + predictions)
+// AI đã chốt món trên luồng video ESP32 nên chỉ lưu, không gọi AI lại.
+func (h *Handler) Recognize(c *gin.Context) {
 	userID, ok := currentUser(c) // chủ thiết bị, do device.RequireKey gắn vào
 	if !ok {
 		return
 	}
-	var q DeviceQuery
-	if err := c.ShouldBindQuery(&q); err != nil {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
+	var form RecognitionForm
+	if err := c.ShouldBind(&form); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize))
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		tooLarge(c)
+	var preds []aiclient.Prediction
+	if json.Unmarshal([]byte(form.Predictions), &preds) != nil || !validPredictions(preds) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "predictions must be a JSON array of 1-10 {label, confidence 0-1}"})
 		return
 	}
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot read image"})
+	data, ok := readImage(c, form.Image)
+	if !ok {
 		return
 	}
 	deviceID := device.CurrentDeviceID(c)
-	h.create(c, CreateInput{
-		UserID:    userID,
-		DeviceID:  &deviceID,
-		Source:    ESP32,
-		Image:     data,
-		Latitude:  q.Lat,
-		Longitude: q.Lng,
-	})
+	in := CreateInput{UserID: userID, DeviceID: &deviceID, Source: ESP32, Image: data}
+	h.store(c, in, func(in CreateInput) (*Response, error) { return h.svc.Record(in, preds) })
+}
+
+func validPredictions(preds []aiclient.Prediction) bool {
+	if len(preds) == 0 || len(preds) > 10 {
+		return false
+	}
+	for _, p := range preds {
+		if p.Label == "" || p.Confidence < 0 || p.Confidence > 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // GET /scans?page=&size=&device_id=
@@ -188,6 +204,21 @@ func (h *Handler) Confirm(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Confirm(id, userID, &req)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GET /admin/scans/accuracy?source=  (web admin: độ chính xác AI từng món, theo xác nhận của người dùng)
+func (h *Handler) Accuracy(c *gin.Context) {
+	var q AccuracyQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	res, err := h.svc.Accuracy(q.Source)
 	if err != nil {
 		respondError(c, err)
 		return

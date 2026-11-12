@@ -50,9 +50,10 @@
                   <p class="field-error" data-error="username" role="alert"></p>
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
-                  <label for="profile-email" class="label">Email<span class="ml-0.5 text-danger" aria-hidden="true">*</span></label>
-                  <input id="profile-email" name="email" type="email" autocomplete="email" class="input" />
-                  <p class="field-error" data-error="email" role="alert"></p>
+                  <label for="profile-email" class="label">Email</label>
+                  <!-- không đổi được: đăng nhập Google/Facebook tự gắn vào tài khoản có cùng email -->
+                  <input id="profile-email" name="email" type="email" autocomplete="email" class="input" disabled aria-describedby="profile-email-hint" />
+                  <p id="profile-email-hint" class="hint">Email dùng để đăng nhập, không đổi được.</p>
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
                   <label for="profile-phone" class="label">Số điện thoại</label>

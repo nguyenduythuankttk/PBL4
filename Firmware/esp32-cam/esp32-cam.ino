@@ -9,45 +9,19 @@
 #include "board_config.h"
 
 // ===========================
-// Enter your WiFi credentials
+// WiFi, serverUrl, deviceKey nằm trong secrets.h (không commit, xem .gitignore).
+// Lần đầu: chép secrets.example.h thành secrets.h rồi điền. Device key lấy ở web admin > Thiết bị ESP
+// (Thêm thiết bị, hoặc "Tạo lại khoá" khi key bị lộ: key cũ hết hiệu lực ngay).
 // ===========================
-const char *ssid = "PBL4demo";
-const char *password = "22113344";
-
-// ===========================
-// Backend: đăng ký thiết bị trên web admin (Thiết bị > Thêm) hoặc app, dán device key vào đây.
-// Không commit device key thật.
-// ===========================
-const char *serverUrl = "http://10.206.16.14:8080";  // IP LAN của máy chạy Server (cùng WiFi với ESP32)
-const char *deviceKey = "aaf63ed09a8804a94fa06588fd153511c1366c0dd1aaec5c";  // key camera 4 (ffjksf), tạo lại 06/11 - KHÔNG commit
-// Nút chụp: nối GPIO13 xuống GND. AI-Thinker không dùng được nút BOOT (GPIO0 đang làm XCLK camera).
-#define SCAN_BUTTON_PIN 13
+#include "secrets.h"
 
 void startCameraServer();
 void setupLedFlash();
 
-// Chụp 1 ảnh, gửi POST /api/v1/devices/scans (header X-Device-Key, body JPEG).
-// Backend gọi AI nhận diện rồi lưu scan; chủ và thành viên thiết bị xem kết quả trên app.
-// Trả về JSON backend trả lời, hoặc {"error": ...}.
-String uploadScan() {
-  if (!*deviceKey) return "{\"error\":\"chua nhap deviceKey trong firmware\"}";
-  camera_fb_t *fb = esp_camera_fb_get();
-  if (!fb) return "{\"error\":\"chup anh loi\"}";
-  HTTPClient http;
-  http.begin(String(serverUrl) + "/api/v1/devices/scans");
-  http.addHeader("Content-Type", "image/jpeg");
-  http.addHeader("X-Device-Key", deviceKey);
-  http.setTimeout(35000);  // backend chờ AI tối đa 30 giây
-  int code = http.POST(fb->buf, fb->len);
-  esp_camera_fb_return(fb);
-  String body = code > 0 ? http.getString() : String("{\"error\":\"") + http.errorToString(code) + "\"}";
-  http.end();
-  Serial.printf("Scan: HTTP %d %s\n", code, body.c_str());
-  return body;
-}
-
-// Báo IP trong mạng LAN lên server (POST /api/v1/devices/heartbeat) để app cùng WiFi mở thẳng
-// http://<IP>:81/stream (xem trực tiếp) và http://<IP>/scan (chụp). Gửi lúc khởi động, mỗi 60 giây và khi đổi IP.
+// Luồng chính: ESP chỉ phát video liên tục ở http://<IP>:81/stream. demo_web.py (AI) đọc luồng này,
+// chốt món khi 6 khung liên tiếp cùng 1 món, rồi gửi kết quả lên server. ESP không tự chụp/gửi ảnh.
+// Báo IP trong mạng LAN lên server (POST /api/v1/devices/heartbeat) để chủ và thành viên (đã quét QR) biết camera đang bật.
+// Gửi lúc khởi động, mỗi 60 giây và khi đổi IP.
 const unsigned long HEARTBEAT_MS = 60000;
 unsigned long lastHeartbeat = 0;
 String lastIp;  // IP đã gửi lần gần nhất (gửi lỗi thì 60 giây sau gửi lại)
@@ -173,24 +147,19 @@ void setup() {
   Serial.println("WiFi connected");
 
   startCameraServer();
-  pinMode(SCAN_BUTTON_PIN, INPUT_PULLUP);
 
   Serial.print("Camera Ready! Use 'http://");
   Serial.print(WiFi.localIP());
   Serial.println("' to connect");
-  Serial.println("Nhan nut GPIO13 hoac mo http://<IP>/scan de chup va gui scan");
+  Serial.printf("AI doc video: python demo_web.py --source http://%s:81/stream\n", WiFi.localIP().toString().c_str());
   sendHeartbeat();
 }
 
 void loop() {
-  // Web server chạy ở task khác; loop đọc nút chụp và gửi heartbeat
+  // Web server (video) chạy ở task khác; loop chỉ gửi heartbeat
   if (WiFi.status() == WL_CONNECTED &&
       (millis() - lastHeartbeat >= HEARTBEAT_MS || WiFi.localIP().toString() != lastIp)) {
     sendHeartbeat();
-  }
-  if (digitalRead(SCAN_BUTTON_PIN) == LOW) {
-    uploadScan();
-    while (digitalRead(SCAN_BUTTON_PIN) == LOW) delay(10);  // chờ nhả nút
   }
   delay(50);
 }

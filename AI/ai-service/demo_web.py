@@ -1,13 +1,14 @@
 """TRANG WEB DEMO: video ESP32 trực tiếp + kết quả nhận diện thật.
 
 Chỉ dùng lại (import) các module có sẵn, không sửa file nào khác. Xóa file này là hết.
-Web admin (trang "Camera nhận diện", Web/html/live/) đọc /video và /api/result của file này.
+Web admin (trang "Camera nhận diện", Web/html/live/) và app điện thoại (màn Camera trực tiếp, Live.kt) đọc /video
+và /api/result của file này, không mở thẳng ESP32. App tìm file này ở AI_URL lúc build (mặc định máy backend, cổng 8002).
 Đặt biến môi trường PBL4_DEVICE_KEY thì mỗi món đã chốt được gửi sang Go (reporter.py) để lưu DB.
 
 Chạy:
   python demo_web.py --source http://<IP>:81/stream --open
   python demo_web.py --open                              # webcam laptop
-  python demo_web.py --host 0.0.0.0                      # cho máy khác trong mạng LAN xem
+  python demo_web.py --host 0.0.0.0                      # cho điện thoại / máy khác trong mạng LAN xem
 Mở trình duyệt: http://127.0.0.1:8002  (Ctrl+C trong terminal để dừng). Cổng 8000 là web admin.
 Không chạy cùng lúc với main.py (ESP32 chỉ phát luồng cho 1 bên).
 """
@@ -110,11 +111,11 @@ class DemoApp:
             last_infer_id, last_infer = fid, now
             _, frame = self.reader.read()
             t0 = time.perf_counter()
-            top = self.clf.predict(self.prep(frame), topk=3)
+            top = self.clf.predict(self.prep(frame), topk=5)
             infer_ms = (time.perf_counter() - t0) * 1000
-            d = self.decider.update(*top[0])
+            d = self.decider.update(top)
             if d.just_confirmed:
-                self.reporter.report(frame, *top[0])  # gửi đúng khung vừa chốt, chạy ở luồng nền
+                self.reporter.report(frame, d.result)  # khung vừa chốt + top-5 trung bình 6 khung, gửi ở luồng nền
             self._update_state(top, d, infer_ms)
 
     def _update_state(self, top, d, infer_ms):
@@ -122,13 +123,15 @@ class DemoApp:
         with self.lock:
             s = self.state
             s["current"] = dish(label, conf)
-            s["top3"] = [dish(lb, c) for lb, c in top]
+            s["top3"] = [dish(lb, c) for lb, c in top[:3]]
             s["streak"] = d.streak
             s["infer_ms"] = round(infer_ms, 1)
             if d.just_confirmed:
-                s["confirmed"] = {**dish(label, conf), "time": time.strftime("%H:%M:%S")}
+                # hiện đúng con số gửi sang Go (trung bình các khung đã chốt), không phải khung cuối
+                s["confirmed"] = {**dish(*d.result[0]), "time": time.strftime("%H:%M:%S")}
                 s["history"] = [s["confirmed"]] + s["history"][:7]
-                print(f"[CHỐT] {s['confirmed']['name']} ({s['confirmed']['code']}) {conf:.1%}")
+                c = s["confirmed"]
+                print(f"[CHỐT] {c['name']} ({c['code']}) {c['confidence']:.1%} (trung bình {config.CONFIRM_FRAMES} khung)")
             elif d.confirmed is None:
                 s["confirmed"] = None
             if d.confirmed:
@@ -353,7 +356,7 @@ tick();
 def main():
     ap = argparse.ArgumentParser(description="Trang web demo tạm: video + kết quả nhận diện thật")
     ap.add_argument("--source", default=config.SOURCE, help="0 = webcam laptop, hoặc http://<IP>:81/stream")
-    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 = cho máy khác trong mạng LAN xem")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 = cho điện thoại / máy khác trong mạng LAN xem")
     ap.add_argument("--port", type=int, default=8002)
     ap.add_argument("--open", action="store_true", help="tự mở trình duyệt")
     args = ap.parse_args()

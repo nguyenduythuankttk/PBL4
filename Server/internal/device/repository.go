@@ -86,6 +86,11 @@ func (r *Repository) UpdateDetails(d *Device) error {
 	}).Error
 }
 
+// SetKeyHash thay device key: key cũ hết hiệu lực ngay
+func (r *Repository) SetKeyHash(id uint, hash string) error {
+	return r.db.Model(&Device{}).Where("device_id = ?", id).UpdateColumn("key_hash", hash).Error
+}
+
 func (r *Repository) Delete(id uint) error {
 	// device_members bị xoá theo (ON DELETE CASCADE)
 	return r.db.Delete(&Device{}, id).Error
