@@ -1,0 +1,62 @@
+# Chạy test tự động mỗi khi push lên main hoặc mở/cập nhật Pull Request.
+# PR có dấu X đỏ = có test hỏng: bấm "Details" để xem lỗi, sửa trước khi merge.
+#
+# Chưa có job cho app Android (Mobile/): cần Android SDK + compileSdk 37, chưa thử được trên máy nhóm.
+# TestMongoReviewsAndPosts tự bỏ qua vì CI không có MongoDB (cần biến PBL4_TEST_MONGO_URI).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    name: Server Go (vet + test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: Server/go.mod
+          cache-dependency-path: Server/go.sum
+      - run: go vet ./...
+      # test dùng SQLite (gorm.io/driver/sqlite) nên cần CGO; runner Ubuntu có sẵn gcc
+      - run: go test ./...
+
+  ai:
+    name: AI service (test không cần model)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AI/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # bản headless: không cần thư viện đồ hoạ trên máy chủ CI; model food30.onnx không có trên GitHub
+      # nên chỉ chạy các test dùng classifier giả
+      - run: pip install numpy opencv-python-headless pillow requests
+      - run: python test_server.py
+      - run: python test_reporter.py
+
+  web:
+    name: Web admin (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
