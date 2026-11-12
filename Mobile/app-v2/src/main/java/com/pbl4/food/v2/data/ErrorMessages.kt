@@ -19,6 +19,7 @@ object ErrorMessages {
         "food not found" to R.string.error_food_not_found,
         "scan not found" to R.string.error_not_found,
         "device not found" to R.string.error_not_found,
+        "store not found" to R.string.error_not_found,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

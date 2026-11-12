@@ -2,6 +2,8 @@
 <!-- Chuỗi Trang 9 Thẻ quán. Bản gốc tiếng Việt. -->
 <resources>
     <string name="store_directions">Chỉ đường</string>
+    <!-- Giờ mở cửa: "6h – 22h" -->
+    <string name="store_hours">%1$s – %2$s</string>
     <string name="store_no_rating">Chưa có đánh giá</string>
     <!-- Mô tả cho trình đọc màn hình -->
     <string name="cd_favorite_store">Yêu thích quán</string>

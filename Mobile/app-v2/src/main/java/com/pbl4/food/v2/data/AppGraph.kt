@@ -16,6 +16,8 @@ object AppGraph {
         private set
     lateinit var devices: DeviceRepository
         private set
+    lateinit var stores: StoreRepository
+        private set
 
     /** Địa chỉ backend lúc build (-PapiUrl / local.properties API_URL), hiện trên màn đăng nhập để dễ kiểm tra. */
     val apiUrl: String = BuildConfig.API_URL
@@ -27,5 +29,6 @@ object AppGraph {
         scans = ScanRepository(auth)
         foods = FoodRepository(http)
         devices = DeviceRepository(auth)
+        stores = StoreRepository(http, auth)
     }
 }
