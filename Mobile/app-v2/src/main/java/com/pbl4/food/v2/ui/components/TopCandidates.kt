@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
-/** Một dòng trong danh sách món gần giống: tên + độ tin cậy 0..1 (lấy từ API, không tự tính). */
-data class Candidate(val name: String, val confidence: Float)
+/** Một món trong kết quả nhận diện: tên + độ tin cậy 0..1 (lấy từ API, không tự tính); [foodId] để mở Trang 6. */
+data class Candidate(val name: String, val confidence: Float, val foodId: Long = 0)
 
 /**
  * Hộp "các món gần giống" ở Trang 5 (spec 1.14): tối đa 4 dòng, mỗi dòng tên món + thanh vàng nghệ tô đặc.

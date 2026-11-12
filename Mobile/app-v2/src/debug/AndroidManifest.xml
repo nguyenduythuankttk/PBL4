@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chỉ có trong bản debug: thêm 1 icon "BUMP debug" ngoài màn hình chính, mở thẳng màn đang làm với dữ liệu giả.
-     Bản release không có activity này. -->
+     Bản release không có activity này.
+     usesCleartextTraffic: bản debug được gọi http:// tới backend demo chạy trong LAN (bản release chỉ https). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <application android:usesCleartextTraffic="true">
         <activity
             android:name=".debug.DebugScreensActivity"
             android:exported="true"

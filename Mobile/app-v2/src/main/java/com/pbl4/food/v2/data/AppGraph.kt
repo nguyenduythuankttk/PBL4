@@ -1,0 +1,31 @@
+package com.pbl4.food.v2.data
+
+import android.content.Context
+import com.pbl4.food.v2.BuildConfig
+
+/**
+ * Nơi tạo 1 lần các đối tượng dùng chung (gọi mạng, token, repository). Khởi tạo trong BumpApp.onCreate.
+ * Chưa dùng thư viện tiêm phụ thuộc: app nhỏ, ViewModel lấy thẳng từ đây.
+ */
+object AppGraph {
+    lateinit var auth: AuthRepository
+        private set
+    lateinit var scans: ScanRepository
+        private set
+    lateinit var foods: FoodRepository
+        private set
+    lateinit var devices: DeviceRepository
+        private set
+
+    /** Địa chỉ backend lúc build (-PapiUrl / local.properties API_URL), hiện trên màn đăng nhập để dễ kiểm tra. */
+    val apiUrl: String = BuildConfig.API_URL
+
+    fun init(context: Context) {
+        if (::auth.isInitialized) return
+        val http = HttpClient(apiUrl)
+        auth = AuthRepository(http, TokenStore(context.applicationContext))
+        scans = ScanRepository(auth)
+        foods = FoodRepository(http)
+        devices = DeviceRepository(auth)
+    }
+}
