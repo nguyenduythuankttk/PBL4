@@ -99,6 +99,22 @@ func (r *Repository) SetShareCode(id uint, hash *string, expiresAt *time.Time) e
 	}).Error
 }
 
+// SetKey thay hash device key. Xoá luôn lan_ip: IP đó có thể do người giữ key cũ báo lên
+// (vd trỏ app sang thiết bị khác trong mạng); ESP32 nạp key mới sẽ báo lại IP thật trong vòng 60 giây.
+func (r *Repository) SetKey(id uint, keyHash string) error {
+	res := r.db.Model(&Device{}).Where("device_id = ?", id).Updates(map[string]any{
+		"key_hash": keyHash,
+		"lan_ip":   nil,
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrDeviceNotFound
+	}
+	return nil
+}
+
 func (r *Repository) Touch(id uint) error {
 	return r.db.Model(&Device{}).Where("device_id = ?", id).
 		UpdateColumn("last_seen_at", time.Now()).Error

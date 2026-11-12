@@ -45,6 +45,24 @@ func (h *Handler) AdminList(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// POST /admin/devices/:id/rotate-key: tạo lại device key (key cũ hết hiệu lực), admin nhận key mới đúng một lần.
+func (h *Handler) AdminRotateKey(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.RotateKeyByAdmin(id, userID)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // PATCH /admin/devices/:id: cập nhật tên và vị trí lắp đặt.
 func (h *Handler) AdminUpdate(c *gin.Context) {
 	userID, ok := currentUser(c)

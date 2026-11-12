@@ -210,6 +210,40 @@ func (s *Service) Delete(id uint, userID uuid.UUID) error {
 	return s.repo.Delete(id)
 }
 
+// RotateKey (chủ thiết bị) tạo device key mới, key cũ hết hiệu lực ngay. Dùng khi key bị lộ
+// (vd lỡ commit lên GitHub). Thành viên, lịch sử scan và vị trí giữ nguyên, chỉ phải nạp key mới vào firmware.
+func (s *Service) RotateKey(id uint, userID uuid.UUID) (*CreatedResponse, error) {
+	d, err := s.owned(id, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.rotate(d, toResponse(d, userID))
+}
+
+// RotateKeyByAdmin: admin tạo lại key cho thiết bị bất kỳ (giống AdminCreate, admin nhận key để nạp firmware).
+func (s *Service) RotateKeyByAdmin(id uint, adminID uuid.UUID) (*CreatedResponse, error) {
+	d, err := s.repo.FindByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrDeviceNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.rotate(d, adminResponse(d, adminID))
+}
+
+func (s *Service) rotate(d *Device, res Response) (*CreatedResponse, error) {
+	key, err := randomHex(24)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetKey(d.DeviceID, hashKey(key)); err != nil {
+		return nil, err
+	}
+	res.LanIP = nil // SetKey đã xoá lan_ip
+	return &CreatedResponse{Response: res, DeviceKey: key}, nil
+}
+
 // Share tạo mã chia sẻ mới, mã cũ hết hiệu lực. Nhiều người quét cùng 1 QR được cho tới khi hết hạn.
 func (s *Service) Share(id uint, userID uuid.UUID) (*ShareResponse, error) {
 	if _, err := s.owned(id, userID); err != nil {
