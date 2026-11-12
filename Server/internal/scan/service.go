@@ -2,9 +2,11 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -18,6 +20,8 @@ const topK = 5 // số kết quả dự đoán giữ lại cho mỗi lần scan
 var (
 	ErrScanNotFound  = errors.New("scan not found")
 	ErrAIUnavailable = errors.New("AI service unavailable")
+	// field "predictions" của POST /devices/recognitions sai định dạng
+	ErrInvalidPredictions = errors.New("predictions must be a JSON array of 1 to 10 {label, confidence 0..1}")
 )
 
 type Service struct {
@@ -32,15 +36,23 @@ func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client, 
 	return &Service{repo: repo, foods: foods, ai: ai, minConfidence: minConfidence}
 }
 
-// Create gửi ảnh sang AI, đổi label thành món ăn rồi lưu scan.
+// Create đổi label thành món ăn rồi lưu scan. Có 2 nguồn dự đoán:
+//   - in.Predictions có sẵn (luồng stream): AI service đã chốt món qua nhiều khung, lưu đúng các con số đó.
+//     Không gọi lại AI: đoán lần 2 trên ảnh đã nén cho con số khác, có khi ra món khác với món đã chốt.
+//   - in.Predictions rỗng (ảnh chụp 1 lần từ app / nút chụp ESP32): gửi ảnh sang AI.
+//
 // Ảnh đã được handler tải lên R2; lỗi thì handler xoá ảnh đó.
 func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error) {
-	preds, err := s.ai.Predict(ctx, in.Image)
-	if err != nil {
-		log.Printf("scan: goi AI loi: %v", err)
-		return nil, ErrAIUnavailable
+	preds := in.Predictions
+	if len(preds) == 0 {
+		var err error
+		preds, err = s.ai.Predict(ctx, in.Image)
+		if err != nil {
+			log.Printf("scan: goi AI loi: %v", err)
+			return nil, ErrAIUnavailable
+		}
 	}
-	sort.Slice(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
+	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 
 	// AI trả về label -> đổi sang món ăn. Label chưa có trong bảng foods thì bỏ qua.
 	labels := make([]string, len(preds))
@@ -59,12 +71,13 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 	}
 
 	sc := &Scan{
-		UserID:    in.UserID,
-		DeviceID:  in.DeviceID,
-		ImageURL:  in.ImageURL,
-		Source:    in.Source,
-		Latitude:  in.Latitude,
-		Longitude: in.Longitude,
+		UserID:          in.UserID,
+		DeviceID:        in.DeviceID,
+		ImageURL:        in.ImageURL,
+		Source:          in.Source,
+		Latitude:        in.Latitude,
+		Longitude:       in.Longitude,
+		FramesConfirmed: in.FramesConfirmed,
 	}
 	seen := make(map[uint]bool, len(foods))
 	var unknown []string // label AI trả về mà bảng foods chưa có
@@ -154,8 +167,31 @@ func (svc *Service) toResponse(s *Scan, names map[uint]string) Response {
 		CreatedAt:       s.CreatedAt,
 		Recognized:      svc.recognized(s.ScanResults),
 		Threshold:       svc.minConfidence,
+		FramesConfirmed: s.FramesConfirmed,
 		Results:         results,
 	}
+}
+
+const maxPredictions = 10 // AI service gửi top-5; chừa dư, nhưng không nhận danh sách dài bất thường
+
+// ParsePredictions đọc field "predictions" của POST /devices/recognitions:
+// chuỗi JSON [{"label":"pho","confidence":0.92}, ...]. Dữ liệu này đi thẳng vào DB (không qua AI của server)
+// nên kiểm tra kỹ: 1 đến maxPredictions phần tử, label không rỗng, confidence trong khoảng 0..1.
+func ParsePredictions(raw string) ([]aiclient.Prediction, error) {
+	var preds []aiclient.Prediction
+	if err := json.Unmarshal([]byte(raw), &preds); err != nil {
+		return nil, ErrInvalidPredictions
+	}
+	if len(preds) == 0 || len(preds) > maxPredictions {
+		return nil, ErrInvalidPredictions
+	}
+	for i := range preds {
+		preds[i].Label = strings.TrimSpace(preds[i].Label)
+		if c := preds[i].Confidence; preds[i].Label == "" || len(preds[i].Label) > 255 || !(c >= 0 && c <= 1) {
+			return nil, ErrInvalidPredictions
+		}
+	}
+	return preds, nil
 }
 
 // findVisible: scan user không có quyền xem coi như không tồn tại (404, không lộ id hợp lệ)

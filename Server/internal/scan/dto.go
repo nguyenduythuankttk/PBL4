@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 )
 
 const MaxImageSize = 5 << 20 // 5 MB
@@ -20,6 +22,22 @@ type UploadForm struct {
 type DeviceQuery struct {
 	Lat *float64 `form:"lat" binding:"omitempty,latitude"`
 	Lng *float64 `form:"lng" binding:"omitempty,longitude"`
+}
+
+// RecognitionForm: POST /devices/recognitions, Content-Type: multipart/form-data, header X-Device-Key.
+// AI service (luồng stream) gửi món ĐÃ CHỐT kèm khung hình lúc chốt; Go chỉ lưu, không gọi lại AI.
+//
+//	image             file ảnh (JPEG/PNG/WebP, tối đa 5MB)
+//	predictions       chuỗi JSON, xếp theo confidence giảm dần, label là mã món (khớp foods.label):
+//	                  [{"label":"mi_quang","confidence":0.93},{"label":"cao_lau","confidence":0.04}]
+//	frames_confirmed  số khung liên tiếp cùng 1 món vượt ngưỡng trước khi chốt (vd 5)
+//	lat, lng          tuỳ chọn
+type RecognitionForm struct {
+	Image           *multipart.FileHeader `form:"image"            binding:"required"`
+	Predictions     string                `form:"predictions"      binding:"required"`
+	FramesConfirmed uint                  `form:"frames_confirmed" binding:"required,min=1,max=1000"`
+	Lat             *float64              `form:"lat"              binding:"omitempty,latitude"`
+	Lng             *float64              `form:"lng"              binding:"omitempty,longitude"`
 }
 
 type ListQuery struct {
@@ -41,6 +59,11 @@ type CreateInput struct {
 	ImageURL  string // link R2 handler đã tải lên
 	Latitude  *float64
 	Longitude *float64
+	// Luồng stream: AI service đã chốt sẵn, service lưu đúng các dự đoán này và không gọi AI.
+	// Để trống (ảnh chụp 1 lần) thì service gửi Image sang AI.
+	Predictions []aiclient.Prediction
+	// Số khung đã chốt, chỉ có ở luồng stream
+	FramesConfirmed *uint
 }
 
 type ResultItem struct {
@@ -67,6 +90,8 @@ type Response struct {
 	Recognized bool `json:"recognized"`
 	// Threshold: ngưỡng đang dùng (AI_MIN_CONFIDENCE), để app/web vẽ vạch ngưỡng mà không ghi cứng con số.
 	Threshold float64 `json:"threshold"`
+	// FramesConfirmed: số khung liên tiếp đã chốt (luồng stream). null = ảnh chụp 1 lần, không qua bước chốt.
+	FramesConfirmed *uint `json:"frames_confirmed"`
 }
 
 type ListResponse struct {

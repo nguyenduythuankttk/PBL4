@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -79,19 +80,8 @@ func (h *Handler) Upload(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if form.Image.Size > MaxImageSize {
-		tooLarge(c)
-		return
-	}
-	f, err := form.Image.Open()
-	if err != nil {
-		respondError(c, err)
-		return
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		respondError(c, err)
+	data, ok := readFormImage(c, form.Image)
+	if !ok {
 		return
 	}
 	h.create(c, CreateInput{
@@ -100,6 +90,62 @@ func (h *Handler) Upload(c *gin.Context) {
 		Image:     data,
 		Latitude:  form.Lat,
 		Longitude: form.Lng,
+	})
+}
+
+// readFormImage đọc file ảnh trong form multipart. Lỗi thì đã ghi response, caller chỉ cần return.
+func readFormImage(c *gin.Context, fh *multipart.FileHeader) ([]byte, bool) {
+	if fh.Size > MaxImageSize {
+		tooLarge(c)
+		return nil, false
+	}
+	f, err := fh.Open()
+	if err != nil {
+		respondError(c, err)
+		return nil, false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		respondError(c, err)
+		return nil, false
+	}
+	return data, true
+}
+
+// POST /devices/recognitions  (AI service luồng stream, header X-Device-Key, multipart/form-data: xem RecognitionForm)
+// Khác /devices/scans: món đã được AI service chốt qua nhiều khung, Go lưu đúng kết quả đó chứ không gọi lại AI.
+func (h *Handler) UploadRecognition(c *gin.Context) {
+	userID, ok := currentUser(c) // chủ thiết bị, do device.RequireKey gắn vào
+	if !ok {
+		return
+	}
+	// chừa 64KB cho predictions, frames_confirmed, lat, lng và phần header multipart
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
+	var form RecognitionForm
+	if err := c.ShouldBind(&form); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	preds, err := ParsePredictions(form.Predictions)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	data, ok := readFormImage(c, form.Image)
+	if !ok {
+		return
+	}
+	deviceID := device.CurrentDeviceID(c)
+	h.create(c, CreateInput{
+		UserID:          userID,
+		DeviceID:        &deviceID,
+		Source:          ESP32, // app/web đang hiện "Camera" theo đúng giá trị này; phân biệt stream bằng frames_confirmed
+		Image:           data,
+		Latitude:        form.Lat,
+		Longitude:       form.Lng,
+		Predictions:     preds,
+		FramesConfirmed: &form.FramesConfirmed,
 	})
 }
 

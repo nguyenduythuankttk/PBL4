@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -110,5 +111,62 @@ func TestRecognizedIsComputedOnRead(t *testing.T) {
 	}
 	if !got.Recognized || got.Threshold != 0.3 {
 		t.Fatalf("nguong 0.3: recognized=%v threshold=%v, want true 0.3", got.Recognized, got.Threshold)
+	}
+}
+
+// Luồng stream: dự đoán do AI service gửi sẵn. Service phải lưu đúng các con số đó và không gọi AI
+// (gọi lại AI trên ảnh đã nén cho con số khác với lúc chốt, có khi ra món khác).
+func TestCreateKeepsGivenPredictionsAndSkipsAI(t *testing.T) {
+	db := newTestDB(t)
+	called := false
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.Write([]byte(`{"predictions":[{"label":"bun_bo_hue","confidence":0.99}]}`))
+	}))
+	t.Cleanup(ai.Close)
+	svc := NewService(NewRepository(db), food.NewRepository(db), aiclient.New(ai.URL), 0.6)
+
+	frames := uint(5)
+	res, err := svc.Create(context.Background(), CreateInput{
+		UserID: uuid.New(), Source: ESP32, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg",
+		Predictions:     []aiclient.Prediction{{Label: "bun_bo_hue", Confidence: 0.2}, {Label: "pho", Confidence: 0.71}},
+		FramesConfirmed: &frames,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if called {
+		t.Fatal("service da goi AI du da co san predictions")
+	}
+	if !res.Recognized || len(res.Results) != 2 || res.Results[0].FoodName != "Phở" || res.Results[0].Confidence != 0.71 ||
+		res.FramesConfirmed == nil || *res.FramesConfirmed != 5 {
+		t.Fatalf("got %+v", res)
+	}
+
+	// ảnh chụp 1 lần (không có predictions): vẫn gọi AI, frames_confirmed để trống
+	res, err = svc.Create(context.Background(), CreateInput{
+		UserID: uuid.New(), Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/2.jpg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !called || res.Results[0].FoodName != "Bún bò Huế" || res.FramesConfirmed != nil {
+		t.Fatalf("anh chup 1 lan: called=%v res=%+v", called, res)
+	}
+}
+
+func TestParsePredictions(t *testing.T) {
+	got, err := ParsePredictions(` [{"label":" pho ","confidence":1},{"label":"bun_bo_hue","confidence":0}] `)
+	if err != nil || len(got) != 2 || got[0].Label != "pho" || got[0].Confidence != 1 {
+		t.Fatalf("hop le: %v %v", got, err)
+	}
+	for _, raw := range []string{
+		``, `null`, `{}`, `[]`, `"pho"`, `[{"label":"","confidence":0.5}]`, `[{"confidence":0.5}]`,
+		`[{"label":"pho","confidence":1.01}]`, `[{"label":"pho","confidence":-1}]`, `[{"label":"pho","confidence":"cao"}]`,
+		`[` + strings.Repeat(`{"label":"pho","confidence":0.1},`, 10) + `{"label":"pho","confidence":0.1}]`, // 11 phần tử
+	} {
+		if _, err := ParsePredictions(raw); err == nil {
+			t.Errorf("ParsePredictions(%.40q) khong bao loi", raw)
+		}
 	}
 }
