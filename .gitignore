@@ -21,5 +21,10 @@ __pycache__/
 # Ghi chu va tai lieu chi giu tren may, khong dua vao commit.
 *.md
 *.markdown
+# ngoại lệ: README ở thư mục gốc là hướng dẫn chạy dự án cho cả nhóm
+!/README.md
 *.prompt.txt
 /AI/ai-service/model/*_errors.txt
+
+# Firmware ESP32: WiFi, device key, IP server. Mau khong co gia tri that: Firmware/esp32-cam/secrets.example.h
+/Firmware/esp32-cam/secrets.h

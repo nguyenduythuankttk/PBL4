@@ -9,17 +9,20 @@
 #include "board_config.h"
 
 // ===========================
-// Enter your WiFi credentials
+// WiFi, địa chỉ backend, device key: điền trong secrets.h (KHÔNG commit, đã có trong .gitignore).
+// Lần đầu: chép secrets.example.h thành secrets.h rồi điền giá trị thật.
+// Trước đây các giá trị này ghi thẳng ở đây và đã bị commit lên GitHub (commit d45e712).
 // ===========================
-const char *ssid = "PBL4demo";
-const char *password = "22113344";
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "Thieu secrets.h: chep secrets.example.h thanh secrets.h (cung thu muc voi esp32-cam.ino) roi dien WiFi, SERVER_URL, DEVICE_KEY"
+#endif
 
-// ===========================
-// Backend: đăng ký thiết bị trên web admin (Thiết bị > Thêm) hoặc app, dán device key vào đây.
-// Không commit device key thật.
-// ===========================
-const char *serverUrl = "http://10.206.16.14:8080";  // IP LAN của máy chạy Server (cùng WiFi với ESP32)
-const char *deviceKey = "aaf63ed09a8804a94fa06588fd153511c1366c0dd1aaec5c";  // key camera 4 (ffjksf), tạo lại 06/11 - KHÔNG commit
+const char *ssid = WIFI_SSID;
+const char *password = WIFI_PASSWORD;
+const char *serverUrl = SERVER_URL;  // IP LAN của máy chạy Server (cùng WiFi với ESP32)
+const char *deviceKey = DEVICE_KEY;  // lấy ở web admin (Thiết bị > Thêm / Tạo lại key)
 // Nút chụp: nối GPIO13 xuống GND. AI-Thinker không dùng được nút BOOT (GPIO0 đang làm XCLK camera).
 #define SCAN_BUTTON_PIN 13
 
