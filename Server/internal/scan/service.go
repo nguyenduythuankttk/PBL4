@@ -24,10 +24,12 @@ type Service struct {
 	repo  *Repository
 	foods *food.Reponsitory
 	ai    *aiclient.Client
+	// minConfidence: dự đoán cao nhất thấp hơn mức này thì scan là "không nhận diện được" (AI_MIN_CONFIDENCE)
+	minConfidence float64
 }
 
-func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client) *Service {
-	return &Service{repo: repo, foods: foods, ai: ai}
+func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client, minConfidence float64) *Service {
+	return &Service{repo: repo, foods: foods, ai: ai, minConfidence: minConfidence}
 }
 
 // Create gửi ảnh sang AI, đổi label thành món ăn rồi lưu scan.
@@ -65,9 +67,14 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Longitude: in.Longitude,
 	}
 	seen := make(map[uint]bool, len(foods))
+	var unknown []string // label AI trả về mà bảng foods chưa có
 	for _, p := range preds {
 		f, ok := byLabel[p.Label]
-		if !ok || seen[f.FoodID] { // AI trả trùng label thì giữ lần có confidence cao nhất
+		if !ok {
+			unknown = append(unknown, p.Label)
+			continue
+		}
+		if seen[f.FoodID] { // AI trả trùng label thì giữ lần có confidence cao nhất
 			continue
 		}
 		seen[f.FoodID] = true
@@ -80,11 +87,16 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 			break
 		}
 	}
+	// Dự đoán bị bỏ vì label không khớp trước đây không để lại dấu vết: app chỉ thấy "không có kết quả".
+	// Ghi log để biết lỗi nằm ở dữ liệu (cột Label trên web admin gõ sai / chưa nhập món), không phải ở AI.
+	if len(unknown) > 0 {
+		log.Printf("scan: AI tra label chua co trong bang foods, da bo qua: %q (kiem tra cot Label cua mon tren web admin)", unknown)
+	}
 
 	if err := s.repo.Create(sc); err != nil {
 		return nil, err
 	}
-	res := toResponse(sc, names)
+	res := s.toResponse(sc, names)
 	return &res, nil
 }
 
@@ -107,7 +119,19 @@ func (s *Service) foodNames(scans []Scan) (map[uint]string, error) {
 	return names, nil
 }
 
-func toResponse(s *Scan, names map[uint]string) Response {
+// recognized: kết quả hạng 1 đạt ngưỡng. Tính lúc trả về (không lưu cột riêng) nên scan cũ cũng có giá trị,
+// và đổi AI_MIN_CONFIDENCE thì mọi scan được đánh giá lại theo ngưỡng mới.
+// Không dựa vào thứ tự của slice: tìm đúng dòng rank = 1.
+func (s *Service) recognized(results []ScanResult) bool {
+	for _, r := range results {
+		if r.Rank == 1 {
+			return r.Confidence >= s.minConfidence
+		}
+	}
+	return false
+}
+
+func (svc *Service) toResponse(s *Scan, names map[uint]string) Response {
 	results := make([]ResultItem, len(s.ScanResults))
 	for i, r := range s.ScanResults {
 		results[i] = ResultItem{
@@ -128,6 +152,8 @@ func toResponse(s *Scan, names map[uint]string) Response {
 		ConfirmedFoodID: s.ConfirmedFoodID,
 		ConfirmedAt:     s.ConfirmedAt,
 		CreatedAt:       s.CreatedAt,
+		Recognized:      svc.recognized(s.ScanResults),
+		Threshold:       svc.minConfidence,
 		Results:         results,
 	}
 }
@@ -150,7 +176,7 @@ func (s *Service) Get(id uint, userID uuid.UUID) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := toResponse(sc, names)
+	res := s.toResponse(sc, names)
 	return &res, nil
 }
 
@@ -165,7 +191,7 @@ func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
 	}
 	items := make([]Response, len(scans))
 	for i := range scans {
-		items[i] = toResponse(&scans[i], names)
+		items[i] = s.toResponse(&scans[i], names)
 	}
 	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
 }

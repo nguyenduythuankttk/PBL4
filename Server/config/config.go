@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,6 +85,9 @@ type Config struct{
 	R2 R2Config
 	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
+	// Ngưỡng tin cậy (0..1): dự đoán cao nhất thấp hơn mức này thì scan coi như "không nhận diện được".
+	// Phải cùng con số với CONF_THRESHOLD trong AI/ai-service/config.py.
+	AIMinConfidence float64
 	SMTP SMTPConfig
 }
 func getENV(key,defaultValue string) string{
@@ -120,6 +124,19 @@ func getDurationENV(key string, defaultValue time.Duration) time.Duration{
 		}
 		return v;
 	}
+}
+// getRatioENV đọc số trong khoảng 0..1. Sai định dạng thì dừng luôn: âm thầm dùng số mặc định
+// sẽ làm ngưỡng nhận diện khác với con số ghi trong .env mà không ai biết.
+func getRatioENV(key string, defaultValue float64) float64{
+	value := os.Getenv(key)
+	if value == ""{
+		return defaultValue
+	}
+	v, err := strconv.ParseFloat(value, 64)
+	if err != nil || !(v >= 0 && v <= 1) { // viết kiểu này để NaN cũng bị loại
+		log.Fatalf("%s phai la so tu 0 den 1, dang la %q", key, value)
+	}
+	return v
 }
 func Load() *Config{
 	if err := godotenv.Load(); err!=nil {
@@ -177,6 +194,7 @@ func Load() *Config{
 			PublicURL: strings.TrimRight(getENV("UPLOAD_PUBLIC_URL", "http://localhost:8080/uploads"), "/"),
 		},
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
+		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		SMTP: SMTPConfig{
 			Host:     getENV("SMTP_HOST", ""),
 			Port:     getENV("SMTP_PORT", "587"),

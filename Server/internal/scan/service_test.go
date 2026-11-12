@@ -1,0 +1,114 @@
+package scan
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
+)
+
+// newTestService: DB SQLite có 2 món (pho, bun_bo_hue) và service AI giả luôn trả predictions cho trước.
+func newTestService(t *testing.T, db *gorm.DB, predictions string, threshold float64) *Service {
+	t.Helper()
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"predictions":` + predictions + `}`))
+	}))
+	t.Cleanup(ai.Close)
+	return NewService(NewRepository(db), food.NewRepository(db), aiclient.New(ai.URL), threshold)
+}
+
+func newTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db := testdb.Open(t)
+	// device_members: điều kiện "scan user được xem" (repository.visible) đọc bảng này
+	if err := db.AutoMigrate(&food.Food{}, &Scan{}, &ScanResult{}, &device.DeviceMember{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []food.Food{{Name: "Phở", Label: "pho"}, {Name: "Bún bò Huế", Label: "bun_bo_hue"}} {
+		if err := db.Create(&f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	return db
+}
+
+// Ý cô: confidence thấp = "không phải món ăn". Scan vẫn lưu đủ top-k để xem chi tiết,
+// nhưng recognized chỉ true khi dự đoán hạng 1 đạt ngưỡng AI_MIN_CONFIDENCE.
+func TestCreateMarksRecognizedByThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		name, predictions string
+		recognized        bool
+		results           int
+		top               string // tên món hạng 1, "" khi không có kết quả nào
+	}{
+		{"tren nguong", `[{"label":"pho","confidence":0.92},{"label":"bun_bo_hue","confidence":0.05}]`, true, 2, "Phở"},
+		{"dung bang nguong", `[{"label":"pho","confidence":0.6}]`, true, 1, "Phở"},
+		{"duoi nguong van luu top-k", `[{"label":"pho","confidence":0.4},{"label":"bun_bo_hue","confidence":0.3}]`, false, 2, "Phở"},
+		{"AI tra chua sap xep", `[{"label":"bun_bo_hue","confidence":0.1},{"label":"pho","confidence":0.8}]`, true, 2, "Phở"},
+		// label hạng 1 của AI chưa có trong bảng foods: bị bỏ qua, món còn lại lên hạng 1 nhưng không đạt ngưỡng
+		{"label la o hang 1", `[{"label":"mon_la","confidence":0.9},{"label":"pho","confidence":0.05}]`, false, 1, "Phở"},
+		{"khong khop mon nao", `[{"label":"mon_la","confidence":0.9}]`, false, 0, ""},
+		{"AI khong tra gi", `[]`, false, 0, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := newTestService(t, newTestDB(t), tc.predictions, 0.6)
+			res, err := svc.Create(context.Background(), CreateInput{
+				UserID: uuid.New(), Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Recognized != tc.recognized || res.Threshold != 0.6 || len(res.Results) != tc.results {
+				t.Fatalf("recognized=%v threshold=%v results=%d, want recognized=%v threshold=0.6 results=%d",
+					res.Recognized, res.Threshold, len(res.Results), tc.recognized, tc.results)
+			}
+			if tc.top != "" && (res.Results[0].Rank != 1 || res.Results[0].FoodName != tc.top) {
+				t.Fatalf("hang 1 = %+v, want %q", res.Results[0], tc.top)
+			}
+		})
+	}
+}
+
+// recognized được tính lúc trả về, không lưu thành cột: GET /scans và GET /scans/:id cho cùng kết quả với lúc tạo,
+// và khi đổi AI_MIN_CONFIDENCE thì scan cũ được đánh giá lại theo ngưỡng mới.
+func TestRecognizedIsComputedOnRead(t *testing.T) {
+	db := newTestDB(t)
+	userID := uuid.New()
+	svc := newTestService(t, db, `[{"label":"pho","confidence":0.4}]`, 0.6)
+	created, err := svc.Create(context.Background(), CreateInput{
+		UserID: userID, Source: ESP32, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := svc.Get(created.ScanID, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.List(userID, ListQuery{Page: 1, Size: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Recognized || len(list.Items) != 1 || list.Items[0].Recognized || list.Items[0].Threshold != 0.6 {
+		t.Fatalf("nguong 0.6: get=%+v list=%+v, want recognized=false", got, list.Items)
+	}
+
+	lower := newTestService(t, db, `[]`, 0.3)
+	got, err = lower.Get(created.ScanID, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Recognized || got.Threshold != 0.3 {
+		t.Fatalf("nguong 0.3: recognized=%v threshold=%v, want true 0.3", got.Recognized, got.Threshold)
+	}
+}

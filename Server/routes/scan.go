@@ -13,7 +13,7 @@ import (
 )
 
 func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
-	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL))
+	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL), cfg.AIMinConfidence)
 	h := scan.NewHandler(svc, images)
 
 	// app: đăng nhập bằng JWT

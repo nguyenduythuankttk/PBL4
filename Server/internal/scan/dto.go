@@ -62,6 +62,11 @@ type Response struct {
 	ConfirmedAt     *time.Time   `json:"confirmed_at"`
 	CreatedAt       time.Time    `json:"created_at"`
 	Results         []ResultItem `json:"results"`
+	// Recognized: dự đoán cao nhất đạt ngưỡng. false = "không nhận diện được / không phải món ăn",
+	// khi đó Results vẫn có top-5 để xem chi tiết nhưng app/web không được hiện như món đã nhận diện.
+	Recognized bool `json:"recognized"`
+	// Threshold: ngưỡng đang dùng (AI_MIN_CONFIDENCE), để app/web vẽ vạch ngưỡng mà không ghi cứng con số.
+	Threshold float64 `json:"threshold"`
 }
 
 type ListResponse struct {
