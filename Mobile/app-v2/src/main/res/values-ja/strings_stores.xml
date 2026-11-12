@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 8–9, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %1$.1f, %1$s. -->
+<resources>
+    <string name="stores_title">Quán gần đây</string>
+    <string name="stores_filter_nearest">Gần nhất</string>
+    <string name="stores_filter_rating">Đánh giá cao</string>
+    <string name="stores_filter_open">Đang mở cửa</string>
+    <!-- Khoảng cách: dưới 1 km làm tròn 10 m; từ 1 km thì 1 chữ số thập phân -->
+    <string name="stores_distance_m">%1$d m</string>
+    <string name="stores_distance_km">%1$.1f km</string>
+    <string name="stores_closed">Đóng cửa</string>
+    <string name="stores_empty">Chưa có quán nào</string>
+    <!-- Đang tìm quán có món này (mở từ nút "Tìm quán" ở Trang 6) -->
+    <string name="stores_for_food">Quán có %1$s</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_store_rating">%1$s sao</string>
+    <string name="cd_map_stores">Bản đồ các quán</string>
+</resources>

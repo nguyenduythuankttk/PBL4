@@ -115,6 +115,17 @@ object BumpIcons {
         }
     }
 
+    /** Đồng hồ: bộ lọc "Đang mở" (Trang 8), giờ mở cửa (Trang 9) */
+    val Clock: ImageVector by lazy {
+        outline("Clock") {
+            moveTo(3f, 12f)
+            arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+            arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+            close()
+            moveTo(12f, 7f); verticalLineTo(12f); lineTo(15.5f, 14f)
+        }
+    }
+
     /** Mẹo "Cả đĩa": đĩa trong khung ngắm (Trang 7) */
     val PlateFrame: ImageVector by lazy {
         outline("PlateFrame") {
