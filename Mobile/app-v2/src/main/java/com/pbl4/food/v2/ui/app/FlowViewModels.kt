@@ -1,0 +1,104 @@
+package com.pbl4.food.v2.ui.app
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.data.Device
+import com.pbl4.food.v2.data.ErrorMessages
+import com.pbl4.food.v2.data.Food
+import com.pbl4.food.v2.data.Scan
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Trạng thái Trang 4. App CHƯA xem trực tiếp được luồng ESP32 (ESP chỉ phát cho 1 bên: demo_web.py), nên Trang 4
+ * hiện ảnh của scan mới nhất và đọc lại GET /scans mỗi [POLL_MS]. Có scan MỚI hơn lúc mở màn = camera + AI vừa chốt
+ * món -> chuyển sang Trang 5 (recognized) hoặc Trang 7 (không nhận ra).
+ */
+data class LiveUiState(
+    val loading: Boolean = true,
+    val errorRes: Int? = null,
+    /** Tài khoản chưa có camera nào (chưa tạo, chưa tham gia) */
+    val noCamera: Boolean = false,
+    val camera: Device? = null,
+    val latestImageUrl: String? = null,
+    val paused: Boolean = false,
+)
+
+class LiveScanViewModel : ViewModel() {
+    private val _state = MutableStateFlow(LiveUiState())
+    val state: StateFlow<LiveUiState> = _state.asStateFlow()
+
+    fun togglePause() = _state.update { it.copy(paused = !it.paused) }
+
+    /**
+     * Vòng đọc scan, chạy trong LaunchedEffect của Trang 4 (rời màn = tự dừng). Gọi [onNewScan] đúng 1 lần
+     * khi có scan mới hơn lúc bắt đầu theo dõi, rồi thoát.
+     */
+    suspend fun watch(onNewScan: (Scan) -> Unit) {
+        var baseline: Long? = null
+        var round = 0
+        var devices = emptyList<Device>()
+        while (true) {
+            if (!_state.value.paused) {
+                try {
+                    // danh sách camera đổi chậm: đọc lúc đầu và mỗi ~30 giây (cập nhật chấm "đang kết nối")
+                    if (round % 15 == 0) devices = AppGraph.devices.list()
+                    val latest = AppGraph.scans.latest()
+                    if (baseline == null) {
+                        baseline = latest?.id ?: 0L
+                    } else if (latest != null && latest.id > baseline) {
+                        _state.update { it.copy(latestImageUrl = latest.imageUrl ?: it.latestImageUrl) }
+                        onNewScan(latest)
+                        return
+                    }
+                    // camera hiện trên thẻ: camera của scan mới nhất, không có thì camera đầu tiên của tài khoản
+                    val camera = devices.find { it.id == latest?.deviceId } ?: devices.firstOrNull()
+                    _state.update { s ->
+                        s.copy(
+                            loading = false,
+                            errorRes = null,
+                            noCamera = devices.isEmpty(),
+                            camera = camera,
+                            latestImageUrl = latest?.imageUrl ?: s.latestImageUrl,
+                        )
+                    }
+                } catch (e: Exception) {
+                    _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+                }
+            }
+            round++
+            delay(POLL_MS)
+        }
+    }
+
+    companion object {
+        const val POLL_MS = 2_000L
+    }
+}
+
+/** Trạng thái Trang 6: đang tải / lỗi / có món. */
+data class FoodUiState(val loading: Boolean = true, val errorRes: Int? = null, val food: Food? = null)
+
+class FoodDetailViewModel : ViewModel() {
+    private val _state = MutableStateFlow(FoodUiState())
+    val state: StateFlow<FoodUiState> = _state.asStateFlow()
+    private var loadedId: Long? = null
+
+    fun load(foodId: Long, force: Boolean = false) {
+        if (!force && loadedId == foodId && _state.value.food != null) return
+        loadedId = foodId
+        _state.value = FoodUiState(loading = true)
+        viewModelScope.launch {
+            _state.value = try {
+                FoodUiState(loading = false, food = AppGraph.foods.get(foodId))
+            } catch (e: Exception) {
+                FoodUiState(loading = false, errorRes = ErrorMessages.of(e))
+            }
+        }
+    }
+}
