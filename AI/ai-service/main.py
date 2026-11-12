@@ -14,6 +14,7 @@ import numpy as np
 
 import config
 from classifier import Classifier
+from console import use_utf8_output
 from decision import DecisionMaker
 from labels_map import to_dish_code
 from preprocess import Preprocessor
@@ -89,6 +90,7 @@ def run_live(source, prep, clf):
 
 
 def main():
+    use_utf8_output()  # chuyển hướng log ra file thì print tiếng Việt không làm dừng chương trình
     ap = argparse.ArgumentParser(description="Nhận diện món ăn Việt liên tục từ camera")
     ap.add_argument("--source", default=config.SOURCE, help="0 = webcam laptop, hoặc http://<IP>:81/stream")
     ap.add_argument("--image", help="đoán 1 ảnh rồi thoát (để kiểm tra model)")

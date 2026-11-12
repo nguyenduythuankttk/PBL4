@@ -23,6 +23,7 @@ import cv2
 
 import config
 from classifier import Classifier
+from console import use_utf8_output
 from decision import DecisionMaker
 from http_util import bind_or_exit
 from labels_map import to_dish_code
@@ -352,6 +353,7 @@ tick();
 
 
 def main():
+    use_utf8_output()  # chuyển hướng log ra file thì print tiếng Việt không làm dừng luồng nhận diện
     ap = argparse.ArgumentParser(description="Trang web demo tạm: video + kết quả nhận diện thật")
     ap.add_argument("--source", default=config.SOURCE, help="0 = webcam laptop, hoặc http://<IP>:81/stream")
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 = cho máy khác trong mạng LAN xem")

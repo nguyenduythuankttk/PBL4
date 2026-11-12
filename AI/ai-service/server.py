@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 import config
+from console import use_utf8_output
 from http_util import bind_or_exit
 from labels_map import to_dish_code
 
@@ -65,6 +66,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    use_utf8_output()  # chuyển hướng log ra file thì print tiếng Việt không làm dừng service
     ap = argparse.ArgumentParser(description="AI service nhận diện món cho backend Go")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8001)
