@@ -4,29 +4,24 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/history"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
 // Tìm lại từ khoá đã có (app gửi khi bấm Enter rồi gửi lần nữa khi mở kết quả, hoặc hôm sau tìm lại)
 // không được thêm dòng trùng: bản cũ bị thay bằng bản mới ở đầu danh sách, từ khoá khác giữ nguyên.
 func TestSearchHistoryKeepsOneRowPerKeyword(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{TranslateError: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &history.SearchHistory{}); err != nil {
 		t.Fatal(err)
 	}

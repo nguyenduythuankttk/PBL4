@@ -4,19 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
 // Sửa hồ sơ sang email/SĐT đã thuộc tài khoản khác (kể cả tài khoản đã xoá vẫn giữ unique index)
@@ -80,10 +79,7 @@ func TestUpdateMeConflictRacingAnotherAccountIs409(t *testing.T) {
 // Router chỉ có nhóm /users như production; patch gửi PATCH /users/me bằng token của tài khoản me
 func newUserAPI(t *testing.T) (*gorm.DB, func(body string) (int, string), *user.User) {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{TranslateError: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}); err != nil {
 		t.Fatal(err)
 	}
