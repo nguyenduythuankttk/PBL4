@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): bản tạm, đang giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên tên chuỗi (name). -->
+<resources>
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_menu">Mở menu</string>
+    <string name="cd_nav_home">Trang chủ</string>
+    <string name="cd_nav_explore">Khám phá</string>
+    <string name="cd_nav_chat">Trò chuyện</string>
+    <string name="cd_nav_notifications">Thông báo</string>
+    <string name="cd_nav_profile">Hồ sơ</string>
+    <string name="showcase_title">Bảng màu và chữ</string>
+    <string name="showcase_colors">Màu</string>
+    <string name="showcase_type">Chữ</string>
+    <string name="showcase_shapes">Bo góc</string>
+    <string name="showcase_shape_card">Thẻ</string>
+    <string name="showcase_shape_button">Nút</string>
+    <string name="showcase_shape_small">Ô nhỏ</string>
+</resources>
