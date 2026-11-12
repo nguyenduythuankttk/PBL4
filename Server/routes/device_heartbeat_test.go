@@ -5,28 +5,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
 // ESP32 báo IP trong mạng LAN qua POST /devices/heartbeat để app (chủ + thành viên, cùng WiFi)
 // mở thẳng http://<lan_ip>:81/stream và http://<lan_ip>/scan. Chỉ nhận IPv4 nội bộ.
 func TestDeviceHeartbeatStoresLanIP(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{TranslateError: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}); err != nil {
 		t.Fatal(err)
 	}

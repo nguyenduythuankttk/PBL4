@@ -29,6 +29,8 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey): // tài khoản khác lấy mất ngay sau bước kiểm tra
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
+	case errors.Is(err, ErrEmailNeedsOTP):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 	}

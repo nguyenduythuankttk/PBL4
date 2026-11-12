@@ -105,12 +105,14 @@ func (s *Service) Register(req *RegisterRequest) (*TokenResponse, error) {
 		return nil, err
 	}
 	passwordHash := string(hash)
+	verifiedAt := time.Now() // vừa nhập đúng OTP gửi tới email này
 	u := &user.User{
-		UserName:     req.Username,
-		Email:        req.Email,
-		Phone:        req.Phone,
-		PasswordHash: &passwordHash,
-		Role:         "user",
+		UserName:        req.Username,
+		Email:           req.Email,
+		Phone:           req.Phone,
+		PasswordHash:    &passwordHash,
+		Role:            "user",
+		EmailVerifiedAt: &verifiedAt,
 	}
 	if err := s.users.Create(u); err != nil {
 		return nil, err
@@ -219,6 +221,11 @@ func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user
 		if u.Role == "admin" {
 			return nil, ErrAdminOAuth
 		}
+		// Chỉ gắn Google/Facebook vào tài khoản đã chứng minh email là của mình. Tài khoản chưa xác thực
+		// có thể do người khác tạo với email của nạn nhân: gắn vào là nạn nhân đăng nhập thẳng vào tài khoản của kẻ đó.
+		if u.EmailVerifiedAt == nil {
+			return nil, ErrEmailTaken
+		}
 		acc.UserID = u.UserID
 		if err := s.repo.CreateOAuthAccount(acc); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, err
@@ -229,10 +236,12 @@ func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user
 		return nil, err
 	}
 
+	verifiedAt := time.Now() // OAuthCallback đã chặn email mà Google/Facebook chưa xác nhận
 	u = &user.User{
-		UserName: displayName(info),
-		Email:    info.Email,
-		Role:     "user",
+		UserName:        displayName(info),
+		Email:           info.Email,
+		Role:            "user",
+		EmailVerifiedAt: &verifiedAt,
 	}
 	if info.AvatarURL != "" {
 		avatar := info.AvatarURL
@@ -283,11 +292,13 @@ func SeedAdmin(users *user.Repository, a config.AdminSeed) error {
 		return err
 	}
 	passwordHash := string(hash)
+	verifiedAt := time.Now() // email admin do người cài server khai trong .env
 	return users.Create(&user.User{
-		UserName:     a.Name,
-		Email:        a.Email,
-		PasswordHash: &passwordHash,
-		Role:         "admin",
+		UserName:        a.Name,
+		Email:           a.Email,
+		PasswordHash:    &passwordHash,
+		Role:            "admin",
+		EmailVerifiedAt: &verifiedAt,
 	})
 }
 

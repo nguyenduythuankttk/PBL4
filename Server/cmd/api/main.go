@@ -56,8 +56,11 @@ func main() {
 		log.Printf("Da xoa %d dong menu tro toi quan/mon khong con ton tai", n)
 	}
 
+	// bảng users đi trước và đi riêng: lần đầu thêm cột email_verified_at cần đánh dấu tài khoản đang có
+	if err := user.Migrate(db); err != nil {
+		log.Fatalf("Migrate bang users loi: %v", err)
+	}
 	if err := db.AutoMigrate(
-		&user.User{},
 		&auth.RefreshToken{}, &auth.OAuthAccount{},
 		&store.Store{}, &store.StoreImage{},
 		&food.Food{}, &food.FoodImage{}, &food.Size{}, &food.FoodVariant{},

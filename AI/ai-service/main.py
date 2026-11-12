@@ -14,10 +14,11 @@ import numpy as np
 
 import config
 from classifier import Classifier
+from console import use_utf8_output
 from decision import DecisionMaker
 from labels_map import to_dish_code
 from preprocess import Preprocessor
-from reporter import Reporter
+from reporter import TOPK, Reporter
 from stream_reader import LatestFrameReader
 
 WINDOW = "PBL4 - nhan dien mon an"
@@ -72,11 +73,12 @@ def run_live(source, prep, clf):
             # Chỉ đoán trên khung MỚI: camera chậm thì không đếm 1 khung nhiều lần vào logic chốt
             if frame_id != last_id and now - last_infer >= interval:
                 last_id, last_infer = frame_id, now
-                top = clf.predict(prep(frame), topk=3)
+                top = clf.predict(prep(frame), topk=TOPK)  # top-5 để gửi Go; cửa sổ chỉ hiện món đứng đầu
                 d = decider.update(*top[0])
                 if d.just_confirmed:
                     print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
-                    reporter.report(frame, *top[0])  # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi ở luồng nền
+                    # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi kèm kết quả ở luồng nền
+                    reporter.report(frame, top, d.streak)
             draw(frame, top, d)
             cv2.imshow(WINDOW, frame)
             key = cv2.waitKey(15) & 0xFF
@@ -88,6 +90,7 @@ def run_live(source, prep, clf):
 
 
 def main():
+    use_utf8_output()  # chuyển hướng log ra file thì print tiếng Việt không làm dừng chương trình
     ap = argparse.ArgumentParser(description="Nhận diện món ăn Việt liên tục từ camera")
     ap.add_argument("--source", default=config.SOURCE, help="0 = webcam laptop, hoặc http://<IP>:81/stream")
     ap.add_argument("--image", help="đoán 1 ảnh rồi thoát (để kiểm tra model)")

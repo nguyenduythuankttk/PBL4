@@ -27,6 +27,9 @@ type Scan struct {
 	ConfirmedAt     *time.Time
 	CreatedAt       time.Time
 	ScanResults     []ScanResult `gorm:"foreignKey:ScanID;references:ScanID;constraint:OnDelete:CASCADE"`
+	// Số khung liên tiếp AI service đã thấy cùng 1 món trước khi chốt (luồng stream, POST /devices/recognitions).
+	// NULL = ảnh chụp 1 lần (app upload, nút chụp ESP32): Go tự gọi AI, không có bước chốt nhiều khung.
+	FramesConfirmed *uint
 }
 type ScanResult struct {
 	ScanID     uint    `gorm:"primaryKey"`

@@ -7,6 +7,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/auth"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/oauth"
 )
 
@@ -34,4 +35,10 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 		a.GET("/oauth/:provider/callback", h.OAuthCallback)
 		a.POST("/oauth/exchange", h.OAuthExchange)
 	}
+
+	// Đổi email cần OTP gửi tới email mới: handler nằm ở module auth (nơi giữ OTP và gửi mail),
+	// đường dẫn đặt cạnh /users/me cho đúng tài nguyên. PATCH /users/me không đổi được email.
+	email := rg.Group("/users/me/email", middleware.RequireAuth(cfg), requireActiveUser(db))
+	email.POST("/otp", h.SendEmailChangeOTP)
+	email.POST("", h.ChangeEmail)
 }

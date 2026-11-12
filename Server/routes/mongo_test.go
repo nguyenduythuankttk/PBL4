@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +16,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
@@ -27,6 +24,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
 // Đánh giá + bài đăng (bình luận, trả lời lồng nhiều cấp, react) trên MongoDB thật, phần MySQL thay bằng SQLite (cần CGO):
@@ -50,8 +48,7 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	mdb := client.Database("pbl4_test_" + uuid.NewString()[:8])
 	t.Cleanup(func() { mdb.Drop(ctx); client.Disconnect(ctx) })
 
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.db")), &gorm.Config{TranslateError: true})
-	must(err)
+	db := testdb.Open(t)
 	must(db.AutoMigrate(&user.User{}, &store.Store{}, &food.Food{}))
 	alice, bob := user.User{UserName: "alice", Email: "a@x.vn"}, user.User{UserName: "bob", Email: "b@x.vn"}
 	must(db.Create(&alice).Error)
