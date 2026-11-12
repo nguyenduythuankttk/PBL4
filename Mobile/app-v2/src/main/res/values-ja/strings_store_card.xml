@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 9, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$s. -->
+<resources>
+    <string name="store_directions">Chỉ đường</string>
+    <string name="store_no_rating">Chưa có đánh giá</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_favorite_store">Yêu thích quán</string>
+    <string name="cd_unfavorite_store">Bỏ yêu thích quán</string>
+    <string name="cd_collect_store">Sưu tầm thẻ quán</string>
+    <string name="cd_uncollect_store">Bỏ sưu tầm thẻ quán</string>
+    <string name="cd_store_photo">Ảnh quán %1$s</string>
+    <string name="cd_store_qr_placeholder">Mã QR của quán, chưa có</string>
+</resources>
