@@ -27,7 +27,7 @@ from decision import DecisionMaker
 from http_util import bind_or_exit
 from labels_map import to_dish_code
 from preprocess import Preprocessor
-from reporter import Reporter
+from reporter import TOPK, Reporter
 from stream_reader import LatestFrameReader
 
 # Tên hiển thị có dấu cho 30 lớp của model
@@ -110,11 +110,12 @@ class DemoApp:
             last_infer_id, last_infer = fid, now
             _, frame = self.reader.read()
             t0 = time.perf_counter()
-            top = self.clf.predict(self.prep(frame), topk=3)
+            top = self.clf.predict(self.prep(frame), topk=TOPK)  # top-5 để gửi Go; web vẫn chỉ hiện top-3
             infer_ms = (time.perf_counter() - t0) * 1000
             d = self.decider.update(*top[0])
             if d.just_confirmed:
-                self.reporter.report(frame, *top[0])  # gửi đúng khung vừa chốt, chạy ở luồng nền
+                # gửi đúng khung vừa chốt kèm kết quả (Go lưu đúng con số này), chạy ở luồng nền
+                self.reporter.report(frame, top, d.streak)
             self._update_state(top, d, infer_ms)
 
     def _update_state(self, top, d, infer_ms):
@@ -122,7 +123,7 @@ class DemoApp:
         with self.lock:
             s = self.state
             s["current"] = dish(label, conf)
-            s["top3"] = [dish(lb, c) for lb, c in top]
+            s["top3"] = [dish(lb, c) for lb, c in top[:3]]
             s["streak"] = d.streak
             s["infer_ms"] = round(infer_ms, 1)
             if d.just_confirmed:
