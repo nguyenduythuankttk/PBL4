@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Home, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$.1f. -->
+<resources>
+    <string name="home_title">Bản đồ</string>
+    <string name="home_cart">Xe đẩy</string>
+    <string name="home_store_card">Thẻ quán</string>
+    <string name="rating_value">%1$.1f</string>
+    <string name="cd_search">Tìm món, tìm quán</string>
+    <string name="cd_sheet_expand">Mở bảng xe đẩy và thẻ quán</string>
+    <string name="cd_sheet_collapse">Thu bảng xe đẩy và thẻ quán</string>
+    <string name="cd_my_location">Vị trí của tôi</string>
+    <string name="cd_map_placeholder">Bản đồ quán quanh đây</string>
+</resources>

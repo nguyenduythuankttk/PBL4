@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi Home (bản đồ). Bản gốc tiếng Việt. -->
+<resources>
+    <string name="home_title">Bản đồ</string>
+    <string name="home_cart">Xe đẩy</string>
+    <string name="home_store_card">Thẻ quán</string>
+    <!-- Điểm đánh giá 1 chữ số thập phân, dấu thập phân theo ngôn ngữ máy (vi: 4,9) -->
+    <string name="rating_value">%1$.1f</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_search">Tìm món, tìm quán</string>
+    <string name="cd_sheet_expand">Mở bảng xe đẩy và thẻ quán</string>
+    <string name="cd_sheet_collapse">Thu bảng xe đẩy và thẻ quán</string>
+    <string name="cd_my_location">Vị trí của tôi</string>
+    <string name="cd_map_placeholder">Bản đồ quán quanh đây</string>
+</resources>
