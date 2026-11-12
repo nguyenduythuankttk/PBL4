@@ -6,23 +6,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.pbl4.food.v2.ui.showcase.ThemeShowcase
+import com.pbl4.food.v2.ui.app.BumpAppRoot
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Vẽ tràn dưới thanh trạng thái; icon thanh trạng thái màu tối vì nền app luôn sáng (kem),
-        // không theo chế độ tối của máy. Các màn có nền chàm sẽ chỉnh lại khi làm.
+        // Vẽ tràn dưới thanh hệ thống. Màu icon thanh hệ thống do từng màn đặt (SystemBarIcons):
+        // màn có header 3 khối / nền chàm dùng icon sáng, màn đăng nhập nền kem dùng icon tối.
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         setContent {
-            BumpTheme {
-                // Giai đoạn 1: chỉ có màn xem thử theme. Giai đoạn 1B thay bằng Trang 5 Kết quả.
-                ThemeShowcase()
-            }
+            BumpTheme { BumpAppRoot() }
         }
     }
 }
