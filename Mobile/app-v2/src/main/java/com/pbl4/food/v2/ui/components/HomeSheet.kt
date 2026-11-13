@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -10,13 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ fun HomeSheet(
     cardHeight: Dp,
     sidePadding: Dp,
     modifier: Modifier = Modifier,
+    onCamera: (() -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     Column(modifier.fillMaxWidth()) {
@@ -74,8 +76,10 @@ fun HomeSheet(
                 Modifier.padding(start = sidePadding, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(sidePadding * 0.6f),
             ) {
-                SquareButton(c.brick, Icons.Filled.ShoppingCart, stringResource(R.string.home_cart), onCart, squareSize, seed = 211)
-                SquareButton(c.turmeric, BumpIcons.PlateFrame, stringResource(R.string.home_store_card), onStore, squareSize, seed = 212)
+                SquareButton(c.brick, R.drawable.illus_cart, stringResource(R.string.home_cart), onCart, squareSize, seed = 211, picture = true)
+                SquareButton(c.turmeric, R.drawable.illus_stamp_store, stringResource(R.string.home_store_card), onStore, squareSize, seed = 212, picture = true)
+                // nút thứ 3 (người dùng chốt 13/11): mở Trang 4 Nhận diện, vì tab la bàn đã chuyển sang Ba miền
+                if (onCamera != null) SquareButton(c.moss, BumpIcons.Camera, stringResource(R.string.home_camera), onCamera, squareSize, seed = 213)
             }
         }
         // Tấm chàm: lúc thu gọn chỉ còn dải mỏng chứa tay nắm; kéo lên thì mở thêm 2 thẻ
@@ -147,15 +151,17 @@ private fun Handle(expanded: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Nút vuông lúc thu gọn. TODO(asset): tranh xe đẩy / thẻ quán thu nhỏ; tạm là icon. */
+/** Nút vuông lúc thu gọn: tranh xe đẩy / tem Thẻ quán (asset-illus.png), máy ảnh = icon vẽ tay. */
 @Composable
 private fun SquareButton(
     color: androidx.compose.ui.graphics.Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: Int,
     description: String,
     onClick: () -> Unit,
     size: Dp,
     seed: Int,
+    /** true: [icon] là tranh nhiều màu (illus_*), không tô màu */
+    picture: Boolean = false,
 ) {
     val c = BumpTheme.colors
     val shape = RoundedCornerShape(14.dp)
@@ -171,11 +177,12 @@ private fun SquareButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = c.contentOn(color), modifier = Modifier.size(size * 0.5f))
+        if (picture) androidx.compose.foundation.Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(size * 0.8f))
+        else Icon(painterResource(icon), contentDescription = null, tint = c.contentOn(color), modifier = Modifier.size(size * 0.5f))
     }
 }
 
-/** Thẻ "Xe đẩy": nền đỏ gạch, chữ kem in hoa. TODO(asset): tranh xe đẩy bốc khói. */
+/** Thẻ "Xe đẩy": nền đỏ gạch, chữ kem in hoa, tranh xe đẩy (illus_cart). */
 @Composable
 private fun CartCard(onClick: () -> Unit, modifier: Modifier) {
     val c = BumpTheme.colors
@@ -191,7 +198,7 @@ private fun CartCard(onClick: () -> Unit, modifier: Modifier) {
     ) {
         Text(stringResource(R.string.home_cart).uppercase(), style = BumpTheme.typography.title, color = c.paper, maxLines = 1)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = c.paper, modifier = Modifier.size(56.dp))
+            androidx.compose.foundation.Image(painterResource(R.drawable.illus_cart), contentDescription = null, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -228,7 +235,7 @@ private fun StoreCard(store: StoreCardInfo?, onClick: () -> Unit, modifier: Modi
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(store.address, style = BumpTheme.typography.label, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Text(" " + stringResource(R.string.rating_value, store.rating), style = BumpTheme.typography.label, color = c.ink)
-                    Icon(Icons.Filled.Star, contentDescription = null, tint = c.turmeric, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(BumpIcons.Star), contentDescription = null, tint = c.turmeric, modifier = Modifier.size(16.dp))
                 }
             }
         }

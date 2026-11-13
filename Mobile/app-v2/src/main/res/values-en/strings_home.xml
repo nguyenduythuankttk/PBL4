@@ -4,6 +4,7 @@
     <string name="home_title">Bản đồ</string>
     <string name="home_cart">Xe đẩy</string>
     <string name="home_store_card">Thẻ quán</string>
+    <string name="home_camera">Nhận diện món</string>
     <string name="rating_value">%1$.1f</string>
     <string name="cd_search">Tìm món, tìm quán</string>
     <string name="cd_sheet_expand">Mở bảng xe đẩy và thẻ quán</string>

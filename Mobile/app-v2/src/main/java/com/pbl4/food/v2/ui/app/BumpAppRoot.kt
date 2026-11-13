@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,8 +38,6 @@ import com.pbl4.food.v2.ui.detail.FoodDetailScreen
 import com.pbl4.food.v2.ui.detail.FoodDetailUiState
 import com.pbl4.food.v2.ui.home.HomeScreen
 import com.pbl4.food.v2.ui.home.PreviewHome
-import com.pbl4.food.v2.ui.login.LoginScreen
-import com.pbl4.food.v2.ui.login.LoginViewModel
 import com.pbl4.food.v2.ui.result.ResultScreen
 import com.pbl4.food.v2.ui.result.ResultUiState
 import com.pbl4.food.v2.ui.scan.ScanScreen
@@ -51,7 +48,6 @@ import com.pbl4.food.v2.ui.stores.buildNearbyStores
 import com.pbl4.food.v2.ui.stores.buildStoreCard
 import com.pbl4.food.v2.ui.unknown.UnknownScreen
 import com.pbl4.food.v2.ui.unknown.UnknownUiState
-import kotlinx.coroutines.launch
 
 /** Các màn trong luồng demo. Điều hướng tự viết (chưa dùng thư viện): 1 ngăn xếp màn, nút back bỏ màn trên cùng. */
 sealed interface Route {
@@ -64,38 +60,55 @@ sealed interface Route {
     data class Stores(val foodId: Long?, val foodName: String?) : Route
     /** Trang 9 */
     data class StoreCard(val storeId: Long) : Route
+    /** Trang 10 (tab la bàn) */
+    data object Regions : Route
+    /** Trang 11 (tab người) */
+    data object Profile : Route
+    /** Trang 12 (tab chat) */
+    data object Community : Route
+    data class PostDetail(val postId: String) : Route
+    /** Trang 15 */
+    data object Settings : Route
+    /** Trang 16 */
+    data object Search : Route
+    /** Trang 17 */
+    data object Qr : Route
 }
 
 /**
  * Gốc của app (luồng demo khi bảo vệ): đăng nhập -> Trang 4 Nhận diện (đọc scan mới nhất) -> camera chốt món ->
  * Trang 5 Kết quả (recognized) hoặc Trang 7 Chưa rõ -> "Chi tiết" -> Trang 6 (GET /foods/:id).
  * Trang 5 / Trang 6 "Tìm quán" -> Trang 8 Quán gần đây (quán có món đó) -> bấm quán -> Trang 9 Thẻ quán -> sticker món -> Trang 6.
- * Tab nhà: Home (bản đồ giữ chỗ, dữ liệu giả); nút "Thẻ quán" ở Home -> Trang 8 (mọi quán).
- * Menu ở Home = đăng xuất (tạm, chưa có hộp xác nhận).
+ * Chưa đăng nhập: Trang 13 Màn chào (lần đầu) -> Trang 14 Đăng nhập <-> Trang 18 Đăng ký -> Trang 19 OTP ([SignedOutRoot]).
+ * Đã đăng nhập, mở vào Home. 5 tab (người dùng chốt 13/11): nhà = Home, la bàn = Trang 10 Ba miền, chat = Trang 12
+ * Cộng đồng, chuông = chưa có màn (báo "chưa hỗ trợ"), người = Trang 11 Hồ sơ.
+ * Home: nút vuông máy ảnh -> Trang 4; nút "Thẻ quán" -> Trang 8 (mọi quán); ô tìm kiếm -> Trang 16 (nút QR -> Trang 17).
+ * Nút ☰ ở Home / Ba miền / Hồ sơ / Cộng đồng -> Trang 15 Cài đặt (tự suy: chưa có mockup menu; đăng xuất nằm ở Cài đặt).
  */
 @Composable
 fun BumpAppRoot() {
     LocalNetworkPermission()
     val session by AppGraph.auth.session.collectAsStateWithLifecycle()
     if (session == null) {
-        val vm: LoginViewModel = viewModel()
-        val state by vm.state.collectAsStateWithLifecycle()
-        LoginScreen(state, AppGraph.apiUrl, vm::login)
+        SignedOutRoot()
         return
     }
 
-    val stack = remember { mutableStateListOf<Route>(Route.Scan) }
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val stack = remember { mutableStateListOf<Route>(Route.Home) }
     fun push(route: Route) = stack.add(route)
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun resetTo(route: Route) { stack.clear(); stack.add(route) }
     val onTab: (BumpTab) -> Unit = { tab ->
         when (tab) {
             BumpTab.Home -> resetTo(Route.Home)
-            BumpTab.Explore -> resetTo(Route.Scan)
-            else -> Unit // Trò chuyện, Thông báo, Hồ sơ: chưa làm
+            BumpTab.Explore -> resetTo(Route.Regions)
+            BumpTab.Chat -> resetTo(Route.Community)
+            BumpTab.Profile -> resetTo(Route.Profile)
+            BumpTab.Notifications -> toast(context, R.string.common_not_supported) // chưa có mockup / API thông báo
         }
     }
+    val openSettings: () -> Unit = { push(Route.Settings) }
     BackHandler(enabled = stack.size > 1) { pop() }
 
     when (val route = stack.last()) {
@@ -144,14 +157,42 @@ fun BumpAppRoot() {
 
         Route.Home -> HomeScreen(
             PreviewHome, // TODO(map): dữ liệu giả, chưa có API quán / check-in / Vietmap
-            onMenu = { scope.launch { AppGraph.auth.logout() } },
+            onMenu = openSettings,
             onNotifications = {},
-            onSearch = {},
+            onSearch = { push(Route.Search) },
             onPin = {},
             onCart = {},
             onStore = { push(Route.Stores(null, null)) },
             onSelectTab = onTab,
+            onCamera = { push(Route.Scan) },
         )
+
+        Route.Regions -> RegionsRoute(onMenu = openSettings, onTab = onTab, onDish = { push(Route.Detail(it)) })
+
+        Route.Profile -> ProfileRoute(
+            onMenu = openSettings,
+            onSettings = openSettings,
+            onTab = onTab,
+            onPost = { push(Route.PostDetail(it)) },
+            onFood = { push(Route.Detail(it)) },
+            onStore = { push(Route.StoreCard(it)) },
+        )
+
+        Route.Community -> CommunityRoute(onMenu = openSettings, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
+
+        is Route.PostDetail -> PostDetailRoute(route.postId, onBack = ::pop)
+
+        Route.Settings -> SettingsRoute(onBack = ::pop, onTab = onTab)
+
+        Route.Search -> SearchRoute(
+            onBack = ::pop,
+            onTab = onTab,
+            onFood = { push(Route.Detail(it)) },
+            onStore = { push(Route.StoreCard(it)) },
+            onScanQr = { push(Route.Qr) },
+        )
+
+        Route.Qr -> QrRoute(onBack = ::pop, onStore = { push(Route.StoreCard(it)) }, onCamera = { push(Route.Scan) })
     }
 }
 
@@ -195,7 +236,6 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
     LaunchedEffect(foodId) { vm.load(foodId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var lang by rememberSaveable { mutableStateOf(ContentLang.VI) }
-    var saved by rememberSaveable { mutableStateOf(false) } // TODO(api): yêu thích chưa nối /users/me/favorites
     val title = stringResource(R.string.detail_title)
     val food = state.food
     when {
@@ -207,11 +247,11 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
                 description = food.description,
                 ingredients = emptyList(), // Cần backend: thành phần
                 allergens = emptyList(), // Cần backend: dị ứng -> dải "Chưa có thông tin dị ứng"
-                isSaved = saved,
+                isSaved = state.isSaved,
                 requestedLang = lang,
             ),
             onBack = onBack,
-            onToggleSave = { saved = !saved },
+            onToggleSave = vm::toggleSave,
             onSelectLang = { lang = it },
             onFindStores = { onFindStores(food.id, food.name) },
             onSelectTab = onTab,

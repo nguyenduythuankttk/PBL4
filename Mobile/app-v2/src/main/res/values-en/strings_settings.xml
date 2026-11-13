@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 15 Cài đặt, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. -->
+<resources>
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_language_title">Ngôn ngữ</string>
+    <string name="settings_no_camera">Chưa có camera</string>
+    <string name="settings_change_email">Đổi email</string>
+    <string name="settings_change_password">Đổi mật khẩu</string>
+    <string name="settings_logout">Đăng xuất</string>
+    <string name="settings_logout_confirm">Đăng xuất khỏi tài khoản này?</string>
+    <string name="settings_new_email">Email mới</string>
+    <string name="settings_send_code">Gửi mã</string>
+    <string name="settings_email_changed">Đã đổi email.</string>
+    <string name="settings_rotate_title">Tạo lại khóa camera?</string>
+    <string name="settings_rotate_body">Khóa cũ hết hiệu lực ngay: camera ESP32 ngừng gửi kết quả cho tới khi nạp khóa mới vào secrets.h.</string>
+    <string name="settings_rotate_confirm">Tạo lại</string>
+    <string name="settings_new_key_title">Khóa mới</string>
+    <string name="settings_new_key_body">Khóa chỉ hiện 1 lần. Chép vào DEVICE_KEY trong Firmware/esp32-cam/secrets.h rồi nạp lại camera.</string>
+    <string name="settings_language_system">Máy này chưa đổi ngôn ngữ riêng cho app được, đã mở Cài đặt ngôn ngữ của máy.</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_settings_language">Đổi ngôn ngữ</string>
+    <string name="cd_rotate_key">Tạo lại khóa camera</string>
+</resources>

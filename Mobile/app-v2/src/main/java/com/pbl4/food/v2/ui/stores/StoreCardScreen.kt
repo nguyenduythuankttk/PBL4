@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.stores
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,12 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -126,10 +122,10 @@ fun StoreCardScreen(
             topBar = {
                 BumpHeader(
                     title = state.name,
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
                         HeaderAction(
-                            if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            if (state.isFavorite) BumpIcons.Heart else BumpIcons.Heart,
                             stringResource(if (state.isFavorite) R.string.cd_unfavorite_store else R.string.cd_favorite_store),
                             onToggleFavorite,
                         ),
@@ -148,7 +144,7 @@ fun StoreCardScreen(
                 ) {
                     BumpButton(stringResource(R.string.store_directions), onDirections, Modifier.weight(1f))
                     BumpIconButton(
-                        bookmarkIcon(state.isCollected),
+                        BumpIcons.bookmark(state.isCollected),
                         stringResource(if (state.isCollected) R.string.cd_uncollect_store else R.string.cd_collect_store),
                         onToggleCollect,
                     )
@@ -207,12 +203,12 @@ private fun StampContent(state: StoreCardUiState, photoH: Dp, w: Dp) {
     }
     Column(
         Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .background(c.paper)
             .padding(w * 0.025f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(photoH).clip(RoundedCornerShape(2.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(2.dp))) {
             val photo = stringResource(R.string.cd_store_photo, state.name)
             if (state.imageUrl != null) {
                 RemoteImage(state.imageUrl, photo, Modifier.fillMaxSize())
@@ -233,32 +229,16 @@ private fun StampContent(state: StoreCardUiState, photoH: Dp, w: Dp) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(stars) {
-                Icon(Icons.Filled.Star, contentDescription = null, tint = c.turmeric, modifier = Modifier.size((w * 0.075f).coerceIn(24.dp, 36.dp)))
+                Icon(painterResource(BumpIcons.Star), contentDescription = null, tint = c.turmeric, modifier = Modifier.size((w * 0.075f).coerceIn(24.dp, 36.dp)))
             }
         }
     }
 }
 
-/**
- * TODO(asset): logo chữ S (bump-logo.png) ở góc thẻ tem (spec 1.9). Tạm: ô vuông bo góc xanh rêu, chữ S vàng nghệ.
- */
+/** Logo chữ S ở góc thẻ tem (bump-logo.png, spec 1.9). */
 @Composable
 private fun LogoBadge(modifier: Modifier) {
-    val c = BumpTheme.colors
-    BoxWithConstraints(
-        modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(c.moss)
-            .handBorder(c.turmeric, RoundedCornerShape(8.dp), seed = 421, width = 1.5.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "S",
-            style = BumpTheme.typography.title.copy(fontSize = (maxWidth.value * 0.6f).sp),
-            color = c.turmeric,
-            textAlign = TextAlign.Center,
-        )
-    }
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.bump_logo), contentDescription = null, modifier = modifier)
 }
 
 /** Thẻ kem viền mực: ô QR bên trái; ghim đỏ + địa chỉ, đồng hồ vàng + giờ mở cửa bên phải. */
@@ -277,7 +257,7 @@ private fun InfoCard(state: StoreCardUiState, qrSize: Dp, modifier: Modifier) {
     ) {
         QrPlaceholder(Modifier.size(qrSize))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoLine(Icons.Filled.LocationOn, c.brick, state.address)
+            InfoLine(BumpIcons.Pin, c.brick, state.address)
             InfoLine(BumpIcons.Clock, c.turmeric, state.openHours)
             if (!state.isOpen) {
                 Text(stringResource(R.string.stores_closed), style = BumpTheme.typography.label, color = c.brick)
@@ -287,10 +267,10 @@ private fun InfoCard(state: StoreCardUiState, qrSize: Dp, modifier: Modifier) {
 }
 
 @Composable
-private fun InfoLine(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, text: String) {
+private fun InfoLine(icon: Int, tint: androidx.compose.ui.graphics.Color, text: String) {
     val c = BumpTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(
             text,
             style = BumpTheme.typography.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
@@ -328,27 +308,6 @@ private fun QrPlaceholder(modifier: Modifier) {
         )
     }
 }
-
-/** Ruy băng đánh dấu (TODO(asset): icon vẽ tay): rỗng = chưa sưu tầm, đặc = đã sưu tầm. */
-private fun bookmarkIcon(filled: Boolean): ImageVector = if (filled) BookmarkFilled else BookmarkOutline
-
-private val BookmarkOutline: ImageVector by lazy { bookmark(filled = false) }
-private val BookmarkFilled: ImageVector by lazy { bookmark(filled = true) }
-
-private fun bookmark(filled: Boolean): ImageVector =
-    ImageVector.Builder(if (filled) "BookmarkFilled" else "BookmarkOutline", 24.dp, 24.dp, 24f, 24f).apply {
-        val black = SolidColor(androidx.compose.ui.graphics.Color.Black)
-        path(
-            fill = if (filled) black else null,
-            stroke = black,
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(6.5f, 3.5f); horizontalLineTo(17.5f); verticalLineTo(20.5f)
-            lineTo(12f, 16.5f); lineTo(6.5f, 20.5f); close()
-        }
-    }.build()
 
 // ---------- dữ liệu giả cho @Preview và màn debug ----------
 

@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,7 +49,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 
 /** Một nút icon trong khối header: icon + mô tả cho trình đọc màn hình (bắt buộc, icon không có chữ). */
 data class HeaderAction(
-    val icon: ImageVector,
+    val icon: Int,
     val contentDescription: String,
     val onClick: () -> Unit,
     /** Chấm đỏ báo có thông báo mới */
@@ -170,7 +170,7 @@ private fun ActionIcon(action: HeaderAction, tint: Color, touch: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Box {
-            Icon(action.icon, contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(26.dp))
+            Icon(painterResource(action.icon), contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(26.dp))
             if (action.badge) {
                 Box(
                     Modifier
@@ -191,16 +191,16 @@ private fun BumpHeaderPreview() {
         Column {
             BumpHeader(
                 title = stringResource(R.string.result_title),
-                start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), {}),
-                end = listOf(HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), {}, badge = true)),
+                start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), {}),
+                end = listOf(HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), {}, badge = true)),
             )
             BumpHeader(
                 title = "Bánh tráng nướng Đà Lạt",
-                start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), {}),
+                start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), {}),
                 end = listOf(
                     // preview 2 icon: chỉ dùng chuỗi chung (strings.xml) để thành phần không phụ thuộc chuỗi của màn
-                    HeaderAction(Icons.Filled.Person, stringResource(R.string.cd_nav_profile), {}),
-                    HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), {}, badge = true),
+                    HeaderAction(BumpIcons.Person, stringResource(R.string.cd_nav_profile), {}),
+                    HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), {}, badge = true),
                 ),
             )
         }

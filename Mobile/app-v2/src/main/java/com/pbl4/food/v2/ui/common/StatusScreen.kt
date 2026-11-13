@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.common
 
+import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,7 @@ fun StatusScreen(
         topBar = {
             BumpHeader(
                 title = title,
-                start = onBack?.let { HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), it) },
+                start = onBack?.let { HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), it) },
             )
         },
         bottomBar = { if (selectedTab != null) BumpBottomNav(selected = selectedTab, onSelect = onSelectTab) },

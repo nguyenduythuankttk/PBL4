@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.stores
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +45,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -133,9 +133,9 @@ fun NearbyStoresScreen(
             topBar = {
                 BumpHeader(
                     title = stringResource(R.string.stores_title),
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
-                        HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
+                        HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
                     ),
                 )
             },
@@ -198,15 +198,15 @@ private fun FilterRow(selected: StoreFilter, onFilter: (StoreFilter) -> Unit, he
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilterChip(Icons.Filled.LocationOn, R.string.stores_filter_nearest, selected == StoreFilter.Nearest, height, 251) { onFilter(StoreFilter.Nearest) }
-        FilterChip(Icons.Filled.Star, R.string.stores_filter_rating, selected == StoreFilter.TopRated, height, 252) { onFilter(StoreFilter.TopRated) }
+        FilterChip(BumpIcons.Pin, R.string.stores_filter_nearest, selected == StoreFilter.Nearest, height, 251) { onFilter(StoreFilter.Nearest) }
+        FilterChip(BumpIcons.Star, R.string.stores_filter_rating, selected == StoreFilter.TopRated, height, 252) { onFilter(StoreFilter.TopRated) }
         FilterChip(BumpIcons.Clock, R.string.stores_filter_open, selected == StoreFilter.OpenNow, height, 253) { onFilter(StoreFilter.OpenNow) }
     }
 }
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.FilterChip(
-    icon: ImageVector,
+    icon: Int,
     label: Int,
     isSelected: Boolean,
     height: Dp,
@@ -233,7 +233,7 @@ private fun androidx.compose.foundation.layout.RowScope.FilterChip(
                 .handBorder(if (isSelected) c.ink else c.paper, shape, seed = seed),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = if (isSelected) c.ink else c.paper, modifier = Modifier.size(24.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = if (isSelected) c.ink else c.paper, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -293,7 +293,7 @@ private fun StoreRow(store: NearbyStore, tone: CardTone, height: Dp, pictureW: D
             val stars = if (store.ratingCount > 0) store.rating.roundToInt().coerceIn(0, 5) else 0
             // Có khoảng cách: 1 dòng "ghim 120 m ★★★★" như mockup. Không có: địa chỉ dài nên đứng riêng 1 dòng, sao xuống dòng dưới.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = pinColor, modifier = Modifier.size(18.dp))
+                Icon(painterResource(BumpIcons.Pin), contentDescription = null, tint = pinColor, modifier = Modifier.size(18.dp))
                 Text(
                     distance ?: store.address,
                     style = BumpTheme.typography.label.copy(fontSize = 15.sp),
@@ -317,7 +317,7 @@ private fun StoreRow(store: NearbyStore, tone: CardTone, height: Dp, pictureW: D
 @Composable
 private fun Stars(count: Int, color: Color) {
     Row {
-        repeat(count) { Icon(Icons.Filled.Star, contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
+        repeat(count) { Icon(painterResource(BumpIcons.Star), contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
     }
 }
 
@@ -399,13 +399,12 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
                 c.turmeric, style = major,
             )
         }
-        // chữ graffiti BUMP (giữ chỗ cho huy hiệu)
-        Text(
-            "BUMP",
-            style = BumpTheme.typography.display.copy(fontSize = (mapW.value * 0.13f).sp),
-            color = c.brick,
+        // chữ BUMP graffiti: ảnh wordmark_bump (quy tắc 0A; TODO(asset) tạm cắt từ mockup)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
             modifier = Modifier
-                .offset(x = mapW * 0.04f, y = mapH * 0.36f)
+                .offset(x = mapW * 0.04f, y = mapH * 0.34f)
+                .width(mapW * 0.42f)
                 .rotate(-8f),
         )
         state.stores.forEachIndexed { i, store ->
@@ -418,7 +417,7 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
                     .clickable(role = Role.Button) { onStore(store) }
                     .semantics { contentDescription = store.name },
             ) {
-                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = if (big) c.brick else c.turmeric, modifier = Modifier.fillMaxSize())
+                Icon(painterResource(BumpIcons.Pin), contentDescription = null, tint = if (big) c.brick else c.turmeric, modifier = Modifier.fillMaxSize())
             }
         }
         state.me?.let { me ->

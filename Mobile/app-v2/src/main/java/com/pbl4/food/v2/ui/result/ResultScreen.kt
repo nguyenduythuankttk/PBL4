@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.result
 
+import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -110,10 +111,10 @@ fun ResultScreen(
             topBar = {
                 BumpHeader(
                     title = stringResource(R.string.result_title),
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
                         HeaderAction(
-                            Icons.Filled.Notifications,
+                            BumpIcons.Bell,
                             stringResource(R.string.cd_nav_notifications),
                             onNotifications,
                             badge = hasNewNotification,
@@ -154,7 +155,7 @@ fun ResultScreen(
                             // mockup: nút "Chi tiết" 0,62W, nút ghim 0,23W -> tỉ lệ 2,7 : 1; ghim là chữ nhật bo góc (spec 1.14)
                             BumpButton(stringResource(R.string.result_details), onDetails, Modifier.weight(2.7f))
                             BumpIconButton(
-                                Icons.Filled.LocationOn,
+                                BumpIcons.Pin,
                                 stringResource(R.string.cd_show_stores),
                                 onShowStores,
                                 modifier = Modifier.weight(1f),

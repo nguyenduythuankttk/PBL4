@@ -26,7 +26,7 @@ data class Scan(
 data class Food(val id: Long, val name: String, val description: String?, val imageUrls: List<String>)
 
 /** Camera ESP32 (GET /devices). [lastSeenAtMillis] = lần heartbeat gần nhất (ESP gửi mỗi 60 giây). */
-data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?) {
+data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?, val isOwner: Boolean = true) {
     /** Còn kết nối nếu heartbeat trong 150 giây gần đây (2 lần heartbeat + dư). */
     fun isOnline(nowMillis: Long): Boolean = lastSeenAtMillis != null && nowMillis - lastSeenAtMillis < ONLINE_WINDOW_MS
 
@@ -69,6 +69,7 @@ internal fun parseDevice(o: JSONObject) = Device(
     id = o.getLong("device_id"),
     name = o.optString("name"),
     lastSeenAtMillis = o.stringOrNull("last_seen_at")?.let { parseServerTime(it) },
+    isOwner = o.optString("role", "owner") == "owner",
 )
 
 /**

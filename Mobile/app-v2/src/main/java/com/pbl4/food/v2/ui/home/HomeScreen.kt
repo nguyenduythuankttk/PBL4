@@ -1,5 +1,7 @@
 package com.pbl4.food.v2.ui.home
 
+import androidx.compose.ui.res.painterResource
+import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,7 +92,7 @@ data class HomeUiState(
  * Home — Bản đồ (mockup bump-home.png, 2 trạng thái thu gọn / kéo lên). Bố cục theo bề ngang W (spec 1.14,
  * số đo ở khung-con-thieu.md): header = thanh trạng thái + 64dp hàng tiêu đề + 52dp ô tìm kiếm vắt ngang 3 khối;
  * bản đồ phủ phần còn lại; nút vuông 0,19W (52–72dp); thẻ trong tấm kéo lên cao 0,4W; thanh dưới luôn hiện,
- * tấm kéo lên nằm trên thanh (spec 1.11). Tab sáng: la bàn, như mockup.
+ * tấm kéo lên nằm trên thanh (spec 1.11). Tab sáng: nhà (người dùng chốt 13/11; mockup tô la bàn).
  * KHUNG BẢN ĐỒ GIỮ CHỖ: vẽ nền chàm + đường + vệt + ghim bằng code; giai đoạn sau thay bằng Vietmap.
  */
 @Composable
@@ -106,6 +108,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     hasNewNotification: Boolean = false,
     initiallyExpanded: Boolean = false,
+    onCamera: (() -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     var expanded by remember { mutableStateOf(initiallyExpanded) }
@@ -121,15 +124,16 @@ fun HomeScreen(
             topBar = {
                 BumpHeader(
                     title = stringResource(R.string.home_title),
-                    start = HeaderAction(Icons.Filled.Menu, stringResource(R.string.cd_menu), onMenu),
+                    start = HeaderAction(BumpIcons.Menu, stringResource(R.string.cd_menu), onMenu),
                     end = listOf(
-                        HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
+                        HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
                     ),
                     bottomHeight = 60.dp,
                     bottom = { SearchField(onSearch, Modifier.padding(horizontal = side * 1.2f)) },
                 )
             },
-            bottomBar = { BumpBottomNav(selected = BumpTab.Explore, onSelect = onSelectTab) },
+            // Tab nhà sáng (người dùng chốt 13/11: la bàn = Ba miền; mockup Home tô la bàn)
+            bottomBar = { BumpBottomNav(selected = BumpTab.Home, onSelect = onSelectTab) },
         ) { innerPadding ->
             Box(
                 Modifier
@@ -147,6 +151,7 @@ fun HomeScreen(
                     cardHeight = cardH,
                     sidePadding = side,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    onCamera = onCamera,
                 )
             }
         }
@@ -171,7 +176,7 @@ private fun SearchField(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
+        Icon(painterResource(BumpIcons.Search), contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -223,7 +228,7 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 onClick = { onPin(pin) },
                 description = pin.foodName,
                 modifier = Modifier.offset(x = mapW * pin.x - pinSize / 2, y = mapH * pin.y - pinSize),
-            ) { FoodSticker(contentDescription = "", size = pinSize - 6.dp) }
+            ) { FoodSticker(contentDescription = "", size = pinSize - 6.dp, food = pin.foodName) }
         }
         state.me?.let { me ->
             Pin(
@@ -260,15 +265,10 @@ private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Mo
     }
 }
 
-/**
- * TODO(asset): logo chữ S (bump-logo.png) cho ghim "vị trí của tôi" (spec 1.9). Tạm: tròn xanh rêu, chữ S vàng nghệ.
- */
+/** Ghim "vị trí của tôi": logo chữ S (bump-logo.png cắt tròn, spec 1.8, 1.9). */
 @Composable
 private fun LogoS(size: Dp) {
-    val c = BumpTheme.colors
-    Box(Modifier.size(size).background(c.moss, CircleShape), contentAlignment = Alignment.Center) {
-        Text("S", style = BumpTheme.typography.title.copy(fontSize = (size.value * 0.6f).sp), color = c.turmeric, textAlign = TextAlign.Center)
-    }
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.bump_logo), contentDescription = null, modifier = Modifier.size(size))
 }
 
 // ---------- dữ liệu giả cho @Preview ----------

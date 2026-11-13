@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -41,7 +42,7 @@ fun AllergyBanner(allergens: List<String>, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Filled.Warning, contentDescription = null, tint = c.contentOn(c.brick), modifier = Modifier.size(22.dp))
+        Icon(painterResource(BumpIcons.Warning), contentDescription = null, tint = c.contentOn(c.brick), modifier = Modifier.size(22.dp))
         Text(text, style = BumpTheme.typography.heading, color = c.contentOn(c.brick))
     }
 }

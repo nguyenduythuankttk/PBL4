@@ -20,6 +20,11 @@ object ErrorMessages {
         "scan not found" to R.string.error_not_found,
         "device not found" to R.string.error_not_found,
         "store not found" to R.string.error_not_found,
+        "email already in use" to R.string.error_email_in_use,
+        "invalid or expired otp" to R.string.error_otp_invalid,
+        "otp requested too recently" to R.string.error_otp_too_soon,
+        "password must be at most 72 bytes" to R.string.error_password_too_long,
+        "email change requires verification" to R.string.error_otp_invalid,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

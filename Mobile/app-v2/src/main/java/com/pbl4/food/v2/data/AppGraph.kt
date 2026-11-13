@@ -18,6 +18,16 @@ object AppGraph {
         private set
     lateinit var stores: StoreRepository
         private set
+    lateinit var account: AccountRepository
+        private set
+    lateinit var catalog: FoodCatalog
+        private set
+    lateinit var favorites: FavoriteRepository
+        private set
+    lateinit var posts: PostRepository
+        private set
+    lateinit var settings: AppSettings
+        private set
 
     /** Địa chỉ backend lúc build (-PapiUrl / local.properties API_URL), hiện trên màn đăng nhập để dễ kiểm tra. */
     val apiUrl: String = BuildConfig.API_URL
@@ -30,5 +40,10 @@ object AppGraph {
         foods = FoodRepository(http)
         devices = DeviceRepository(auth)
         stores = StoreRepository(http, auth)
+        account = AccountRepository(auth)
+        catalog = FoodCatalog(http)
+        favorites = FavoriteRepository(auth)
+        posts = PostRepository(http, auth)
+        settings = AppSettings(context)
     }
 }

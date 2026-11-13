@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
@@ -37,14 +38,14 @@ fun BumpButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: Int? = null,
     seed: Int = 31,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
     Row(
         modifier
-            .height(52.dp)
+            .height(buttonHeight())
             .clip(shape)
             .background(c.turmeric)
             .paperGrain(c.ink, seed = seed)
@@ -54,16 +55,29 @@ fun BumpButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = c.contentOn(c.turmeric), modifier = Modifier.size(22.dp))
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.contentOn(c.turmeric), modifier = Modifier.size(22.dp))
         Text(
             text,
-            style = BumpTheme.typography.heading,
+            style = buttonText(),
             color = c.contentOn(c.turmeric),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+/** Chữ nút chính: font tiêu đề hẹp đậm, cỡ 0,064 bề ngang màn (mockup), 20–30sp. Dùng chung cho nút viền (BumpOutlineButton). */
+@Composable
+fun buttonText(): androidx.compose.ui.text.TextStyle {
+    val w = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val size = (w * 0.064f).coerceIn(20f, 30f)
+    return BumpTheme.typography.title.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp)
+}
+
+/** Cao nút chính theo mockup ~0,15W, 52–64dp. */
+@Composable
+fun buttonHeight(): androidx.compose.ui.unit.Dp =
+    (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.15f).coerceIn(52f, 64f).dp
 
 /**
  * Nút phụ (spec 1.5): nền kem, viền đen mực, icon 24dp, không chữ.
@@ -72,7 +86,7 @@ fun BumpButton(
  */
 @Composable
 fun BumpIconButton(
-    icon: ImageVector,
+    icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,7 +103,7 @@ fun BumpIconButton(
             .handBorder(c.ink, shape, seed = seed),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = c.ink, modifier = Modifier.size(24.dp))
+        Icon(painterResource(icon), contentDescription = contentDescription, tint = c.ink, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -99,7 +113,7 @@ private fun BumpButtonPreview() {
     BumpTheme {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BumpButton(stringResource(R.string.result_details), {}, Modifier.weight(1f, fill = false))
-            BumpIconButton(Icons.Filled.LocationOn, stringResource(R.string.cd_show_stores), {})
+            BumpIconButton(BumpIcons.Pin, stringResource(R.string.cd_show_stores), {})
         }
     }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi Trang 13 Màn chào, 14 Đăng nhập, 18 Đăng ký, 19 Xác thực email. Bản gốc tiếng Việt. -->
+<resources>
+    <string name="login_google">Google</string>
+    <string name="register_title">Đăng ký</string>
+    <string name="register_name">Tên</string>
+    <string name="register_button">Đăng ký</string>
+    <string name="register_name_short">Tên cần ít nhất 3 ký tự.</string>
+    <string name="register_email_invalid">Email chưa đúng định dạng.</string>
+    <string name="register_password_short">Mật khẩu cần ít nhất 6 ký tự.</string>
+    <string name="otp_title">Xác thực</string>
+    <string name="otp_confirm">Xác nhận</string>
+    <!-- Đồng hồ chờ gửi lại mã: "0:45" -->
+    <string name="otp_timer">%1$d:%2$02d</string>
+    <string name="otp_resend">Gửi lại mã</string>
+    <string name="otp_need_six">Nhập đủ 6 số nhé.</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_otp_input">Ô nhập mã 6 số</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 10, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %2$d, %1$s. -->
+<resources>
+    <string name="regions_title">Ba miền</string>
+    <string name="region_north">Bắc</string>
+    <string name="region_central">Trung</string>
+    <string name="region_south">Nam</string>
+    <!-- Tiến độ đã thử trên tổng số món: "12/30" -->
+    <string name="regions_progress">%1$d/%2$d</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_regions_progress">Đã thử %1$d trên %2$d món</string>
+    <string name="cd_dish_tried">%1$s, đã thử</string>
+    <string name="cd_dish_untried">%1$s, chưa thử</string>
+</resources>

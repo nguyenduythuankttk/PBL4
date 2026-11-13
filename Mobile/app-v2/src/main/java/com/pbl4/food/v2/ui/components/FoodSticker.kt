@@ -1,42 +1,84 @@
 package com.pbl4.food.v2.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
+import java.text.Normalizer
 
 /**
- * Sticker món (spec 1.5): ảnh tròn, viền kem 4dp, bóng mềm.
- * [untried] = món chưa thử: mất màu + mờ 45%, làm bằng code, không cần file riêng.
- * [painter] null: TODO(asset) chưa có sticker vẽ tay của 30 món, tạm vẽ một tô bằng code.
+ * Mã món từ mã hoặc tên tiếng Việt: "bun_bo_hue" giữ nguyên; "Bún bò Huế" -> "bun_bo_hue" (bỏ dấu, đ -> d, nối "_").
+ * Cùng quy tắc với labels_map.to_dish_code của AI service, nên khớp cột foods.label.
+ */
+fun foodLabelOf(text: String): String {
+    val t = text.trim().lowercase()
+    if (Regex("^[a-z_]+$").matches(t)) return t
+    val noMarks = Normalizer.normalize(t.replace('đ', 'd'), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    return noMarks.replace(Regex("[^a-z0-9]+"), "_").trim('_')
+}
+
+/** Sticker vẽ tay của 30 món (asset-food-1..5.png -> res/drawable-nodpi/food_*.webp). Món lạ trả null. */
+@DrawableRes
+fun foodStickerRes(label: String): Int? = when (foodLabelOf(label)) {
+    "pho" -> R.drawable.food_pho
+    "bun_bo_hue" -> R.drawable.food_bun_bo_hue
+    "bun_rieu" -> R.drawable.food_bun_rieu
+    "bun_mam" -> R.drawable.food_bun_mam
+    "bun_thit_nuong" -> R.drawable.food_bun_thit_nuong
+    "bun_dau_mam_tom" -> R.drawable.food_bun_dau_mam_tom
+    "mi_quang" -> R.drawable.food_mi_quang
+    "cao_lau" -> R.drawable.food_cao_lau
+    "hu_tieu" -> R.drawable.food_hu_tieu
+    "banh_canh" -> R.drawable.food_banh_canh
+    "chao_long" -> R.drawable.food_chao_long
+    "canh_chua" -> R.drawable.food_canh_chua
+    "banh_xeo" -> R.drawable.food_banh_xeo
+    "banh_khot" -> R.drawable.food_banh_khot
+    "banh_can" -> R.drawable.food_banh_can
+    "banh_trang_nuong" -> R.drawable.food_banh_trang_nuong
+    "banh_mi" -> R.drawable.food_banh_mi
+    "banh_pia" -> R.drawable.food_banh_pia
+    "banh_beo" -> R.drawable.food_banh_beo
+    "banh_bot_loc" -> R.drawable.food_banh_bot_loc
+    "banh_cuon" -> R.drawable.food_banh_cuon
+    "banh_duc" -> R.drawable.food_banh_duc
+    "banh_gio" -> R.drawable.food_banh_gio
+    "banh_chung" -> R.drawable.food_banh_chung
+    "banh_tet" -> R.drawable.food_banh_tet
+    "com_tam" -> R.drawable.food_com_tam
+    "xoi_xeo" -> R.drawable.food_xoi_xeo
+    "ca_kho_to" -> R.drawable.food_ca_kho_to
+    "goi_cuon" -> R.drawable.food_goi_cuon
+    "nem_chua" -> R.drawable.food_nem_chua
+    else -> null
+}
+
+/**
+ * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo
+ * [contentDescription]. [untried] = món chưa thử: mất màu + mờ 45% (cảm giác nét chì), làm bằng bộ lọc, không file riêng.
+ * Món ngoài 30 lớp: icon tô vẽ tay trong nền tròn kem (không vẽ món bằng code, quy tắc 0A).
  */
 @Composable
 fun FoodSticker(
@@ -45,61 +87,25 @@ fun FoodSticker(
     painter: Painter? = null,
     size: Dp = 200.dp,
     untried: Boolean = false,
+    food: String? = null,
 ) {
     val c = BumpTheme.colors
+    val res = foodStickerRes(food ?: contentDescription)
+    val filter = if (untried) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
     Box(
         modifier
             .size(size)
             .alpha(if (untried) 0.45f else 1f)
-            .shadow(size / 20, CircleShape, ambientColor = c.ink, spotColor = c.ink)
-            .clip(CircleShape)
-            .background(c.paper)
-            .border(4.dp, c.paper, CircleShape)
-            .padding(4.dp)
             .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
     ) {
-        if (painter != null) {
-            Image(
-                painter,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                colorFilter = if (untried) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
-                modifier = Modifier.fillMaxSize().clip(CircleShape),
-            )
-        } else {
-            PlaceholderBowl(Modifier.fillMaxSize().clip(CircleShape))
+        when {
+            painter != null -> Image(painter, null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
+            res != null -> Image(painterResource(res), null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
+            else -> Box(Modifier.size(size * 0.9f).background(c.paper, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(BumpIcons.Bowl), contentDescription = null, tint = c.ink, modifier = Modifier.size(size * 0.5f))
+            }
         }
-    }
-}
-
-/** TODO(asset): tô tạm vẽ bằng 7 màu, thay bằng sticker vẽ tay (asset-food-1..5.png). */
-@Composable
-private fun PlaceholderBowl(modifier: Modifier) {
-    val c = BumpTheme.colors
-    Canvas(modifier.background(c.turmeric)) {
-        val w = size.width
-        val h = size.height
-        val stroke = Stroke(width = w * 0.02f, cap = StrokeCap.Round)
-        // nước dùng (đỏ gạch) + rau (xanh rêu) + sợi bún (kem)
-        val brothRect = Rect(Offset(w * 0.18f, h * 0.38f), Size(w * 0.64f, h * 0.18f))
-        drawOval(c.brick, brothRect.topLeft, brothRect.size)
-        listOf(0.34f to 0.44f, 0.5f to 0.42f, 0.62f to 0.47f, 0.42f to 0.5f).forEach { (x, y) ->
-            drawCircle(c.moss, radius = w * 0.04f, center = Offset(w * x, h * y))
-        }
-        repeat(3) { i ->
-            val y = h * (0.45f + i * 0.025f)
-            drawLine(c.paper, Offset(w * 0.28f, y), Offset(w * 0.72f, y + h * 0.01f), strokeWidth = w * 0.012f, cap = StrokeCap.Round)
-        }
-        // thân tô (kem, viền đen mực)
-        val bowl = Path().apply {
-            moveTo(w * 0.16f, h * 0.47f)
-            quadraticTo(w * 0.5f, h * 1.02f, w * 0.84f, h * 0.47f)
-            quadraticTo(w * 0.5f, h * 0.6f, w * 0.16f, h * 0.47f)
-            close()
-        }
-        drawPath(bowl, c.paper)
-        drawPath(bowl, c.ink, style = stroke)
-        drawOval(c.ink, brothRect.topLeft, brothRect.size, style = stroke)
     }
 }
 
@@ -110,6 +116,7 @@ private fun FoodStickerPreview() {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FoodSticker("Bún bò Huế", size = 120.dp)
             FoodSticker("Bún bò Huế", size = 120.dp, untried = true)
+            FoodSticker("Món lạ", size = 120.dp)
         }
     }
 }

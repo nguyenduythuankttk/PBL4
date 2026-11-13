@@ -16,6 +16,17 @@ class ScanRepository(private val auth: AuthRepository) {
     }
 
     suspend fun get(id: Long): Scan = parseScan(auth.authed("GET", "/scans/$id") as JSONObject)
+
+    /** Lịch sử quét mới nhất trước: các trang GET /scans (tối đa 50 / trang), dừng khi hết hoặc đủ [maxPages] trang. */
+    suspend fun recent(maxPages: Int = 6): List<Scan> {
+        val out = mutableListOf<Scan>()
+        for (page in 1..maxPages) {
+            val items = (auth.authed("GET", "/scans?page=$page&size=50") as JSONObject).items()
+            out += items.map(::parseScan)
+            if (items.size < 50) break
+        }
+        return out
+    }
 }
 
 /** Món ăn: GET /foods/:id công khai, không cần đăng nhập. */
@@ -29,6 +40,12 @@ class DeviceRepository(private val auth: AuthRepository) {
         val arr = auth.authed("GET", "/devices") as? JSONArray ?: return emptyList()
         return (0 until arr.length()).map { parseDevice(arr.getJSONObject(it)) }
     }
+
+    /** Tạo lại khóa (chỉ chủ camera): khóa cũ hết hiệu lực, khóa mới chỉ trả 1 lần. */
+    suspend fun rotateKey(id: Long): String = (auth.authed("POST", "/devices/$id/rotate-key") as JSONObject).getString("device_key")
+
+    /** Tham gia camera bằng mã trong QR chia sẻ ("pbl4://devices/join?code=..."). */
+    suspend fun join(code: String): Device = parseDevice(auth.authed("POST", "/devices/join", JSONObject().put("code", code)) as JSONObject)
 }
 
 /**
@@ -42,6 +59,9 @@ class StoreRepository(private val http: HttpClient, private val auth: AuthReposi
     }
 
     suspend fun get(id: Long): Store = parseStore(http.call("GET", "/stores/$id") as JSONObject)
+
+    /** Tìm quán theo tên / địa chỉ (GET /stores?q=). */
+    suspend fun search(q: String): List<Store> = (http.call("GET", "/stores?page=1&size=20&q=${enc(q)}") as JSONObject).items().map(::parseStore)
 
     suspend fun menu(id: Long): List<MenuItem> {
         val arr = when (val body = http.call("GET", "/stores/$id/menu")) {

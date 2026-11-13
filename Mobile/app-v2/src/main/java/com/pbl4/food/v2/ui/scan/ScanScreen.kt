@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.scan
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,9 +104,9 @@ fun ScanScreen(
             topBar = {
                 BumpHeader(
                     title = stringResource(R.string.scan_title),
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
-                        HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
+                        HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
                     ),
                 )
             },
@@ -197,7 +198,7 @@ private fun CameraChip(name: String, online: Boolean, onClick: () -> Unit, modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(BumpIcons.Camera, contentDescription = null, tint = c.paper, modifier = Modifier.size(26.dp))
+        Icon(painterResource(BumpIcons.Camera), contentDescription = null, tint = c.paper, modifier = Modifier.size(26.dp))
         Text(name, style = BumpTheme.typography.heading, color = c.paper, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(
             Modifier
