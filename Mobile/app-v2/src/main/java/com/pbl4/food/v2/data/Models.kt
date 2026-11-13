@@ -26,7 +26,7 @@ data class Scan(
 data class Food(val id: Long, val name: String, val description: String?, val imageUrls: List<String>)
 
 /** Camera ESP32 (GET /devices). [lastSeenAtMillis] = lần heartbeat gần nhất (ESP gửi mỗi 60 giây). */
-data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?) {
+data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?, val isOwner: Boolean = true) {
     /** Còn kết nối nếu heartbeat trong 150 giây gần đây (2 lần heartbeat + dư). */
     fun isOnline(nowMillis: Long): Boolean = lastSeenAtMillis != null && nowMillis - lastSeenAtMillis < ONLINE_WINDOW_MS
 
@@ -69,6 +69,7 @@ internal fun parseDevice(o: JSONObject) = Device(
     id = o.getLong("device_id"),
     name = o.optString("name"),
     lastSeenAtMillis = o.stringOrNull("last_seen_at")?.let { parseServerTime(it) },
+    isOwner = o.optString("role", "owner") == "owner",
 )
 
 /**
@@ -82,3 +83,47 @@ fun parseServerTime(text: String): Long? = runCatching {
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         .parse(normalized)?.time
 }.getOrNull()
+
+/**
+ * Quán (GET /stores, /stores/:id). [openTime], [closeTime] dạng "HH:mm" (pkg/clock của Go); [isOpen] server tính theo giờ
+ * server. API CHƯA có miền của quán (màu tem) và chưa lọc được theo món.
+ */
+data class Store(
+    val id: Long,
+    val name: String,
+    val address: String,
+    val imageUrls: List<String>,
+    val latitude: Double,
+    val longitude: Double,
+    val openTime: String,
+    val closeTime: String,
+    val isOpen: Boolean,
+    val rating: Float,
+    val ratingCount: Int,
+)
+
+/** Một dòng menu của quán (GET /stores/:id/menu). Cùng 1 món có thể có nhiều dòng theo cỡ (size). */
+data class MenuItem(val foodId: Long, val foodName: String, val isAvailable: Boolean)
+
+internal fun parseStore(o: JSONObject): Store {
+    val images = o.optJSONArray("images") ?: JSONArray()
+    return Store(
+        id = o.getLong("store_id"),
+        name = o.optString("name"),
+        address = o.optString("address"),
+        imageUrls = (0 until images.length()).mapNotNull { images.optString(it).takeIf { s -> s.isNotBlank() } },
+        latitude = o.optDouble("latitude", 0.0),
+        longitude = o.optDouble("longitude", 0.0),
+        openTime = o.optString("open_time"),
+        closeTime = o.optString("close_time"),
+        isOpen = o.optBoolean("is_open", true),
+        rating = o.optDouble("rating", 0.0).toFloat(),
+        ratingCount = o.optInt("rating_count", 0),
+    )
+}
+
+internal fun parseMenuItem(o: JSONObject) = MenuItem(
+    foodId = o.optLong("food_id"),
+    foodName = o.optString("food_name"),
+    isAvailable = o.optBoolean("is_available", true),
+)

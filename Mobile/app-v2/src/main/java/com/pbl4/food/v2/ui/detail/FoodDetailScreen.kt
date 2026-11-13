@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.detail
 
+import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -116,16 +117,16 @@ fun FoodDetailScreen(
             topBar = {
                 BumpHeader(
                     title = state.name,
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     // Theo mockup (spec 1.15, 13/11): khối phải có 2 icon, tim lưu món + chuông thông báo
                     end = listOf(
                         HeaderAction(
-                            if (state.isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            if (state.isSaved) BumpIcons.Heart else BumpIcons.Heart,
                             stringResource(if (state.isSaved) R.string.cd_unsave_food else R.string.cd_save_food),
                             onToggleSave,
                         ),
                         HeaderAction(
-                            Icons.Filled.Notifications,
+                            BumpIcons.Bell,
                             stringResource(R.string.cd_nav_notifications),
                             onNotifications,
                             badge = hasNewNotification,
@@ -189,7 +190,7 @@ fun FoodDetailScreen(
                         BumpButton(
                             text = stringResource(R.string.detail_find_stores),
                             onClick = onFindStores,
-                            icon = Icons.Filled.LocationOn,
+                            icon = BumpIcons.Pin,
                             modifier = gap.fillMaxWidth(),
                         )
                     }
@@ -238,7 +239,9 @@ private fun Ingredients(items: List<String>, modifier: Modifier = Modifier) {
     ) {
         items.forEachIndexed { i, name ->
             Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
+                val res = ingredientRes(name)
+                if (res != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(res), contentDescription = null, modifier = Modifier.size(56.dp))
+                else Box(
                     Modifier
                         .size(52.dp)
                         .background(fills[i % fills.size], CircleShape)
@@ -256,6 +259,38 @@ private fun Ingredients(items: List<String>, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/**
+ * Tranh nguyên liệu (asset-ingredient-1/2.png, asset-ingredient-sa.png -> ing_*.webp) theo tên tiếng Việt bỏ dấu
+ * ("thịt bò" -> thit_bo). Tên tiếng Anh / Nhật chưa khớp: chờ API trả mã nguyên liệu (Cần backend).
+ */
+private fun ingredientRes(name: String): Int? = when (com.pbl4.food.v2.ui.components.foodLabelOf(name)) {
+    "bun" -> R.drawable.ing_bun
+    "banh_pho" -> R.drawable.ing_banh_pho
+    "mi" -> R.drawable.ing_mi
+    "thit_bo" -> R.drawable.ing_thit_bo
+    "cha_lua" -> R.drawable.ing_cha_lua
+    "tom" -> R.drawable.ing_tom
+    "cua" -> R.drawable.ing_cua
+    "ca" -> R.drawable.ing_ca
+    "trung" -> R.drawable.ing_trung
+    "dau_phu" -> R.drawable.ing_dau_phu
+    "sa" -> R.drawable.ing_sa
+    "ot" -> R.drawable.ing_ot
+    "hanh_la" -> R.drawable.ing_hanh_la
+    "rau_thom" -> R.drawable.ing_rau_thom
+    "gia" -> R.drawable.ing_gia
+    "chanh" -> R.drawable.ing_chanh
+    "toi" -> R.drawable.ing_toi
+    "mam_ruoc" -> R.drawable.ing_mam_ruoc
+    "nuoc_mam" -> R.drawable.ing_nuoc_mam
+    "dau_phong" -> R.drawable.ing_dau_phong
+    "xoi" -> R.drawable.ing_xoi
+    "dau_xanh" -> R.drawable.ing_dau_xanh
+    "la_chuoi" -> R.drawable.ing_la_chuoi
+    "banh_trang" -> R.drawable.ing_banh_trang
+    else -> null
 }
 
 // ---------- dữ liệu giả cho @Preview (nội dung món là dữ liệu từ DB, không nằm trong strings.xml) ----------

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.pbl4.food.v2.data.FoodRegion
 import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.ContentLang
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
@@ -20,10 +21,37 @@ import com.pbl4.food.v2.ui.detail.PreviewDetailMissing
 import com.pbl4.food.v2.ui.detail.PreviewDetailVi
 import com.pbl4.food.v2.ui.home.HomeScreen
 import com.pbl4.food.v2.ui.home.PreviewHome
+import com.pbl4.food.v2.ui.auth.OtpScreen
+import com.pbl4.food.v2.ui.auth.RegisterScreen
+import com.pbl4.food.v2.ui.auth.WelcomeScreen
+import com.pbl4.food.v2.ui.community.CommunityScreen
+import com.pbl4.food.v2.ui.community.PostDetailScreen
+import com.pbl4.food.v2.ui.community.PreviewComments
+import com.pbl4.food.v2.ui.community.PreviewFeed
+import com.pbl4.food.v2.ui.login.LoginScreen
+import com.pbl4.food.v2.ui.login.LoginUiState
+import com.pbl4.food.v2.ui.profile.PreviewProfile
+import com.pbl4.food.v2.ui.profile.ProfileScreen
+import com.pbl4.food.v2.ui.profile.ProfileTab
+import com.pbl4.food.v2.ui.qr.QrScreen
+import com.pbl4.food.v2.ui.qr.QrUiState
+import com.pbl4.food.v2.ui.regions.RegionsScreen
+import com.pbl4.food.v2.ui.search.PreviewSearch
+import com.pbl4.food.v2.ui.search.SearchScreen
+import com.pbl4.food.v2.ui.settings.PreviewSettings
+import com.pbl4.food.v2.ui.settings.SettingsScreen
+import com.pbl4.food.v2.ui.regions.previewRegionsFor
 import com.pbl4.food.v2.ui.result.PreviewResult
 import com.pbl4.food.v2.ui.result.ResultScreen
 import com.pbl4.food.v2.ui.scan.PreviewScan
 import com.pbl4.food.v2.ui.scan.ScanScreen
+import com.pbl4.food.v2.ui.stores.NearbyStoresScreen
+import com.pbl4.food.v2.ui.stores.PreviewStores
+import com.pbl4.food.v2.ui.stores.PreviewStoreCard
+import com.pbl4.food.v2.ui.stores.PreviewStoreCardLong
+import com.pbl4.food.v2.ui.stores.PreviewStoresNoLocation
+import com.pbl4.food.v2.ui.stores.StoreCardScreen
+import com.pbl4.food.v2.ui.stores.StoreFilter
 import com.pbl4.food.v2.ui.theme.BumpTheme
 import com.pbl4.food.v2.ui.unknown.PreviewUnknown
 import com.pbl4.food.v2.ui.unknown.UnknownScreen
@@ -33,7 +61,12 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * đối chiếu với mockup (spec 1.14). Trang 4 → bấm nút dừng → Trang 5 → bấm "Chi tiết" → Trang 6 → quay lại.
  * Trang 4: bấm thẻ camera -> Trang 7 (giả lập không nhận ra món), "Quét lại" -> Trang 4.
  * Home -> tab la bàn -> Trang 4; Home -> bấm ghim món -> Trang 6.
- * Mở thẳng 1 màn (home | home-expanded | scan | unknown | result | detail | detail-missing):
+ * Trang 6 "Tìm quán" -> Trang 8 (stores-noloc: chưa có quyền vị trí, tìm theo món); bấm nút lọc để đổi nút sáng.
+ * Trang 8 bấm thẻ / ghim quán -> Trang 9 (store-card-long: tên dài, đóng cửa, chưa đánh giá); bấm sticker món -> Trang 6.
+ * Trang 10 Ba miền: bấm Bắc / Trung / Nam đổi dữ liệu giả; bấm sticker -> Trang 6.
+ * Trang 11–19 (dữ liệu giả): welcome | login | register | otp | settings | search | qr | profile (bấm tab đổi) | community
+ * (bấm bài -> post). Thanh dưới: nhà -> home, la bàn -> regions, chat -> community, người -> profile.
+ * Mở thẳng 1 màn (home | home-expanded | scan | unknown | result | detail | detail-missing | stores | stores-noloc | store-card | store-card-long | regions):
  * adb shell am start -n com.pbl4.food.v2/.debug.DebugScreensActivity --es screen detail
  * Giai đoạn 2 đổi thành màn Gallery liệt kê mọi màn / thành phần.
  */
@@ -50,6 +83,20 @@ class DebugScreensActivity : ComponentActivity() {
             var lang by rememberSaveable { mutableStateOf(ContentLang.VI) }
             var saved by rememberSaveable { mutableStateOf(false) }
             var scanning by rememberSaveable { mutableStateOf(true) }
+            var storeFilter by rememberSaveable { mutableStateOf<StoreFilter?>(null) }
+            var favorite by rememberSaveable { mutableStateOf(false) }
+            var collected by rememberSaveable { mutableStateOf(false) }
+            var region by rememberSaveable { mutableStateOf(FoodRegion.Central) }
+            var profileTab by rememberSaveable { mutableStateOf(ProfileTab.Book) }
+            val debugTab: (BumpTab) -> Unit = {
+                screen = when (it) {
+                    BumpTab.Home -> "home"
+                    BumpTab.Explore -> "regions"
+                    BumpTab.Chat -> "community"
+                    BumpTab.Profile -> "profile"
+                    BumpTab.Notifications -> screen
+                }
+            }
             BumpTheme {
                 when (screen) {
                     // Home: kéo / bấm tay nắm để mở tấm; bấm ghim món -> Trang 6; tab la bàn -> Trang 4
@@ -108,10 +155,71 @@ class DebugScreensActivity : ComponentActivity() {
                             onBack = { screen = "result" },
                             onToggleSave = { saved = !saved },
                             onSelectLang = { lang = it },
-                            onFindStores = {},
+                            onFindStores = { screen = "stores-noloc" },
                             onSelectTab = {},
                             hasNewNotification = true,
                         )
+                    }
+                    // Trang 8: dữ liệu giả, nút lọc chỉ đổi nút sáng (không sắp xếp lại)
+                    "stores", "stores-noloc" -> {
+                        BackHandler { screen = "detail" }
+                        val base = if (screen == "stores-noloc") PreviewStoresNoLocation else PreviewStores
+                        NearbyStoresScreen(
+                            base.copy(filter = storeFilter ?: base.filter),
+                            onBack = { screen = "detail" },
+                            onNotifications = {},
+                            onFilter = { storeFilter = it },
+                            onStore = { screen = "store-card" },
+                            onSelectTab = { if (it == BumpTab.Home) screen = "home" },
+                            hasNewNotification = true,
+                        )
+                    }
+                    // Trang 9: tim / ruy băng chỉ đổi icon tại chỗ; bấm sticker món -> Trang 6
+                    "store-card", "store-card-long" -> {
+                        BackHandler { screen = "stores" }
+                        val base = if (screen == "store-card-long") PreviewStoreCardLong else PreviewStoreCard
+                        StoreCardScreen(
+                            base.copy(isFavorite = favorite || base.isFavorite, isCollected = collected || base.isCollected),
+                            onBack = { screen = "stores" },
+                            onToggleFavorite = { favorite = !favorite },
+                            onDirections = {},
+                            onToggleCollect = { collected = !collected },
+                            onDish = { screen = "detail" },
+                        )
+                    }
+                    "regions" -> {
+                        BackHandler { screen = "home" }
+                        RegionsScreen(
+                            previewRegionsFor(region),
+                            onMenu = {},
+                            onNotifications = {},
+                            onRegion = { region = it },
+                            onDish = { screen = "detail" },
+                            onSelectTab = { if (it == BumpTab.Home) screen = "home" },
+                            hasNewNotification = true,
+                        )
+                    }
+                    "welcome" -> WelcomeScreen("vi", onChoose = { screen = "login" })
+                    "login" -> LoginScreen(LoginUiState(), "http://192.168.1.19:8080", { _, _ -> }, onBack = { screen = "welcome" }, onRegister = { screen = "register" })
+                    "register" -> {
+                        BackHandler { screen = "login" }
+                        RegisterScreen(false, null, onBack = { screen = "login" }, onRegister = { _, _, _ -> screen = "otp" }, onGoogle = {}, onLogin = { screen = "login" })
+                    }
+                    "otp" -> {
+                        BackHandler { screen = "register" }
+                        OtpScreen("minhanh@gmail.com", false, null, 45, onBack = { screen = "register" }, onSubmit = {}, onResend = {})
+                    }
+                    "settings" -> SettingsScreen(PreviewSettings, onBack = { screen = "profile" }, onLanguage = {}, onRotateKey = {}, onChangeEmail = { screen = "otp" }, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
+                    "search" -> SearchScreen(PreviewSearch, onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScanQr = { screen = "qr" }, onSelectTab = debugTab)
+                    "qr" -> QrScreen(QrUiState(resultName = "Bún bò mụ Rơi"), onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" })
+                    "profile" -> ProfileScreen(
+                        PreviewProfile.copy(tab = profileTab), onMenu = { screen = "settings" }, onSettings = { screen = "settings" }, onTab = { profileTab = it },
+                        onPost = { screen = "post" }, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
+                    )
+                    "community" -> CommunityScreen(PreviewFeed, false, null, onMenu = { screen = "settings" }, onCreate = {}, onOpen = { screen = "post" }, onReact = { _, _ -> }, onSelectTab = debugTab)
+                    "post" -> {
+                        BackHandler { screen = "community" }
+                        PostDetailScreen(PreviewFeed[0], PreviewComments, false, null, onBack = { screen = "community" }, onReact = {}, onSend = {})
                     }
                     else -> ResultScreen(
                         PreviewResult,

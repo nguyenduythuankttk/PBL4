@@ -1,0 +1,379 @@
+package com.pbl4.food.v2.ui.app
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.data.Comment
+import com.pbl4.food.v2.data.Device
+import com.pbl4.food.v2.data.ErrorMessages
+import com.pbl4.food.v2.data.FoodBrief
+import com.pbl4.food.v2.data.FoodRegion
+import com.pbl4.food.v2.data.LatLng
+import com.pbl4.food.v2.data.LocationReader
+import com.pbl4.food.v2.data.Me
+import com.pbl4.food.v2.data.Post
+import com.pbl4.food.v2.data.Scan
+import com.pbl4.food.v2.data.Store
+import com.pbl4.food.v2.data.distanceMeters
+import com.pbl4.food.v2.ui.community.Reaction
+import com.pbl4.food.v2.ui.profile.ProfileTab
+import com.pbl4.food.v2.ui.qr.QrTarget
+import com.pbl4.food.v2.ui.qr.QrUiState
+import com.pbl4.food.v2.ui.qr.parseQr
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Món + lịch sử quét: dùng chung cho Ba miền và Hồ sơ (cùng cách tính "đã thử"). */
+private suspend fun loadTried(): Pair<List<FoodBrief>, List<String>> = coroutineScope {
+    val foods = async { AppGraph.catalog.all() }
+    val scans = async { AppGraph.scans.recent() }
+    val f = foods.await()
+    f to triedLabelsNewestFirst(scans.await(), f)
+}
+
+// ======================= Trang 10 Ba miền =======================
+
+data class RegionsLoad(
+    val loading: Boolean = true,
+    val errorRes: Int? = null,
+    val region: FoodRegion = FoodRegion.Central,
+    val foods: List<FoodBrief> = emptyList(),
+    val tried: List<String> = emptyList(),
+)
+
+class RegionsViewModel : ViewModel() {
+    private val _state = MutableStateFlow(RegionsLoad())
+    val state: StateFlow<RegionsLoad> = _state.asStateFlow()
+
+    /** Đọc lại mỗi lần mở tab (có thể vừa quét thêm món). */
+    fun load() {
+        _state.update { it.copy(loading = it.foods.isEmpty(), errorRes = null) }
+        viewModelScope.launch {
+            try {
+                val (foods, tried) = loadTried()
+                _state.update { it.copy(loading = false, foods = foods, tried = tried) }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun setRegion(region: FoodRegion) = _state.update { it.copy(region = region) }
+}
+
+// ======================= Trang 11 Hồ sơ =======================
+
+data class ProfileLoad(
+    val loading: Boolean = true,
+    val errorRes: Int? = null,
+    val tab: ProfileTab = ProfileTab.Book,
+    val me: Me? = null,
+    val foods: List<FoodBrief> = emptyList(),
+    val tried: List<String> = emptyList(),
+    val scans: List<Scan> = emptyList(),
+    val posts: List<Post> = emptyList(),
+    val favoriteFoods: List<FoodBrief> = emptyList(),
+    val favoriteStores: List<Store> = emptyList(),
+)
+
+class ProfileViewModel : ViewModel() {
+    private val _state = MutableStateFlow(ProfileLoad())
+    val state: StateFlow<ProfileLoad> = _state.asStateFlow()
+
+    fun setTab(tab: ProfileTab) = _state.update { it.copy(tab = tab) }
+
+    /** Tải song song; phần phụ (bài đăng, yêu thích) lỗi thì để trống, chỉ lỗi hồ sơ mới hiện màn lỗi. */
+    fun load() {
+        _state.update { it.copy(loading = it.me == null, errorRes = null) }
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val me = async { AppGraph.account.me() }
+                    val foods = async { AppGraph.catalog.all() }
+                    val scans = async { runCatching { AppGraph.scans.recent() }.getOrDefault(emptyList()) }
+                    val favFoods = async { runCatching { AppGraph.favorites.foodIds() }.getOrDefault(emptyList()) }
+                    val favStores = async { runCatching { AppGraph.favorites.storeIds() }.getOrDefault(emptyList()) }
+                    val stores = async { runCatching { AppGraph.stores.list() }.getOrDefault(emptyList()) }
+                    val m = me.await()
+                    val posts = async { runCatching { AppGraph.posts.byUser(m.id) }.getOrDefault(emptyList()) }
+                    val f = foods.await()
+                    val s = scans.await()
+                    val storeIds = favStores.await().toSet()
+                    val foodIds = favFoods.await().toSet()
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            me = m,
+                            foods = f,
+                            scans = s,
+                            tried = triedLabelsNewestFirst(s, f),
+                            posts = posts.await(),
+                            favoriteFoods = f.filter { food -> food.id in foodIds },
+                            favoriteStores = stores.await().filter { st -> st.id in storeIds },
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+}
+
+// ======================= Trang 12 Cộng đồng =======================
+
+data class FeedLoad(val loading: Boolean = true, val errorRes: Int? = null, val posts: List<Post> = emptyList(), val posting: Boolean = false)
+
+class CommunityViewModel : ViewModel() {
+    private val _state = MutableStateFlow(FeedLoad())
+    val state: StateFlow<FeedLoad> = _state.asStateFlow()
+
+    fun load() {
+        _state.update { it.copy(loading = true, errorRes = null) }
+        viewModelScope.launch {
+            try {
+                val posts = AppGraph.posts.feed()
+                _state.update { it.copy(loading = false, posts = posts) }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    /** Bấm lại đúng cảm xúc đang chọn = gỡ; server trả bài mới thì thay vào danh sách. */
+    fun react(postId: String, reaction: Reaction, onError: (Int) -> Unit = {}) {
+        val post = _state.value.posts.firstOrNull { it.id == postId } ?: return
+        val type = if (post.myReaction == reaction.api) null else reaction.api
+        viewModelScope.launch {
+            try {
+                val updated = AppGraph.posts.react(postId, type) ?: AppGraph.posts.get(postId)
+                replace(updated)
+            } catch (e: Exception) {
+                onError(ErrorMessages.of(e))
+            }
+        }
+    }
+
+    fun replace(post: Post) = _state.update { s -> s.copy(posts = s.posts.map { if (it.id == post.id) post else it }) }
+
+    /** Đăng bài: tải ảnh lên (POST /uploads) rồi tạo bài; xong đọc lại bảng tin. */
+    fun create(jpeg: ByteArray, caption: String, onDone: (Int?) -> Unit) {
+        if (_state.value.posting) return
+        _state.update { it.copy(posting = true) }
+        viewModelScope.launch {
+            try {
+                val url = AppGraph.posts.upload(jpeg)
+                AppGraph.posts.create(caption, url)
+                _state.update { it.copy(posting = false) }
+                onDone(null)
+                load()
+            } catch (e: Exception) {
+                _state.update { it.copy(posting = false) }
+                onDone(ErrorMessages.of(e))
+            }
+        }
+    }
+}
+
+data class PostDetailLoad(
+    val post: Post? = null,
+    val comments: List<Comment> = emptyList(),
+    val loading: Boolean = true,
+    val sending: Boolean = false,
+    val errorRes: Int? = null,
+)
+
+class PostDetailViewModel : ViewModel() {
+    private val _state = MutableStateFlow(PostDetailLoad())
+    val state: StateFlow<PostDetailLoad> = _state.asStateFlow()
+    private var id: String? = null
+
+    fun load(postId: String, initial: Post?) {
+        if (id == postId && _state.value.post != null) return
+        id = postId
+        _state.value = PostDetailLoad(post = initial, loading = true)
+        viewModelScope.launch {
+            try {
+                val post = async { AppGraph.posts.get(postId) }
+                val comments = AppGraph.posts.comments(postId)
+                _state.value = PostDetailLoad(post = post.await(), comments = comments, loading = false)
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun react(reaction: Reaction, onUpdated: (Post) -> Unit) {
+        val post = _state.value.post ?: return
+        val type = if (post.myReaction == reaction.api) null else reaction.api
+        viewModelScope.launch {
+            try {
+                val updated = AppGraph.posts.react(post.id, type) ?: AppGraph.posts.get(post.id)
+                _state.update { it.copy(post = updated, errorRes = null) }
+                onUpdated(updated)
+            } catch (e: Exception) {
+                _state.update { it.copy(errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun send(text: String) {
+        val post = _state.value.post ?: return
+        _state.update { it.copy(sending = true, errorRes = null) }
+        viewModelScope.launch {
+            try {
+                AppGraph.posts.addComment(post.id, text)
+                val comments = AppGraph.posts.comments(post.id)
+                _state.update { it.copy(sending = false, comments = comments, post = it.post?.copy(commentCount = comments.size)) }
+            } catch (e: Exception) {
+                _state.update { it.copy(sending = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+}
+
+// ======================= Trang 15 Cài đặt =======================
+
+data class SettingsLoad(
+    val me: Me? = null,
+    val camera: Device? = null,
+    val newKey: String? = null,
+    val messageRes: Int? = null,
+)
+
+class SettingsViewModel : ViewModel() {
+    private val _state = MutableStateFlow(SettingsLoad())
+    val state: StateFlow<SettingsLoad> = _state.asStateFlow()
+
+    fun load() {
+        viewModelScope.launch {
+            val me = runCatching { AppGraph.account.me() }.getOrNull()
+            val camera = runCatching { AppGraph.devices.list().firstOrNull() }.getOrNull()
+            _state.update { it.copy(me = me ?: it.me, camera = camera) }
+        }
+    }
+
+    fun rotateKey() {
+        val camera = _state.value.camera ?: return
+        viewModelScope.launch {
+            try {
+                val key = AppGraph.devices.rotateKey(camera.id)
+                _state.update { it.copy(newKey = key) }
+            } catch (e: Exception) {
+                _state.update { it.copy(messageRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun clearKey() = _state.update { it.copy(newKey = null) }
+    fun showMessage(res: Int?) = _state.update { it.copy(messageRes = res) }
+}
+
+// ======================= Trang 16 Tìm kiếm =======================
+
+data class SearchLoad(
+    val query: String = "",
+    val showFoods: Boolean = true,
+    val showStores: Boolean = true,
+    val foods: List<FoodBrief> = emptyList(),
+    val stores: List<Pair<Store, Int?>> = emptyList(),
+    val loading: Boolean = false,
+    val errorRes: Int? = null,
+    val searched: Boolean = false,
+)
+
+class SearchViewModel : ViewModel() {
+    private val _state = MutableStateFlow(SearchLoad())
+    val state: StateFlow<SearchLoad> = _state.asStateFlow()
+    private var job: Job? = null
+    private var me: LatLng? = null
+
+    /** Vị trí chỉ đọc nếu đã có quyền (không xin quyền ở màn này). */
+    fun locate(context: Context) {
+        if (!LocationReader.hasPermission(context)) return
+        val app = context.applicationContext
+        viewModelScope.launch { me = runCatching { LocationReader.current(app) }.getOrNull() }
+    }
+
+    /** Gõ xong 350 ms mới tìm (đỡ gọi API mỗi phím); ô trống thì xóa kết quả. */
+    fun setQuery(q: String) {
+        _state.update { it.copy(query = q) }
+        job?.cancel()
+        if (q.isBlank()) {
+            _state.update { it.copy(foods = emptyList(), stores = emptyList(), loading = false, searched = false, errorRes = null) }
+            return
+        }
+        job = viewModelScope.launch {
+            delay(350)
+            _state.update { it.copy(loading = true, errorRes = null) }
+            try {
+                coroutineScope {
+                    val foods = async { AppGraph.catalog.search(q) }
+                    val stores = async { AppGraph.stores.search(q) }
+                    val here = me
+                    val withDistance = stores.await()
+                        .map { s -> s to here?.let { distanceMeters(it, LatLng(s.latitude, s.longitude)) } }
+                        .sortedBy { it.second ?: Int.MAX_VALUE }
+                    _state.update { it.copy(loading = false, foods = foods.await(), stores = withDistance, searched = true) }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun toggleFoods() = _state.update { it.copy(showFoods = !it.showFoods) }
+    fun toggleStores() = _state.update { it.copy(showStores = !it.showStores) }
+}
+
+// ======================= Trang 17 Quét mã =======================
+
+class QrViewModel : ViewModel() {
+    private val _state = MutableStateFlow(QrUiState())
+    val state: StateFlow<QrUiState> = _state.asStateFlow()
+
+    /** Mở được gì sau khi quét: quán (Trang 9) hoặc camera vừa tham gia (Trang 4). */
+    var target: QrTarget? = null
+        private set
+
+    fun onScanned(raw: String) {
+        val t = parseQr(raw)
+        target = t
+        when (t) {
+            null -> _state.value = QrUiState(errorRes = R.string.qr_unknown)
+            is QrTarget.Store -> {
+                _state.value = QrUiState(busy = true)
+                viewModelScope.launch {
+                    _state.value = try {
+                        QrUiState(resultName = AppGraph.stores.get(t.id).name)
+                    } catch (e: Exception) {
+                        QrUiState(errorRes = ErrorMessages.of(e))
+                    }
+                }
+            }
+            is QrTarget.DeviceJoin -> {
+                _state.value = QrUiState(busy = true)
+                viewModelScope.launch {
+                    _state.value = try {
+                        QrUiState(resultName = AppGraph.devices.join(t.code).name, resultIsCamera = true)
+                    } catch (e: Exception) {
+                        QrUiState(errorRes = ErrorMessages.of(e))
+                    }
+                }
+            }
+        }
+    }
+
+    fun showError(res: Int) {
+        _state.value = QrUiState(errorRes = res)
+    }
+}

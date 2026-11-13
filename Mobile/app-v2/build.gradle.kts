@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview) // @Preview
     implementation(libs.androidx.lifecycle.viewmodel.compose) // ViewModel + StateFlow (đã duyệt 13/11)
+    implementation(libs.code.scanner) // Trang 17 quét QR: Google code scanner, bản trong libs.versions.toml (đã duyệt 13/11)
     debugImplementation(libs.androidx.compose.ui.tooling) // Android Studio vẽ bản xem trước
     testImplementation(libs.junit)
 }

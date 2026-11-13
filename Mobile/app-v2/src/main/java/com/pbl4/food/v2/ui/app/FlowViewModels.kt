@@ -7,6 +7,7 @@ import com.pbl4.food.v2.data.Device
 import com.pbl4.food.v2.data.ErrorMessages
 import com.pbl4.food.v2.data.Food
 import com.pbl4.food.v2.data.Scan
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,7 +83,7 @@ class LiveScanViewModel : ViewModel() {
 }
 
 /** Trạng thái Trang 6: đang tải / lỗi / có món. */
-data class FoodUiState(val loading: Boolean = true, val errorRes: Int? = null, val food: Food? = null)
+data class FoodUiState(val loading: Boolean = true, val errorRes: Int? = null, val food: Food? = null, val isSaved: Boolean = false)
 
 class FoodDetailViewModel : ViewModel() {
     private val _state = MutableStateFlow(FoodUiState())
@@ -95,9 +96,24 @@ class FoodDetailViewModel : ViewModel() {
         _state.value = FoodUiState(loading = true)
         viewModelScope.launch {
             _state.value = try {
-                FoodUiState(loading = false, food = AppGraph.foods.get(foodId))
+                val saved = async { runCatching { AppGraph.favorites.isFood(foodId) }.getOrDefault(false) }
+                FoodUiState(loading = false, food = AppGraph.foods.get(foodId), isSaved = saved.await())
             } catch (e: Exception) {
                 FoodUiState(loading = false, errorRes = ErrorMessages.of(e))
+            }
+        }
+    }
+
+    /** Tim lưu món (API /users/me/favorites/foods): đổi ngay trên màn, lỗi thì trả về như cũ. */
+    fun toggleSave() {
+        val food = _state.value.food ?: return
+        val target = !_state.value.isSaved
+        _state.update { it.copy(isSaved = target) }
+        viewModelScope.launch {
+            try {
+                AppGraph.favorites.setFood(food.id, target)
+            } catch (e: Exception) {
+                _state.update { it.copy(isSaved = !target) }
             }
         }
     }

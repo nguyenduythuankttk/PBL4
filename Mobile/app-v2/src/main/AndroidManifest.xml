@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17+: gọi server trong mạng LAN (laptop chạy Go) cần quyền này, xin lúc chạy (BumpAppRoot) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Trang 8: tính khoảng cách tới quán, đọc 1 lần khi mở màn (không chạy nền). Xin lúc chạy; từ chối thì xếp theo đánh giá -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- localeConfig: Android 13+ cho chọn ngôn ngữ riêng cho app trong Cài đặt hệ thống (VI / EN / JA).
          Nút chọn ngôn ngữ trong app làm ở màn Cài đặt (giai đoạn sau).

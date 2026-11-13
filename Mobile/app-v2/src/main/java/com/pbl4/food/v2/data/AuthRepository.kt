@@ -12,6 +12,15 @@ import org.json.JSONObject
  * Refresh token chỉ dùng được 1 lần nên mọi lần gia hạn đi qua [mutex]; request khác vừa gia hạn xong thì dùng luôn.
  * [session] = null nghĩa là chưa đăng nhập: giao diện quay về màn đăng nhập.
  */
+/** Đọc "sub" từ phần giữa JWT (base64url). Sai định dạng trả null. */
+internal fun jwtSubject(token: String): String? = runCatching {
+    val payload = token.split(".")[1]
+    // android.util.Base64 (java.util.Base64 cần API 26, app chạy từ API 24)
+    val bytes = android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+    val json = String(bytes, Charsets.UTF_8)
+    JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
+}.getOrNull()
+
 class AuthRepository(private val http: HttpClient, private val store: TokenStore) {
     private val tokens = MutableStateFlow(store.load())
     val session: StateFlow<Tokens?> = tokens.asStateFlow()
@@ -20,6 +29,27 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
     suspend fun login(email: String, password: String) {
         val res = http.call("POST", "/auth/login", JSONObject().put("email", email.trim()).put("password", password))
         save(res as JSONObject)
+    }
+
+    /**
+     * Mã người dùng đang đăng nhập: trường "sub" trong access token (JWT). GET /users/me không trả mã này mà
+     * GET /posts chỉ có user_id, nên Hồ sơ cần nó để lọc "bài của tôi". Chỉ đọc, không kiểm chữ ký (server đã kiểm).
+     */
+    fun currentUserId(): String? = tokens.value?.access?.let { jwtSubject(it) }
+
+    /** Đăng ký bước 1: gửi mã 6 số tới email (POST /auth/register/otp). Server chỉ cho xin lại sau 60 giây. */
+    suspend fun sendRegisterOtp(email: String) {
+        http.call("POST", "/auth/register/otp", JSONObject().put("email", email.trim()))
+    }
+
+    /** Đăng ký bước 2 (POST /auth/register): thành công thì server trả token, app vào thẳng như đã đăng nhập. */
+    suspend fun register(username: String, email: String, password: String, otp: String) {
+        val body = JSONObject()
+            .put("username", username.trim())
+            .put("email", email.trim())
+            .put("password", password)
+            .put("otp", otp)
+        save(http.call("POST", "/auth/register", body) as JSONObject)
     }
 
     /** Đăng xuất ở máy trước, thu hồi refresh token ở server sau (lỗi mạng thì bỏ qua). */

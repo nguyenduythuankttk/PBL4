@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.unknown
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -94,9 +94,9 @@ fun UnknownScreen(
             topBar = {
                 BumpHeader(
                     title = stringResource(R.string.unknown_title),
-                    start = HeaderAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back), onBack),
+                    start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
-                        HeaderAction(Icons.Filled.Notifications, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
+                        HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
                     ),
                 )
             },
@@ -113,7 +113,7 @@ fun UnknownScreen(
                 ) {
                     BumpButton(stringResource(R.string.unknown_rescan), onRescan, Modifier.weight(1f))
                     // Bút chì: chọn đúng món (POST /scans/:id/confirm), hộp chọn món chờ mockup (spec 1.13)
-                    BumpIconButton(Icons.Filled.Edit, stringResource(R.string.cd_fix_dish), onFixDish)
+                    BumpIconButton(BumpIcons.Pencil, stringResource(R.string.cd_fix_dish), onFixDish)
                 }
             },
         ) { innerPadding ->
@@ -142,9 +142,9 @@ fun UnknownScreen(
                         modifier = Modifier.padding(horizontal = w * 0.01f, vertical = d.blockGap / 2),
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TipTile(BumpIcons.Phone, stringResource(R.string.unknown_tip_closer), tile, seed = 201)
+                        TipTile(BumpIcons.HandPhone, stringResource(R.string.unknown_tip_closer), tile, seed = 201)
                         TipTile(BumpIcons.Bulb, stringResource(R.string.unknown_tip_light), tile, seed = 202)
-                        TipTile(BumpIcons.PlateFrame, stringResource(R.string.unknown_tip_whole_plate), tile, seed = 203)
+                        TipTile(BumpIcons.Viewfinder, stringResource(R.string.unknown_tip_whole_plate), tile, seed = 203)
                     }
                 }
             }
@@ -154,7 +154,7 @@ fun UnknownScreen(
 
 /** Thẻ mẹo: ô vuông vàng nghệ viền kem, hình minh họa, nhãn ≤ 2 từ chữ kem đậm bên dưới. Không bấm. */
 @Composable
-private fun TipTile(icon: ImageVector, label: String, size: Dp, seed: Int) {
+private fun TipTile(icon: Int, label: String, size: Dp, seed: Int) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -167,7 +167,7 @@ private fun TipTile(icon: ImageVector, label: String, size: Dp, seed: Int) {
             contentAlignment = Alignment.Center,
         ) {
             // TODO(asset): tranh vẽ tay (tay cầm điện thoại, bóng đèn, đĩa trong khung); tạm là icon nét
-            Icon(icon, contentDescription = null, tint = c.ink, modifier = Modifier.size(size * 0.55f))
+            Icon(painterResource(icon), contentDescription = null, tint = c.ink, modifier = Modifier.size(size * 0.55f))
         }
         Text(
             label,
@@ -180,10 +180,7 @@ private fun TipTile(icon: ImageVector, label: String, size: Dp, seed: Int) {
     }
 }
 
-/**
- * TODO(asset): tranh "người gãi đầu cầm đĩa trống" (asset-illus.png). Tạm: đĩa trống kem viền đen mực
- * + 3 dấu hỏi vàng tươi như mockup.
- */
+/** Tranh "người gãi đầu cầm đĩa trống" (asset-illus.png -> illus_confused) + 3 dấu hỏi vàng tươi như mockup (chữ). */
 @Composable
 private fun PlaceholderIllustration(height: Dp, description: String) {
     val c = BumpTheme.colors
@@ -194,20 +191,12 @@ private fun PlaceholderIllustration(height: Dp, description: String) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val plateW = size.width * 0.55f
-            val plateH = plateW * 0.32f
-            val topLeft = Offset((size.width - plateW) / 2, size.height * 0.62f)
-            drawOval(c.paper, topLeft, Size(plateW, plateH))
-            drawOval(c.ink, topLeft, Size(plateW, plateH), style = Stroke(width = 2.5.dp.toPx()))
-            val inner = Size(plateW * 0.62f, plateH * 0.5f)
-            drawOval(c.ink, Offset(topLeft.x + (plateW - inner.width) / 2, topLeft.y + (plateH - inner.height) / 2), inner, style = Stroke(width = 1.5.dp.toPx()))
-        }
-        val q = (height.value * 0.22f).sp
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.illus_confused), contentDescription = null, modifier = Modifier.fillMaxSize().padding(top = height * 0.12f))
+        val q = (height.value * 0.2f).sp
         val style = BumpTheme.typography.display.copy(fontSize = q, lineHeight = q)
-        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopStart).padding(start = height * 0.25f, top = height * 0.12f))
+        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopStart).padding(start = height * 0.2f, top = height * 0.1f))
         Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopCenter))
-        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopEnd).padding(end = height * 0.25f, top = height * 0.12f))
+        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopEnd).padding(end = height * 0.2f, top = height * 0.1f))
     }
 }
 
