@@ -5,4 +5,6 @@
     <string name="common_close">Đóng</string>
     <!-- Bấm nút của tính năng backend chưa có (Google, đổi mật khẩu…) -->
     <string name="common_not_supported">Tính năng này chưa có, nhóm đang làm.</string>
+    <string name="common_loading">Đang tải…</string>
+    <string name="common_done">Xong</string>
 </resources>

@@ -325,7 +325,7 @@ internal fun AuthScaffold(
 @Composable
 internal fun ErrorLine(errorRes: Int?) {
     errorRes?.let {
-        Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
+        Text(stringResource(it), style = com.pbl4.food.v2.ui.components.scaled(BumpScale.field(), FontWeight.SemiBold), color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
     }
 }
 

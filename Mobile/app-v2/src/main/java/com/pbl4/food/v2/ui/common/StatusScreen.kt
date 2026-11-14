@@ -1,5 +1,11 @@
 package com.pbl4.food.v2.ui.common
 
+import androidx.compose.ui.text.font.FontWeight
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.EmptyState
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.foundation.layout.Box
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +37,11 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
 /**
- * Màn trạng thái dùng chung khi chưa có mockup (khung-con-thieu.md: "màn lỗi / màn trống / đang tải dùng chung",
- * TỰ SUY theo spec): header 3 khối như màn gốc, nền chàm, câu ngắn chữ kem, nút thử lại nếu có.
- * [loading] = true: vòng xoay vàng tươi thay cho câu chữ.
+ * Màn trạng thái dùng chung (mockup bump-man-thieu-3.png "Lỗi kết nối"; "Đang tải" không có mockup, mô tả trong
+ * PROMPT-GEMINI-MAN-THIEU.md): header 3 khối như màn gốc (☰ nếu có [onMenu], không thì ←), thanh dưới nếu có [selectedTab].
+ * - [loading] = true: nền giấy kem, vòng xoay vàng nghệ + "Đang tải…".
+ * - Lỗi: nền chàm, minh họa (khi có [onRetry]: lỗi tải / mạng), câu chữ kem 0,075W, nút "Thử lại" rộng 0,82W.
+ * TODO(asset): tranh phích cắm bị rút + vệt sơn đỏ gạch (illus_plug_unplugged, chưa có) — tạm ic_warning lòng đỏ gạch nét kem.
  */
 @Composable
 fun StatusScreen(
@@ -45,35 +53,47 @@ fun StatusScreen(
     onRetry: (() -> Unit)? = null,
     selectedTab: BumpTab? = null,
     onSelectTab: (BumpTab) -> Unit = {},
+    onMenu: (() -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
+    val w = BumpScale.w().dp
     Scaffold(
         modifier = modifier,
-        containerColor = c.indigo,
+        containerColor = if (loading) c.paper else c.indigo,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             BumpHeader(
                 title = title,
-                start = onBack?.let { HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), it) },
+                start = when {
+                    onMenu != null -> HeaderAction(BumpIcons.Menu, stringResource(R.string.cd_menu), onMenu)
+                    onBack != null -> HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack)
+                    else -> null
+                },
             )
         },
         bottomBar = { if (selectedTab != null) BumpBottomNav(selected = selectedTab, onSelect = onSelectTab) },
     ) { innerPadding ->
-        Column(
+        Box(
             Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .paperGrain(c.paper, alpha = 0.06f, seed = 251)
-                .padding(horizontal = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .then(if (loading) Modifier.paperGrain(c.ink, seed = 252) else Modifier.paperGrain(c.paper, alpha = 0.06f, seed = 251)),
         ) {
             if (loading) {
-                CircularProgressIndicator(color = c.sun, trackColor = c.indigo, modifier = Modifier.size(48.dp))
-            }
-            message?.let { Text(it, style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center) }
-            if (onRetry != null) {
-                BumpButton(stringResource(R.string.common_retry), onRetry, Modifier.fillMaxWidth(0.6f))
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(w * 0.06f)) {
+                    CircularProgressIndicator(color = c.turmeric, trackColor = c.paper, strokeWidth = 5.dp, modifier = Modifier.size(w * 0.16f))
+                    Text(stringResource(R.string.common_loading), style = scaled(BumpScale.sp(0.068f, 22f, 28f), FontWeight.SemiBold), color = c.ink)
+                }
+            } else {
+                EmptyState(
+                    text = message.orEmpty(),
+                    textColor = c.paper,
+                    picture = if (onRetry != null) {
+                        { ColorIcon(BumpIcons.Warning, w * 0.36f, fill = c.brick, stroke = c.paper) }
+                    } else null,
+                    buttonText = onRetry?.let { stringResource(R.string.common_retry) },
+                    onButton = { onRetry?.invoke() },
+                )
             }
         }
     }

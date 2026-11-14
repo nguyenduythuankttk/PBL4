@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.profile
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
 import androidx.compose.foundation.Canvas
@@ -115,7 +116,11 @@ data class Postcard(val storeName: String, val note: String, val foodLabel: Stri
 data class ScanItem(val id: Long, val foodName: String, val foodId: Long?, val createdAtMillis: Long?, val confidence: Float, val recognized: Boolean)
 
 @Immutable
-data class SavedItem(val id: Long, val name: String, val isStore: Boolean)
+data class SavedItem(val id: Long, val name: String, val isStore: Boolean, val stallVariant: Int = 0)
+
+/** 1 mốc Dấu chân = 1 lần check-in quán ([dateText] đã định dạng "12/11"; [stallVariant] chọn tranh quán). */
+@Immutable
+data class Footprint(val storeId: Long, val storeName: String, val dateText: String, val stallVariant: Int = 0)
 
 /**
  * Dữ liệu Trang 11. 3 số (người dùng chốt 13/11): [triedCount] món đã thử · [favoriteStores] quán đã bấm tim ·
@@ -135,6 +140,8 @@ data class ProfileUiState(
     val postcards: List<Postcard> = emptyList(),
     val scans: List<ScanItem> = emptyList(),
     val saved: List<SavedItem> = emptyList(),
+    /** Cần backend: GET /checkins (HOP-DONG-API mục 4.2). App thật hiện câu trống. */
+    val footprints: List<Footprint> = emptyList(),
     val loading: Boolean = false,
     val errorRes: Int? = null,
 )
@@ -200,9 +207,15 @@ fun ProfileScreen(
                             ProfileTab.Posts -> PostsGrid(state.posts, w, onPost)
                             ProfileTab.Book -> BookTab(state.book, state.triedCount, state.postcards, w, onFood)
                             ProfileTab.Scans -> ScansList(state.scans, w, onScan)
-                            ProfileTab.Footprints -> EmptyLine(stringResource(R.string.profile_footprints_empty), BumpIcons.Footprints)
-                            ProfileTab.Saved -> SavedList(state.saved, w, onFood, onStore)
-                            ProfileTab.Reposts -> EmptyLine(stringResource(R.string.profile_reposts_empty), BumpIcons.Sync)
+                            ProfileTab.Footprints -> FootprintsTimeline(state.footprints, w, onStore)
+                            ProfileTab.Saved -> SavedGrid(state.saved, w, onFood, onStore)
+                            // mẫu "Cộng đồng trống" (PROMPT-GEMINI-MAN-THIEU: tab Đăng lại trống): minh họa mờ + 1 câu
+                            ProfileTab.Reposts -> com.pbl4.food.v2.ui.components.EmptyState(
+                                text = stringResource(R.string.profile_reposts_empty),
+                                picture = { ColorIcon(BumpIcons.Sync, w * 0.3f, stroke = c.ink.copy(alpha = 0.3f)) },
+                                fillHeight = false,
+                                modifier = Modifier.padding(vertical = w * 0.08f),
+                            )
                         }
                     }
                 }
@@ -429,25 +442,75 @@ private fun PercentRing(confidence: Float) {
     }
 }
 
-/** Tab Đã lưu: món + quán đã bấm tim. */
+/**
+ * Tab Dấu chân (mockup bump-man-thieu-2.png màn trái): dòng thời gian dọc, nét đứt mực nối các mốc; mỗi mốc: ngày nhỏ,
+ * chấm mực, tem nhỏ (tranh quán) 0,17W, tên quán. Bấm mốc mở Trang 9.
+ */
 @Composable
-private fun SavedList(saved: List<SavedItem>, w: Dp, onFood: (Long) -> Unit, onStore: (Long) -> Unit) {
+private fun FootprintsTimeline(items: List<Footprint>, w: Dp, onStore: (Long) -> Unit) {
+    val c = BumpTheme.colors
+    if (items.isEmpty()) { EmptyLine(stringResource(R.string.profile_footprints_empty), BumpIcons.Footprints); return }
+    val rowH = w * 0.26f
+    val dateW = w * 0.12f // cột ngày; chấm mực 0,03W nằm ngay sau
+    val dot = w * 0.03f
+    Column(
+        Modifier.fillMaxWidth().drawBehind {
+            // nét đứt dọc nối chấm đầu và chấm cuối (đường thẳng: quy tắc 0A cho phép vẽ code)
+            val x = (dateW + dot / 2).toPx()
+            val top = rowH.toPx() / 2
+            val bottom = size.height - rowH.toPx() / 2
+            if (bottom > top) drawLine(
+                c.ink, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+            )
+        },
+    ) {
+        items.forEachIndexed { i, f ->
+            Row(
+                Modifier.fillMaxWidth().height(rowH).clickable(role = Role.Button) { onStore(f.storeId) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(f.dateText, style = scaled(BumpScale.sp(0.05f, 16f, 20f), FontWeight.SemiBold), color = c.ink, modifier = Modifier.width(dateW))
+                Box(Modifier.size(dot).background(c.ink, CircleShape))
+                Box(Modifier.padding(start = w * 0.045f).width(w * 0.17f)) {
+                    StampFrame(c.turmeric, Modifier.fillMaxWidth(), tilt = if (i % 2 == 0) -3f else 2f) {
+                        StallPicture(Modifier.fillMaxSize().background(c.paper).padding(3.dp), f.stallVariant)
+                    }
+                }
+                Text(
+                    f.storeName, style = scaled(BumpScale.sp(0.058f, 18f, 24f), FontWeight.SemiBold), color = c.ink,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = w * 0.04f).weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Tab Đã lưu (mockup bump-man-thieu-2.png màn giữa): lưới 2 cột thẻ tem vàng nghệ; trong tem: sticker món hoặc tranh quán
+ * + tên; góc phải trên mỗi thẻ 1 dấu kẹp sách đỏ gạch tô đặc. Thẻ rộng 0,4W, cách nhau 0,05W.
+ */
+@Composable
+private fun SavedGrid(saved: List<SavedItem>, w: Dp, onFood: (Long) -> Unit, onStore: (Long) -> Unit) {
     val c = BumpTheme.colors
     if (saved.isEmpty()) { EmptyLine(stringResource(R.string.profile_saved_empty), BumpIcons.bookmark(false)); return }
-    Column {
-        saved.forEach { item ->
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { if (item.isStore) onStore(item.id) else onFood(item.id) }.padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (item.isStore) {
-                    StallPicture(Modifier.size((w * 0.13f).coerceIn(44.dp, 60.dp)))
-                } else {
-                    FoodSticker("", size = (w * 0.13f).coerceIn(44.dp, 60.dp), food = item.name)
+    val cell = w * 0.4f
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.04f), horizontalAlignment = Alignment.CenterHorizontally) {
+        saved.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(w * 0.05f)) {
+                pair.forEachIndexed { i, item ->
+                    Box(Modifier.width(cell).clickable(role = Role.Button) { if (item.isStore) onStore(item.id) else onFood(item.id) }) {
+                        StampFrame(c.turmeric, Modifier.fillMaxWidth(), tilt = 0f) {
+                            Column(Modifier.fillMaxSize().background(c.paper), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                                if (item.isStore) StallPicture(Modifier.size(cell * 0.62f), item.stallVariant)
+                                else FoodSticker("", size = cell * 0.62f, food = item.name)
+                                Text(item.name, style = scaled(BumpScale.sp(0.05f, 15f, 20f), FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            }
+                        }
+                        ColorIcon(BumpIcons.Bookmark, w * 0.075f, Modifier.align(Alignment.TopEnd).offset(x = -(w * 0.02f), y = -(w * 0.01f)), fill = c.brick)
+                    }
                 }
-                Text(item.name, style = BumpTheme.typography.heading, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ChevronRight(c.ink)
+                if (pair.size == 1) Box(Modifier.width(cell))
             }
         }
     }
@@ -487,7 +550,13 @@ internal val PreviewProfile = ProfileUiState(
         ScanItem(1, "Mì Quảng", 3, System.currentTimeMillis() - 3 * 24 * 3_600_000L, 0.78f, true),
         ScanItem(0, "Phở", 4, System.currentTimeMillis() - 4 * 24 * 3_600_000L, 0.42f, false),
     ),
-    saved = listOf(SavedItem(1, "Bún bò Huế", false), SavedItem(1, "Bún bò mụ Rơi", true)),
+    // chữ đúng mockup bump-man-thieu-2
+    saved = listOf(SavedItem(4, "Phở", false), SavedItem(2, "Bánh xèo", false), SavedItem(1, "Bún bò mụ Rơi", true, 0), SavedItem(2, "Quán Huế xưa", true, 2)),
+    footprints = listOf(
+        Footprint(1, "Bún bò mụ Rơi", "12/11", 0),
+        Footprint(2, "Quán Huế xưa", "10/11", 2),
+        Footprint(3, "Gánh bún cô Ba", "08/11", 1),
+    ),
 )
 
 @Composable

@@ -2,7 +2,7 @@
 <!-- Chuỗi Trang 12 Cộng đồng. Bản gốc tiếng Việt. -->
 <resources>
     <string name="community_title">Cộng đồng</string>
-    <string name="community_empty">Chưa có bài nào. Bấm bút chì để đăng bài đầu tiên.</string>
+    <string name="community_empty">Chưa có bài nào</string>
     <string name="community_caption">Viết vài dòng</string>
     <string name="community_post">Đăng</string>
     <string name="community_comment_hint">Nhập bình luận</string>
@@ -14,4 +14,9 @@
     <string name="cd_create_post">Đăng bài</string>
     <string name="cd_send_comment">Gửi bình luận</string>
     <string name="cd_post_photo">Ảnh của %1$s</string>
+    <string name="community_write_title">Viết bài</string>
+    <string name="community_write_hint">Viết cảm nhận…</string>
+    <string name="community_write_food">Món:</string>
+    <string name="community_write_store">Quán:</string>
+    <string name="community_write_first">Viết bài đầu tiên</string>
 </resources>

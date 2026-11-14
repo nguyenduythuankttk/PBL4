@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -73,6 +74,8 @@ fun BumpTextField(
     shape: androidx.compose.ui.graphics.Shape? = null,
     trailingDescription: String? = null,
     onTrailing: () -> Unit = {},
+    /** Viền báo lỗi (Đăng nhập lỗi, mockup bump-man-thieu-3: ô Mật khẩu viền đỏ gạch dày) */
+    errorBorder: Color? = null,
 ) {
     val c = BumpTheme.colors
     val shape = shape ?: BumpTheme.shapes.small
@@ -94,7 +97,7 @@ fun BumpTextField(
                     .height(height ?: BumpScale.fieldHeight())
                     .clip(shape)
                     .background(c.paper)
-                    .handBorder(c.ink, shape, seed = seed, width = 2.dp)
+                    .handBorder(errorBorder ?: c.ink, shape, seed = seed, width = if (errorBorder != null) 3.5.dp else 2.dp)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -195,8 +198,10 @@ fun OutlinedText(
 }
 
 /**
- * Hộp thoại (đăng xuất, tạo lại khóa, chọn ngôn ngữ…): thẻ kem viền mực, tiêu đề, nội dung, 1–2 nút.
- * [destructive] = nút xác nhận viền đỏ gạch (việc khó hoàn tác).
+ * Hộp thoại (mockup bump-man-thieu-4/5.png): thẻ kem viền mực dày, rộng 0,84W, đặt giữa màn, nền phía sau tối mờ.
+ * Tiêu đề chữ hẹp đậm màu mực ở giữa; [illustration] (nếu có) dưới tiêu đề; [content]; các nút xếp dọc rộng hết hộp.
+ * Cách gọi ngắn: [confirmText] (nút chính vàng nghệ, [destructive] = nền đỏ gạch chữ kem) rồi [dismissText] (nút viền).
+ * Thứ tự / kiểu nút khác (Đăng xuất: nút viền đỏ trước, nút chính "Ở lại" sau) thì truyền [buttons].
  */
 @Composable
 fun BumpDialog(
@@ -206,32 +211,67 @@ fun BumpDialog(
     onConfirm: () -> Unit = {},
     dismissText: String? = null,
     destructive: Boolean = false,
+    illustration: (@Composable () -> Unit)? = null,
+    buttons: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
     content: @Composable () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
-    Dialog(onDismissRequest = onDismiss) {
+    val w = BumpScale.w().dp
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
-                .fillMaxWidth()
+                .width(w * 0.84f)
                 .clip(shape)
                 .background(c.paper)
-                .handBorder(c.ink, shape, seed = 81)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .paperGrain(c.ink, seed = 82)
+                .handBorder(c.ink, shape, seed = 81, width = 3.dp)
+                .padding(start = w * 0.06f, end = w * 0.06f, top = w * 0.08f, bottom = w * 0.06f),
+            verticalArrangement = Arrangement.spacedBy(w * 0.05f),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(title, style = BumpTheme.typography.title, color = c.ink)
+            Text(title, style = dialogTitle(), color = c.ink, textAlign = TextAlign.Center)
+            illustration?.invoke()
             content()
-            if (confirmText != null || dismissText != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (dismissText != null) BumpOutlineButton(dismissText, onDismiss, Modifier.weight(1f))
+            when {
+                buttons != null -> buttons()
+                else -> {
                     if (confirmText != null) {
-                        if (destructive) BumpOutlineButton(confirmText, onConfirm, Modifier.weight(1f), color = c.brick)
-                        else BumpButton(confirmText, onConfirm, Modifier.weight(1f))
+                        if (destructive) BumpDangerButton(confirmText, onConfirm, Modifier.fillMaxWidth())
+                        else BumpButton(confirmText, onConfirm, Modifier.fillMaxWidth())
                     }
+                    if (dismissText != null) BumpOutlineButton(dismissText, onDismiss, Modifier.fillMaxWidth())
                 }
             }
         }
+    }
+}
+
+/** Tiêu đề hộp thoại: chữ hẹp Bold 0,11W (spec không có vai trò này -> theo mockup bump-man-thieu-4/5: "Đổi email" rộng 0,41W). */
+@Composable
+fun dialogTitle(): TextStyle = scaled(BumpScale.sp(0.11f, 32f, 44f), androidx.compose.ui.text.font.FontWeight.Bold)
+
+/** Câu trong hộp thoại: vai trò "chữ hàng" của thang cỡ 0,075W Regular, căn giữa. */
+@Composable
+fun dialogBody(): TextStyle = scaled(BumpScale.row(), androidx.compose.ui.text.font.FontWeight.Normal)
+
+/** Nút việc khó hoàn tác (Tạo lại khóa): nền đỏ gạch, chữ kem, viền mực. */
+@Composable
+fun BumpDangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, seed: Int = 73) {
+    val c = BumpTheme.colors
+    val shape = BumpTheme.shapes.button
+    Box(
+        modifier
+            .height(buttonHeight())
+            .clip(shape)
+            .background(c.brick)
+            .paperGrain(c.ink, seed = seed)
+            .clickable(role = Role.Button, onClick = onClick)
+            .handBorder(c.ink, shape, seed = seed)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = buttonText(), color = c.paper, maxLines = 1)
     }
 }
 

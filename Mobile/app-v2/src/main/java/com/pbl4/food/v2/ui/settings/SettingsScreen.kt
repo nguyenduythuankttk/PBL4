@@ -1,5 +1,9 @@
 package com.pbl4.food.v2.ui.settings
 
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import com.pbl4.food.v2.ui.components.dialogBody
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
 import androidx.compose.foundation.background
@@ -249,23 +253,25 @@ fun languageName(code: String): String = stringResource(
     },
 )
 
-// ---------- hộp thoại của Trang 15 ----------
+// ---------- hộp thoại của Trang 15 (mockup bump-man-thieu-4.png, bump-man-thieu-5.png) ----------
 
-/** Chọn 1 trong 3 ngôn ngữ; ngôn ngữ đang dùng nền vàng nghệ. */
+/** Ngôn ngữ: 3 nút xếp dọc; ngôn ngữ đang dùng nền vàng nghệ kèm dấu ✓ (chữ), bấm ra ngoài để đóng. */
 @Composable
 fun LanguageDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    BumpDialog(title = stringResource(R.string.settings_language_title), onDismiss = onDismiss, dismissText = stringResource(R.string.common_cancel)) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    BumpDialog(
+        title = stringResource(R.string.settings_language_title),
+        onDismiss = onDismiss,
+        buttons = {
             listOf("vi", "en", "ja").forEach { code ->
                 val name = languageName(code)
-                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth())
-                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth())
+                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth(), trailingText = "✓")
+                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth(), weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold)
             }
-        }
-    }
+        },
+    )
 }
 
-/** Nhập email mới trước khi gửi mã (sau đó sang Trang 19). */
+/** Đổi email: câu giải thích, ô "Email mới" (phong bì), "Gửi mã" rồi sang Trang 19, "Hủy". */
 @Composable
 fun NewEmailDialog(busy: Boolean, errorRes: Int?, onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -276,28 +282,140 @@ fun NewEmailDialog(busy: Boolean, errorRes: Int?, onSend: (String) -> Unit, onDi
         onConfirm = { if (!busy) onSend(email) },
         dismissText = stringResource(R.string.common_cancel),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BumpTextField(
-                email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.settings_new_email),
-                icon = BumpIcons.Mail, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        Text(stringResource(R.string.settings_email_hint), style = dialogBody(), color = BumpTheme.colors.ink, textAlign = TextAlign.Center)
+        BumpTextField(
+            email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.settings_new_email),
+            icon = BumpIcons.Mail, iconFill = MailCream, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            height = dialogField(),
+        )
+        errorRes?.let { Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick) }
+    }
+}
+
+/**
+ * Đổi mật khẩu: 3 ô có ổ khóa vàng nghệ, "Lưu", "Hủy". Server CHƯA có API đổi mật khẩu (Cần backend):
+ * [onSave] nhận (hiện tại, mới); hộp tự kiểm 2 ô mật khẩu mới khớp nhau trước khi gọi.
+ */
+@Composable
+fun ChangePasswordDialog(errorRes: Int?, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var current by rememberSaveable { mutableStateOf("") }
+    var next by rememberSaveable { mutableStateOf("") }
+    var repeat by rememberSaveable { mutableStateOf("") }
+    var mismatch by rememberSaveable { mutableStateOf(false) }
+    BumpDialog(
+        title = stringResource(R.string.settings_change_password),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.settings_save),
+        onConfirm = { mismatch = next != repeat; if (!mismatch) onSave(current, next) },
+        dismissText = stringResource(R.string.common_cancel),
+    ) {
+        val fields = listOf(
+            Triple(current, R.string.settings_password_current) { v: String -> current = v },
+            Triple(next, R.string.settings_password_new) { v: String -> next = v },
+            Triple(repeat, R.string.settings_password_repeat) { v: String -> repeat = v },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(BumpScale.w().dp * 0.03f)) {
+            fields.forEachIndexed { i, (value, hint, set) ->
+                BumpTextField(
+                    value, set, Modifier.fillMaxWidth(), placeholder = stringResource(hint),
+                    icon = BumpIcons.Lock, iconFill = BumpTheme.colors.turmeric,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = PasswordVisualTransformation(),
+                    height = dialogField(), seed = 160 + i,
+                    textStyle = scaled(BumpScale.sp(0.058f, 18f, 24f), FontWeight.SemiBold),
+                )
+            }
+        }
+        val err = if (mismatch) R.string.settings_password_mismatch else errorRes
+        err?.let { Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick) }
+    }
+}
+
+/** Tạo lại khóa camera: máy ảnh vàng nghệ + chấm than đỏ gạch, câu cảnh báo, "Tạo lại" (đỏ gạch), "Hủy". */
+@Composable
+fun RotateKeyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = BumpTheme.colors
+    val w = BumpScale.w().dp
+    BumpDialog(
+        title = stringResource(R.string.settings_rotate_title),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.settings_rotate_confirm),
+        onConfirm = onConfirm,
+        dismissText = stringResource(R.string.common_cancel),
+        destructive = true,
+        illustration = {
+            Box(Modifier.size(w * 0.41f, w * 0.31f)) {
+                ColorIcon(BumpIcons.Camera, w * 0.32f, Modifier.align(Alignment.BottomStart), fill = c.turmeric)
+                // chấm than: hình tròn đỏ gạch + chữ "!" (quy tắc 0A cho phép hình tròn + chữ)
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(w * 0.1f).clip(CircleShape).background(c.brick)
+                        .handBorder(c.paper, CircleShape, seed = 158, width = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("!", style = scaled(BumpScale.sp(0.06f, 18f, 24f), FontWeight.Bold), color = c.paper) }
+            }
+        },
+    ) {
+        Text(stringResource(R.string.settings_rotate_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Khóa mới (không có mockup, PROMPT-GEMINI-MAN-THIEU: cùng kiểu hộp thoại): câu hướng dẫn, khóa trong ô chữ kiểu
+ * máy đánh chữ (font đơn cách), "Sao chép" (chép vào bộ nhớ tạm) + "Xong". Khóa chỉ hiện 1 lần.
+ */
+@Composable
+fun NewKeyDialog(key: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
+    val c = BumpTheme.colors
+    BumpDialog(
+        title = stringResource(R.string.settings_new_key_title),
+        onDismiss = onDismiss,
+        confirmText = stringResource(R.string.settings_copy),
+        onConfirm = onCopy,
+        dismissText = stringResource(R.string.common_done),
+    ) {
+        Text(stringResource(R.string.settings_new_key_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
+        SelectionContainer {
+            Text(
+                key,
+                style = BumpTheme.typography.body.copy(fontFamily = FontFamily.Monospace, fontSize = BumpScale.sp(0.042f, 13f, 18f)),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(BumpTheme.shapes.small)
+                    .background(MailCream)
+                    .handBorder(c.ink, BumpTheme.shapes.small, seed = 159, width = 2.dp)
+                    .padding(12.dp),
             )
-            errorRes?.let { Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick) }
         }
     }
 }
 
-/** Khóa mới của camera: hiện 1 lần, cho bôi đen để chép vào Firmware/esp32-cam/secrets.h. */
+/**
+ * Đăng xuất: tranh vẫy tay, "Bạn sẽ cần đăng nhập lại.", nút viền đỏ gạch "Đăng xuất" ở trên, nút chính "Ở lại" ở dưới
+ * (mockup bump-man-thieu-5.png: nút an toàn nổi bật hơn).
+ * TODO(asset): tranh bàn tay vẫy chào vàng nắng (illus_hand_wave, chưa có) — tạm dùng ic_hand_phone lòng vàng nắng.
+ */
 @Composable
-fun NewKeyDialog(key: String, onDismiss: () -> Unit) {
-    BumpDialog(title = stringResource(R.string.settings_new_key_title), onDismiss = onDismiss, confirmText = stringResource(R.string.common_close), onConfirm = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.settings_new_key_body), style = BumpTheme.typography.label, color = BumpTheme.colors.ink)
-            SelectionContainer {
-                Text(key, style = BumpTheme.typography.body, color = BumpTheme.colors.ink)
-            }
-        }
+fun LogoutDialog(onLogout: () -> Unit, onDismiss: () -> Unit) {
+    val c = BumpTheme.colors
+    val w = BumpScale.w().dp
+    BumpDialog(
+        title = stringResource(R.string.settings_logout_confirm),
+        onDismiss = onDismiss,
+        illustration = { ColorIcon(BumpIcons.HandPhone, w * 0.28f, fill = c.sun) }, // mockup bàn tay 0,28W
+        buttons = {
+            BumpOutlineButton(stringResource(R.string.settings_logout), onLogout, Modifier.fillMaxWidth(), color = c.brick)
+            BumpButton(stringResource(R.string.settings_stay), onDismiss, Modifier.fillMaxWidth())
+        },
+    ) {
+        Text(stringResource(R.string.settings_logout_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
     }
 }
+
+/** Ô nhập trong hộp thoại cao 0,16W như ô thường (đo mockup bump-man-thieu-4: 0,159W). */
+@Composable
+private fun dialogField(): androidx.compose.ui.unit.Dp = BumpScale.fieldHeight()
 
 // ---------- @Preview ----------
 

@@ -7,12 +7,12 @@
     <string name="settings_change_email">Đổi email</string>
     <string name="settings_change_password">Đổi mật khẩu</string>
     <string name="settings_logout">Đăng xuất</string>
-    <string name="settings_logout_confirm">Đăng xuất khỏi tài khoản này?</string>
+    <string name="settings_logout_confirm">Đăng xuất?</string>
     <string name="settings_new_email">Email mới</string>
     <string name="settings_send_code">Gửi mã</string>
     <string name="settings_email_changed">Đã đổi email.</string>
-    <string name="settings_rotate_title">Tạo lại khóa camera?</string>
-    <string name="settings_rotate_body">Khóa cũ hết hiệu lực ngay: camera ESP32 ngừng gửi kết quả cho tới khi nạp khóa mới vào secrets.h.</string>
+    <string name="settings_rotate_title">Tạo lại khóa?</string>
+    <string name="settings_rotate_body">Khóa cũ sẽ ngừng hoạt động ngay.</string>
     <string name="settings_rotate_confirm">Tạo lại</string>
     <string name="settings_new_key_title">Khóa mới</string>
     <string name="settings_new_key_body">Khóa chỉ hiện 1 lần. Chép vào DEVICE_KEY trong Firmware/esp32-cam/secrets.h rồi nạp lại camera.</string>
@@ -20,4 +20,14 @@
     <!-- Mô tả cho trình đọc màn hình -->
     <string name="cd_settings_language">Đổi ngôn ngữ</string>
     <string name="cd_rotate_key">Tạo lại khóa camera</string>
+    <string name="settings_email_hint">Mã xác nhận sẽ gửi tới email mới</string>
+    <string name="settings_save">Lưu</string>
+    <string name="settings_password_current">Mật khẩu hiện tại</string>
+    <string name="settings_password_new">Mật khẩu mới</string>
+    <string name="settings_password_repeat">Nhập lại mật khẩu mới</string>
+    <string name="settings_password_mismatch">Mật khẩu mới không khớp.</string>
+    <string name="settings_copy">Sao chép</string>
+    <string name="settings_key_copied">Đã chép khóa.</string>
+    <string name="settings_stay">Ở lại</string>
+    <string name="settings_logout_body">Bạn sẽ cần đăng nhập lại.</string>
 </resources>

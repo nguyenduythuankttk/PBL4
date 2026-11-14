@@ -1,5 +1,19 @@
 package com.pbl4.food.v2.debug
 
+import com.pbl4.food.v2.ui.settings.LogoutDialog
+import com.pbl4.food.v2.ui.settings.NewKeyDialog
+import com.pbl4.food.v2.ui.settings.RotateKeyDialog
+import com.pbl4.food.v2.ui.settings.ChangePasswordDialog
+import com.pbl4.food.v2.ui.settings.NewEmailDialog
+import com.pbl4.food.v2.ui.settings.LanguageDialog
+import com.pbl4.food.v2.ui.common.StatusScreen
+import com.pbl4.food.v2.ui.auth.ForgotPasswordScreen
+import com.pbl4.food.v2.ui.search.SearchUiState
+import com.pbl4.food.v2.ui.community.CreatePostScreen
+import com.pbl4.food.v2.ui.menu.MenuItem
+import com.pbl4.food.v2.ui.menu.MenuDrawer
+import com.pbl4.food.v2.ui.notifications.PreviewNotifications
+import com.pbl4.food.v2.ui.notifications.NotificationsScreen
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -66,6 +80,9 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * Trang 10 Ba miền: bấm Bắc / Trung / Nam đổi dữ liệu giả; bấm sticker -> Trang 6.
  * Trang 11–19 (dữ liệu giả): welcome | login | register | otp | settings | search | qr | profile (bấm tab đổi) | community
  * (bấm bài -> post). Thanh dưới: nhà -> home, la bàn -> regions, chat -> community, người -> profile.
+ * 15 màn thêm theo bump-man-thieu-1..5: notifications | menu | compose | profile-footprints | profile-saved | profile-reposts |
+ * search-none | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
+ * dlg-logout | community-empty.
  * Mở thẳng 1 màn (home | home-expanded | scan | unknown | result | detail | detail-missing | stores | stores-noloc | store-card | store-card-long | regions):
  * adb shell am start -n com.pbl4.food.v2/.debug.DebugScreensActivity --es screen detail
  * Giai đoạn 2 đổi thành màn Gallery liệt kê mọi màn / thành phần.
@@ -94,7 +111,7 @@ class DebugScreensActivity : ComponentActivity() {
                     BumpTab.Explore -> "regions"
                     BumpTab.Chat -> "community"
                     BumpTab.Profile -> "profile"
-                    BumpTab.Notifications -> screen
+                    BumpTab.Notifications -> "notifications"
                 }
             }
             BumpTheme {
@@ -221,6 +238,39 @@ class DebugScreensActivity : ComponentActivity() {
                         BackHandler { screen = "community" }
                         PostDetailScreen(PreviewFeed[0], PreviewComments, false, null, onBack = { screen = "community" }, onReact = {}, onSend = {})
                     }
+                    // ---------- 15 màn thêm (bump-man-thieu-1..5) ----------
+                    "notifications" -> NotificationsScreen(PreviewNotifications, onMenu = { screen = "menu" }, onOpen = {}, onSelectTab = debugTab)
+                    "menu" -> {
+                        HomeScreen(PreviewHome, onMenu = {}, onNotifications = {}, onSearch = {}, onPin = {}, onCart = {}, onStore = {}, onSelectTab = debugTab, hasNewNotification = true)
+                        MenuDrawer(open = true, selected = MenuItem.Map, onPick = { screen = "home" }, onDismiss = { screen = "home" })
+                    }
+                    "compose" -> CreatePostScreen(null, false, onBack = { screen = "community" }, onPost = {}, foodName = "Bún bò Huế", foodLabel = "bun_bo_hue", storeName = "Bún bò mụ Rơi")
+                    "profile-footprints", "profile-saved", "profile-reposts" -> ProfileScreen(
+                        PreviewProfile.copy(tab = when (screen) { "profile-footprints" -> ProfileTab.Footprints; "profile-saved" -> ProfileTab.Saved; else -> ProfileTab.Reposts }),
+                        onMenu = { screen = "menu" }, onSettings = { screen = "settings" }, onTab = { profileTab = it; screen = "profile" },
+                        onPost = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
+                    )
+                    "search-none" -> SearchScreen(SearchUiState("phở cuốn chiên", searched = true), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
+                    "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = {})
+                    "login-error" -> LoginScreen(
+                        LoginUiState(busy = true, errorRes = com.pbl4.food.v2.R.string.error_invalid_login), "", { _, _ -> },
+                        onBack = { screen = "welcome" }, onRegister = { screen = "register" }, initialEmail = "minhanh@gmail.com", initialPassword = "minhanh123",
+                    )
+                    "error" -> StatusScreen("Bản đồ", "Không kết nối được", onMenu = { screen = "menu" }, onRetry = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
+                    "loading" -> StatusScreen("Bản đồ", null, loading = true, onMenu = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
+                    "dlg-language", "dlg-email", "dlg-password", "dlg-rotate", "dlg-key", "dlg-logout" -> {
+                        SettingsScreen(PreviewSettings, onBack = {}, onLanguage = {}, onRotateKey = {}, onChangeEmail = {}, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
+                        val close = { screen = "settings" }
+                        when (screen) {
+                            "dlg-language" -> LanguageDialog("vi", onPick = { close() }, onDismiss = close)
+                            "dlg-email" -> NewEmailDialog(false, null, onSend = { close() }, onDismiss = close)
+                            "dlg-password" -> ChangePasswordDialog(null, onSave = { _, _ -> close() }, onDismiss = close)
+                            "dlg-rotate" -> RotateKeyDialog(onConfirm = { screen = "dlg-key" }, onDismiss = close)
+                            "dlg-key" -> NewKeyDialog("k3J9xP-7QmT2-a8Lw0-Zr4Vb", onCopy = {}, onDismiss = close)
+                            else -> LogoutDialog(onLogout = close, onDismiss = close)
+                        }
+                    }
+                    "community-empty" -> CommunityScreen(emptyList(), false, null, onMenu = { screen = "menu" }, onCreate = { screen = "compose" }, onOpen = {}, onReact = { _, _ -> }, onSelectTab = debugTab)
                     else -> ResultScreen(
                         PreviewResult,
                         onBack = {},

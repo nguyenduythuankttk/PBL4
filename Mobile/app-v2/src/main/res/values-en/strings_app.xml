@@ -11,7 +11,7 @@
     <string name="common_retry">Thử lại</string>
     <string name="scan_no_camera">Tài khoản chưa có camera nào. Đăng nhập bằng tài khoản chủ camera, hoặc thêm camera trên web quản trị.</string>
     <string name="error_network">Không kết nối được máy chủ. Kiểm tra WiFi và địa chỉ máy chủ.</string>
-    <string name="error_invalid_login">Email hoặc mật khẩu không đúng.</string>
+    <string name="error_invalid_login">Sai email hoặc mật khẩu</string>
     <string name="error_session_expired">Phiên đăng nhập đã hết hạn, đăng nhập lại nhé.</string>
     <string name="error_ai_unavailable">AI nhận diện đang tắt, thử lại sau nhé.</string>
     <string name="error_food_not_found">Không tìm thấy món.</string>

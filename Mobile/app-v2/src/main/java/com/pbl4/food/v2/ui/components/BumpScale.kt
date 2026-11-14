@@ -108,6 +108,9 @@ fun iconFillRes(@DrawableRes icon: Int): Int? = when (icon) {
     R.drawable.ic_storefront -> R.drawable.ic_storefront_fill
     R.drawable.ic_bookmark -> R.drawable.ic_bookmark_fill
     R.drawable.ic_chat_double -> R.drawable.ic_chat_double_fill
+    R.drawable.ic_settings -> R.drawable.ic_settings_fill
+    R.drawable.ic_search -> R.drawable.ic_search_fill
+    R.drawable.ic_sync -> R.drawable.ic_sync_fill
     else -> null
 }
 

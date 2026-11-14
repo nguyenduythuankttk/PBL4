@@ -145,7 +145,13 @@ fun CommunityScreen(
                 when {
                     loading && posts.isEmpty() -> CircularProgressIndicator(color = c.turmeric, modifier = Modifier.align(Alignment.Center))
                     errorRes != null && posts.isEmpty() -> CenterText(stringResource(errorRes))
-                    posts.isEmpty() -> CenterText(stringResource(R.string.community_empty))
+                    // mockup bump-man-thieu-5 "Cộng đồng trống": 2 bong bóng chat lòng kem, câu, nút "Viết bài đầu tiên"
+                    posts.isEmpty() -> com.pbl4.food.v2.ui.components.EmptyState(
+                        text = stringResource(R.string.community_empty),
+                        picture = { com.pbl4.food.v2.ui.components.ColorIcon(BumpIcons.ChatDouble, w * 0.7f, fill = c.paper) },
+                        buttonText = stringResource(R.string.community_write_first),
+                        onButton = onCreate,
+                    )
                     else -> LazyColumn(
                         contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),

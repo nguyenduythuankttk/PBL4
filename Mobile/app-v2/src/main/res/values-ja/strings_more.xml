@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi các màn thêm theo bump-man-thieu-1..5 (Thông báo, Menu, Quên mật khẩu). TODO(dịch): bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). -->
+<resources>
+    <string name="notifications_title">Thông báo</string>
+    <string name="notifications_empty">Chưa có thông báo nào.</string>
+    <string name="cd_notification_unread">Chưa đọc</string>
+    <string name="menu_map">Bản đồ</string>
+    <string name="menu_regions">Ba miền</string>
+    <string name="menu_profile">Hồ sơ</string>
+    <string name="menu_community">Cộng đồng</string>
+    <string name="menu_settings">Cài đặt</string>
+    <string name="menu_about">Giới thiệu</string>
+    <string name="forgot_title">Quên mật khẩu</string>
+    <string name="forgot_body">Nhập email để nhận mã</string>
+    <string name="forgot_back_login">Quay lại đăng nhập</string>
+</resources>
