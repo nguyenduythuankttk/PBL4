@@ -204,7 +204,7 @@ private fun FoodName(name: String, modifier: Modifier = Modifier) {
 @Composable
 private fun Hero(foodName: String, height: Dp) {
     val c = BumpTheme.colors
-    val stickerSize = height * 0.7f
+    val stickerSize = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.62f, height * 0.95f) // cỡ L 0,62W
     Box(
         Modifier
             .fillMaxWidth()
@@ -214,7 +214,7 @@ private fun Hero(foodName: String, height: Dp) {
             .paperGrain(c.paper, alpha = 0.06f, seed = 71),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) { // TODO(asset): sun_rays (Gemini lượt D) thay tia nắng vẽ code
             val center = Offset(size.width / 2, size.height / 2)
             val random = Random(5) // cố định: tia không đổi mỗi lần vẽ lại
             val unit = stickerSize.toPx() / 196f // tia to nhỏ theo cỡ sticker (thiết kế gốc cho sticker 196dp)

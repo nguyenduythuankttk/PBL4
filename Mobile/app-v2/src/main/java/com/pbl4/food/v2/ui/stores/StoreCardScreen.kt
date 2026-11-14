@@ -57,6 +57,7 @@ import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIconButton
 import com.pbl4.food.v2.ui.components.BumpIcons
+import com.pbl4.food.v2.ui.components.ColorIcon
 import com.pbl4.food.v2.ui.components.FoodSticker
 import com.pbl4.food.v2.ui.components.HeaderAction
 import com.pbl4.food.v2.ui.components.StallPicture
@@ -114,7 +115,7 @@ fun StoreCardScreen(
         val side = max(w * 0.05f, 16.dp)
         val blockW = w * 0.87f
         val photoH = max(w * 0.42f, min(w * 0.62f, maxHeight * 0.34f))
-        val sticker = (w * 0.22f).coerceIn(64.dp, 104.dp)
+        val sticker = w * 0.24f
         val qr = (w * 0.22f).coerceIn(72.dp, 104.dp)
         Scaffold(
             containerColor = c.moss,
@@ -167,7 +168,7 @@ fun StoreCardScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // mockup nghiêng ~2° ngược chiều kim đồng hồ (spec 1.5 ghi 1°; theo mockup)
-                    StampFrame(c.turmeric, Modifier.width(blockW), tilt = -2f) {
+                    StampFrame(c.turmeric, Modifier.width(w * 0.70f), tilt = -3f) {
                         StampContent(state, photoH, w)
                     }
                     InfoCard(state, qr, Modifier.padding(top = d.blockGap).width(blockW))
@@ -218,7 +219,7 @@ private fun StampContent(state: StoreCardUiState, photoH: Dp, w: Dp) {
                     StallPicture(Modifier.fillMaxSize())
                 }
             }
-            LogoBadge(Modifier.padding(w * 0.025f).size((w * 0.13f).coerceIn(40.dp, 60.dp)))
+            LogoBadge(Modifier.padding(w * 0.02f).size(w * 0.16f))
         }
         Row(
             Modifier
@@ -229,7 +230,7 @@ private fun StampContent(state: StoreCardUiState, photoH: Dp, w: Dp) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(stars) {
-                Icon(painterResource(BumpIcons.Star), contentDescription = null, tint = c.turmeric, modifier = Modifier.size((w * 0.075f).coerceIn(24.dp, 36.dp)))
+                ColorIcon(BumpIcons.Star, (w * 0.075f).coerceIn(24.dp, 36.dp), fill = c.turmeric) // sao tô đặc vàng như mockup
             }
         }
     }

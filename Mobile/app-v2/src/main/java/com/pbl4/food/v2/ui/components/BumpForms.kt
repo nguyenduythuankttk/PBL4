@@ -65,17 +65,23 @@ fun BumpTextField(
     seed: Int = 61,
     enabled: Boolean = true,
     trailingIcon: Int? = null,
+    /** Màu lòng icon (SUA-LAN-2 mục 3: phong bì kem, ổ khóa / người vàng nghệ); null = chỉ nét */
+    iconFill: androidx.compose.ui.graphics.Color? = null,
+    height: Dp? = null,
+    textStyle: TextStyle? = null,
+    iconSize: Dp? = null,
+    shape: androidx.compose.ui.graphics.Shape? = null,
     trailingDescription: String? = null,
     onTrailing: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
-    val shape = BumpTheme.shapes.small
+    val shape = shape ?: BumpTheme.shapes.small
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
         singleLine = true,
-        textStyle = fieldText().copy(color = c.ink),
+        textStyle = (textStyle ?: fieldText()).copy(color = c.ink),
         cursorBrush = SolidColor(c.ink),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -85,7 +91,7 @@ fun BumpTextField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(height ?: BumpScale.fieldHeight())
                     .clip(shape)
                     .background(c.paper)
                     .handBorder(c.ink, shape, seed = seed, width = 2.dp)
@@ -93,10 +99,10 @@ fun BumpTextField(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.ink, modifier = Modifier.size(26.dp))
+                if (icon != null) ColorIcon(icon, iconSize ?: BumpScale.fieldIcon(), fill = iconFill, stroke = if (iconFill != null) c.ink else iconTint ?: c.ink)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty() && placeholder != null) {
-                        Text(placeholder, style = fieldText(), color = c.ink.copy(alpha = 0.45f), maxLines = 1)
+                        Text(placeholder, style = textStyle ?: fieldText(), color = BumpScale.PlaceholderColor, maxLines = 1)
                     }
                     inner()
                 }
@@ -111,10 +117,9 @@ fun BumpTextField(
     )
 }
 
-/** Chữ trong ô nhập: font tiêu đề hẹp đậm 20sp như mockup đợt D, E. */
+/** Chữ trong ô nhập: chữ hẹp SemiBold 0,068W (SUA-LAN-2 mục 2). */
 @Composable
-private fun fieldText(): TextStyle =
-    BumpTheme.typography.title.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+private fun fieldText(): TextStyle = scaled(BumpScale.field(), androidx.compose.ui.text.font.FontWeight.SemiBold)
 
 /** Nút phụ chữ (Google, Đăng xuất…): nền kem viền mực, cao 52dp, bo 14dp. [color] = màu viền và chữ. */
 @Composable
@@ -124,6 +129,7 @@ fun BumpOutlineButton(
     modifier: Modifier = Modifier,
     color: Color = BumpTheme.colors.ink,
     seed: Int = 71,
+    weight: androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
@@ -137,7 +143,7 @@ fun BumpOutlineButton(
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = buttonText(), color = color, maxLines = 1)
+        Text(text, style = buttonText().copy(fontWeight = weight), color = color, maxLines = 1)
     }
 }
 
@@ -153,7 +159,7 @@ fun BumpTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     ) {
         Text(
             text,
-            style = BumpTheme.typography.heading.copy(textDecoration = TextDecoration.Underline),
+            style = scaled(BumpScale.row(), androidx.compose.ui.text.font.FontWeight.Bold).copy(textDecoration = TextDecoration.Underline),
             color = BumpTheme.colors.ink,
         )
     }

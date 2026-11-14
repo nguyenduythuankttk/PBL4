@@ -3,6 +3,11 @@ package com.pbl4.food.v2.ui.qr
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.Dp
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,89 +98,101 @@ fun QrScreen(
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
-        val side = max(w * 0.05f, 16.dp)
-        val frame = (w * 0.72f).coerceIn(220.dp, 340.dp)
+        val h = maxHeight
+        val frame = w * 0.84f // khung xanh rêu vuông 0,84W (SUA-LAN-2 Trang 17)
         Scaffold(
             containerColor = c.indigo,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
+                // đèn pin ở header mockup: để trống, máy quét Google có đèn riêng (khác có lý do)
                 BumpHeader(
                     title = stringResource(R.string.qr_title),
                     start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                 )
             },
         ) { inner ->
-            Column(
-                Modifier.padding(inner).fillMaxSize().padding(horizontal = side),
-                verticalArrangement = Arrangement.SpaceEvenly,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // bấm khung ngắm = quét lại (mockup không có nút "Quét")
+            Box(Modifier.padding(inner).fillMaxSize()) {
+                // khung đặt ở 0,29H–0,71H: tâm khung ở 0,5H của cả màn (đã trừ header)
                 val scanDescription = stringResource(R.string.qr_scan)
                 Box(
                     Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = (h * 0.29f - inner.calculateTopPadding()).coerceAtLeast(8.dp))
                         .size(frame)
+                        .background(c.moss)
                         .clickable(role = Role.Button, onClick = onScan)
                         .semantics { contentDescription = scanDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // TODO(asset): illus_qr_card tạm cắt từ bump-dot-E.png (chờ asset-frame.png ô 4)
-                    androidx.compose.foundation.Image(
-                        painterResource(R.drawable.illus_qr_card), contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().padding(6.dp),
-                    )
-                    Corners(Modifier.fillMaxSize())
+                    // thẻ quán có QR: asset-frame.png hình 4 (đã nghiêng sẵn), thu về 0,8 khung, nằm trọn trong khung
+                    Box(Modifier.size(frame * 0.8f), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Image(
+                            painterResource(R.drawable.illus_qr_card), contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                        )
+                        // chữ "Thẻ quán" là chữ code đè lên dải đỏ của ảnh (SUA-LAN-2 mục 5B), nghiêng theo thẻ
+                        Text(
+                            stringResource(R.string.home_store_card),
+                            style = scaled(BumpScale.sp(0.075f, 22f, 30f), FontWeight.Bold),
+                            color = c.paper,
+                            // ảnh thẻ (tỉ lệ 1,25) nằm giữa ô vuông: dải đỏ ở ≈ 0,33 chiều cao ô
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = frame * 0.8f * 0.26f).rotate(-12f),
+                        )
+                    }
+                    Corners(Modifier.fillMaxSize(), w)
                     if (state.busy) CircularProgressIndicator(color = c.turmeric)
                 }
-                when {
-                    state.resultName != null -> ResultChip(state.resultName, state.resultIsCamera, onOpenResult)
-                    state.errorRes != null -> Text(stringResource(state.errorRes), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center)
-                    else -> Box(Modifier.height(56.dp))
+                Box(Modifier.align(Alignment.TopCenter).padding(top = (h * 0.78f - inner.calculateTopPadding()).coerceAtLeast(0.dp))) {
+                    when {
+                        state.resultName != null -> ResultChip(state.resultName, state.resultIsCamera, onOpenResult, w)
+                        state.errorRes != null -> Text(stringResource(state.errorRes), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                    }
                 }
             }
         }
     }
 }
 
-/** 4 góc vàng tươi nét 4dp dài 28dp (như ScanOverlay, spec 1.5). */
+/** 4 góc vàng nghệ dài 0,13W, dày 0,035W, đầu tròn (SUA-LAN-2 Trang 17). */
 @Composable
-private fun Corners(modifier: Modifier) {
+private fun Corners(modifier: Modifier, w: Dp) {
     val c = BumpTheme.colors
     Canvas(modifier) {
-        val s = 4.dp.toPx()
-        val l = 28.dp.toPx()
-        val w = size.width
-        val h = size.height
+        val s = (w * 0.035f).toPx()
+        val l = (w * 0.13f).toPx() - s // tính cả đầu tròn: cạnh nhìn thấy từ mép khung = l + s = 0,13W
+        val half = s / 2
+        val x1 = size.width - half
+        val y1 = size.height - half
         listOf(
-            Offset(0f, 0f) to Offset(1f, 1f), Offset(w, 0f) to Offset(-1f, 1f),
-            Offset(0f, h) to Offset(1f, -1f), Offset(w, h) to Offset(-1f, -1f),
+            Offset(half, half) to Offset(1f, 1f), Offset(x1, half) to Offset(-1f, 1f),
+            Offset(half, y1) to Offset(1f, -1f), Offset(x1, y1) to Offset(-1f, -1f),
         ).forEach { (p, d) ->
-            drawLine(c.sun, p, p + Offset(d.x * l, 0f), s, StrokeCap.Round)
-            drawLine(c.sun, p, p + Offset(0f, d.y * l), s, StrokeCap.Round)
+            drawLine(c.turmeric, p, p + Offset(d.x * l, 0f), s, StrokeCap.Round)
+            drawLine(c.turmeric, p, p + Offset(0f, d.y * l), s, StrokeCap.Round)
         }
     }
 }
 
+/** Thẻ kết quả rộng 0,72W, cao 0,17W, chữ 0,08W, ghim đỏ gạch đặc 0,1W. */
 @Composable
-private fun ResultChip(name: String, isCamera: Boolean, onClick: () -> Unit) {
+private fun ResultChip(name: String, isCamera: Boolean, onClick: () -> Unit, w: Dp) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
     Row(
         Modifier
-            .heightIn(min = 56.dp)
+            .width(w * 0.72f)
+            .heightIn(min = w * 0.17f)
             .clip(shape)
             .background(c.paper)
             .clickable(role = Role.Button, onClick = onClick)
             .handBorder(c.ink, shape, seed = 171)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(
-            painterResource(if (isCamera) BumpIcons.Camera else BumpIcons.Pin),
-            contentDescription = null, tint = c.brick, modifier = Modifier.size(26.dp),
-        )
-        Text(name, style = BumpTheme.typography.title, color = c.ink)
+        if (isCamera) ColorIcon(BumpIcons.Camera, w * 0.1f, fill = c.turmeric)
+        else ColorIcon(BumpIcons.Pin, w * 0.1f, fill = c.brick)
+        Text(name, style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.Bold), color = c.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

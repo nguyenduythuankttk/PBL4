@@ -62,6 +62,7 @@ import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.BumpTab
+import com.pbl4.food.v2.ui.components.ColorIcon
 import com.pbl4.food.v2.ui.components.HeaderAction
 import com.pbl4.food.v2.ui.components.StallPicture
 import com.pbl4.food.v2.ui.components.handBorder
@@ -281,7 +282,7 @@ private fun StoreRow(store: NearbyStore, tone: CardTone, height: Dp, pictureW: D
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StallPicture(Modifier.width(pictureW).height(height - 16.dp))
+        StallPicture(Modifier.width(pictureW).height(height - 16.dp), variant = tone.ordinal) // đỏ: xe đẩy, vàng: gánh, kem: bàn ghế
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 store.name,
@@ -293,7 +294,7 @@ private fun StoreRow(store: NearbyStore, tone: CardTone, height: Dp, pictureW: D
             val stars = if (store.ratingCount > 0) store.rating.roundToInt().coerceIn(0, 5) else 0
             // Có khoảng cách: 1 dòng "ghim 120 m ★★★★" như mockup. Không có: địa chỉ dài nên đứng riêng 1 dòng, sao xuống dòng dưới.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(BumpIcons.Pin), contentDescription = null, tint = pinColor, modifier = Modifier.size(18.dp))
+                ColorIcon(BumpIcons.Pin, 20.dp, fill = pinColor)
                 Text(
                     distance ?: store.address,
                     style = BumpTheme.typography.label.copy(fontSize = 15.sp),
@@ -317,7 +318,7 @@ private fun StoreRow(store: NearbyStore, tone: CardTone, height: Dp, pictureW: D
 @Composable
 private fun Stars(count: Int, color: Color) {
     Row {
-        repeat(count) { Icon(painterResource(BumpIcons.Star), contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
+        repeat(count) { ColorIcon(BumpIcons.Star, 18.dp, fill = color, stroke = BumpTheme.colors.ink) }
     }
 }
 
@@ -331,8 +332,7 @@ private fun distanceText(meters: Int): String =
 internal fun roundMeters(meters: Int): Int = ((meters + 5) / 10) * 10
 
 /**
- * TODO(map): khung giữ chỗ cho bản đồ Vietmap, phong cách mockup Trang 8: nền đen chàm, mảng xanh rêu, đường vàng nghệ
- * (đường lớn) và kem (đường nhỏ), chữ graffiti BUMP đỏ gạch (TODO(asset): thay bằng huy hiệu bump-huy-hieu.png).
+ * TODO(map): khung giữ chỗ cho bản đồ Vietmap: ảnh nền graffiti (asset-bg-graffiti.png) + chữ BUMP (ảnh, xoay −8°).
  * Quán đầu danh sách: ghim lớn đỏ gạch; quán khác: ghim nhỏ vàng nghệ. Bấm ghim = mở Thẻ quán.
  */
 @Composable
@@ -347,58 +347,11 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
     ) {
         val mapW = maxWidth
         val mapH = maxHeight
-        Canvas(Modifier.fillMaxSize()) {
-            val random = Random(41)
-            // lưới phố méo: (nx+1)×(ny+1) giao lộ, lệch ngẫu nhiên tới 30% ô, tràn ra ngoài khung một chút
-            val nx = 6
-            val ny = 5
-            val cellW = size.width * 1.16f / nx
-            val cellH = size.height * 1.16f / ny
-            val p = Array(nx + 1) { i ->
-                Array(ny + 1) { j ->
-                    Offset(
-                        -size.width * 0.08f + i * cellW + (random.nextFloat() - 0.5f) * cellW * 0.6f,
-                        -size.height * 0.08f + j * cellH + (random.nextFloat() - 0.5f) * cellH * 0.6f,
-                    )
-                }
-            }
-            // mảng xanh rêu: ~40% ô phố, thu vào 14% về tâm ô để chừa lòng đường
-            for (i in 0 until nx) for (j in 0 until ny) {
-                if (random.nextFloat() > 0.4f) continue
-                val corners = listOf(p[i][j], p[i + 1][j], p[i + 1][j + 1], p[i][j + 1])
-                val center = Offset(corners.sumOf { it.x.toDouble() }.toFloat() / 4, corners.sumOf { it.y.toDouble() }.toFloat() / 4)
-                val block = Path().apply {
-                    corners.forEachIndexed { k, pt ->
-                        val q = center + (pt - center) * 0.86f
-                        if (k == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y)
-                    }
-                    close()
-                }
-                drawPath(block, c.moss.copy(alpha = 0.6f))
-            }
-            // phố nhỏ màu kem: nối các giao lộ kề nhau, bỏ ~15% đoạn cho giống ngõ cụt
-            val street = 2.5.dp.toPx()
-            for (i in 0..nx) for (j in 0..ny) {
-                if (i < nx && random.nextFloat() > 0.15f) drawLine(c.paper.copy(alpha = 0.8f), p[i][j], p[i + 1][j], street, StrokeCap.Round)
-                if (j < ny && random.nextFloat() > 0.15f) drawLine(c.paper.copy(alpha = 0.8f), p[i][j], p[i][j + 1], street, StrokeCap.Round)
-            }
-            // 2 đường lớn vàng nghệ cong nhẹ cắt chéo bản đồ
-            val major = androidx.compose.ui.graphics.drawscope.Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-            drawPath(
-                Path().apply {
-                    moveTo(-10f, size.height * 0.95f)
-                    quadraticTo(size.width * 0.45f, size.height * 0.55f, size.width + 10f, size.height * 0.12f)
-                },
-                c.turmeric, style = major,
-            )
-            drawPath(
-                Path().apply {
-                    moveTo(size.width * 0.12f, -10f)
-                    quadraticTo(size.width * 0.5f, size.height * 0.45f, size.width * 0.82f, size.height + 10f)
-                },
-                c.turmeric, style = major,
-            )
-        }
+        // TODO(map): Vietmap. Tạm: ảnh nền graffiti asset-bg-graffiti.png cắt theo khung (SUA-LAN-2 5B: không vẽ đa giác)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.bg_graffiti), contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+        )
         // chữ BUMP graffiti: ảnh wordmark_bump (quy tắc 0A; TODO(asset) tạm cắt từ mockup)
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
@@ -417,7 +370,8 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
                     .clickable(role = Role.Button) { onStore(store) }
                     .semantics { contentDescription = store.name },
             ) {
-                Icon(painterResource(BumpIcons.Pin), contentDescription = null, tint = if (big) c.brick else c.turmeric, modifier = Modifier.fillMaxSize())
+                // TODO(asset): ic_pin_color (Gemini lượt C); tạm ghim vẽ tay lòng đỏ gạch / vàng nghệ
+                ColorIcon(BumpIcons.Pin, pin, fill = if (big) c.brick else c.turmeric)
             }
         }
         state.me?.let { me ->

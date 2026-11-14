@@ -1,7 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,38 +20,36 @@ import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
-/** Tỉ lệ ngang / dọc của ảnh khung frame_stamp_v (đo lúc cắt). */
-private const val FRAME_ASPECT = 334f / 344f
+/** Ảnh khung (asset-frame.png, lưới 2×2) + tỉ lệ ngang/dọc + lòng khung (trái, trên, phải, dưới) theo tỉ lệ, đo lúc cắt. */
+private class FrameSpec(val res: Int, val aspect: Float, val l: Float, val t: Float, val r: Float, val b: Float)
 
-/** Lòng khung trong ảnh: tỉ lệ theo bề ngang / chiều cao khung (đo lúc cắt, đã cộng 1% cho viền mềm). */
-private const val INSET_X = 0.055f
-private const val INSET_Y = 0.062f
+private val VerticalFrame = FrameSpec(R.drawable.frame_stamp_v, 295f / 388f, 0.108f, 0.085f, 0.112f, 0.085f)
+private val HorizontalFrame = FrameSpec(R.drawable.frame_stamp_h, 421f / 311f, 0.083f, 0.106f, 0.086f, 0.106f)
 
 /**
- * Khung tem (spec 1.5): viền răng cưa là ẢNH (frame_stamp_v, quy tắc 0A: không vẽ khung tem bằng code), giữ đúng tỉ lệ gốc
- * để răng không méo; lòng khung nền kem 4% + [content] lấp đầy phần còn lại (ảnh bên trong tự cắt theo tỉ lệ lòng khung).
- * TODO(asset): ảnh khung tạm cắt từ bump-trang-9.png, chỉ có màu vàng nghệ; [color] (miền Bắc đỏ gạch / Nam xanh rêu)
- * chưa dùng tới khi có asset-frame.png.
+ * Khung tem (spec 1.5, quy tắc 0A): viền răng cưa + nét kem bên trong là ẢNH (asset-frame.png hình 1 tem vàng nghệ dọc,
+ * hình 2 tem đỏ gạch ngang), giữ đúng tỉ lệ gốc để răng không méo. [content] lấp đầy lòng khung (ảnh tự cắt theo tỉ lệ
+ * lòng khung). [color] chưa dùng: màu đi theo ảnh (dọc = vàng nghệ, ngang = đỏ gạch). TODO(asset): tem đỏ dọc / vàng ngang
+ * theo SUA-LAN-2 là xoay ảnh 90°, chưa làm.
  */
 @Composable
 fun StampFrame(
     @Suppress("UNUSED_PARAMETER") color: Color,
     modifier: Modifier = Modifier,
     tilt: Float = 1f,
+    horizontal: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val c = BumpTheme.colors
-    BoxWithConstraints(modifier.rotate(tilt).aspectRatio(FRAME_ASPECT)) {
+    val f = if (horizontal) HorizontalFrame else VerticalFrame
+    BoxWithConstraints(modifier.rotate(tilt).aspectRatio(f.aspect)) {
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = maxWidth * INSET_X, vertical = maxHeight * INSET_Y)
-                .background(c.paper)
-                .padding(maxWidth * 0.035f)
+                .padding(start = maxWidth * f.l, top = maxHeight * f.t, end = maxWidth * f.r, bottom = maxHeight * f.b)
                 .clipToBounds(),
             content = content,
         )
-        Image(painterResource(R.drawable.frame_stamp_v), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        Image(painterResource(f.res), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
     }
 }
 

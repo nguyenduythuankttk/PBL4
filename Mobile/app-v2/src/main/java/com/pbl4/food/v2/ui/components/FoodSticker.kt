@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -13,7 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.painter.Painter
@@ -77,7 +80,8 @@ fun foodStickerRes(label: String): Int? = when (foodLabelOf(label)) {
 
 /**
  * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo
- * [contentDescription]. [untried] = món chưa thử: mất màu + mờ 45% (cảm giác nét chì), làm bằng bộ lọc, không file riêng.
+ * [contentDescription]. [untried] = sticker khóa: mất màu, độ đậm 25% (SUA-LAN-2 mục 4, tạm).
+ * TODO(asset): sticker khóa đúng là bát / đĩa trống nét chì (bowl_empty / plate_empty, Gemini lượt C), không lộ món.
  * Món ngoài 30 lớp: icon tô vẽ tay trong nền tròn kem (không vẽ món bằng code, quy tắc 0A).
  */
 @Composable
@@ -95,13 +99,21 @@ fun FoodSticker(
     Box(
         modifier
             .size(size)
-            .alpha(if (untried) 0.45f else 1f)
+            .alpha(if (untried) 0.25f else 1f)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         when {
             painter != null -> Image(painter, null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
-            res != null -> Image(painterResource(res), null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
+            res != null -> {
+                // bóng mềm vẽ từ chính ảnh sticker (tô mực 18%, lệch 1,5dp, mờ 3dp; Android 12+ mới mờ được)
+                if (!untried) Image(
+                    painterResource(res), null, contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.tint(c.ink.copy(alpha = 0.18f)),
+                    modifier = Modifier.size(size).offset(x = 1.5.dp, y = 1.5.dp).blur(3.dp, BlurredEdgeTreatment.Unbounded),
+                )
+                Image(painterResource(res), null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
+            }
             else -> Box(Modifier.size(size * 0.9f).background(c.paper, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(BumpIcons.Bowl), contentDescription = null, tint = c.ink, modifier = Modifier.size(size * 0.5f))
             }

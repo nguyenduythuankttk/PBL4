@@ -3,6 +3,10 @@ package com.pbl4.food.v2.ui.auth
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -94,13 +99,14 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
         contentAlignment = Alignment.Center,
     ) {
         val w = maxWidth
-        // TODO(asset): bg_graffiti tạm cắt từ bump-huy-hieu.png (chờ asset-bg-graffiti.png)
+        // nền asset-bg-graffiti.png (đã bỏ 6% dưới có dấu ✦), phủ kín màn
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.bg_graffiti), contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
-        val cardW = (w * 0.8f).coerceIn(250.dp, 400.dp)
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.systemBarsPadding().padding(vertical = 24.dp)) {
+        val cardW = w * 0.74f
+        // mockup: thẻ ở 0,22H–0,90H -> tâm thẻ thấp hơn giữa màn 0,06H
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.systemBarsPadding().offset(y = maxHeight * 0.06f)) {
             // tờ giấy phía sau, nghiêng
             Box(
                 Modifier
@@ -118,30 +124,34 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
                     .paperGrain(c.ink, seed = 132)
                     .handBorder(c.ink, androidx.compose.ui.graphics.RectangleShape, seed = 133, width = 2.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = cardW * 0.1f, vertical = cardW * 0.08f),
+                    .padding(horizontal = cardW * 0.08f, vertical = cardW * 0.08f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(w * 0.03f),
             ) {
-                BumpLogo(cardW * 0.62f)
+                BumpLogo(w * 0.46f)
                 // chữ BUMP graffiti: ảnh wordmark_bump (TODO(asset): tạm cắt từ màn chào mockup)
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = stringResource(R.string.app_name), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
-                    modifier = Modifier.width(cardW * 0.78f).rotate(-4f),
+                    modifier = Modifier.width(w * 0.56f).rotate(-4f),
                 )
-                LanguageOption(R.string.lang_vi, "vi", currentLang, onChoose)
-                LanguageOption(R.string.lang_en, "en", currentLang, onChoose)
-                LanguageOption(R.string.lang_ja, "ja", currentLang, onChoose)
+                LanguageOption(R.string.lang_vi, "vi", currentLang, w, onChoose)
+                LanguageOption(R.string.lang_en, "en", currentLang, w, onChoose)
+                LanguageOption(R.string.lang_ja, "ja", currentLang, w, onChoose)
             }
         }
     }
 }
 
 @Composable
-private fun LanguageOption(label: Int, code: String, current: String, onChoose: (String) -> Unit) {
+private fun LanguageOption(label: Int, code: String, current: String, w: Dp, onChoose: (String) -> Unit) {
     val text = stringResource(label)
-    if (code == current) BumpButton(text, { onChoose(code) }, Modifier.fillMaxWidth())
-    else BumpOutlineButton(text, { onChoose(code) }, Modifier.fillMaxWidth())
+    val height = Modifier.fillMaxWidth().height(w * 0.15f)
+    if (code == current) BumpButton(text, { onChoose(code) }, height)
+    else BumpOutlineButton(text, { onChoose(code) }, height, weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold)
 }
+
+/** Lòng phong bì (SUA-LAN-2 mục 3). */
+internal val MailCream = androidx.compose.ui.graphics.Color(0xFFEFE6CF)
 
 // ======================= Trang 18 — Đăng ký =======================
 
@@ -164,28 +174,30 @@ fun RegisterScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     AuthScaffold(R.string.register_title, onBack, modifier) { w ->
-        BumpLogo((w * 0.45f).coerceIn(120.dp, 210.dp))
+        BumpLogo(w * 0.5f)
         BumpTextField(
             name, { name = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.register_name),
-            icon = BumpIcons.Person, iconTint = BumpTheme.colors.turmeric,
+            icon = BumpIcons.Person, iconFill = BumpTheme.colors.turmeric,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), seed = 181,
         )
         BumpTextField(
             email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_email),
-            icon = BumpIcons.Mail,
+            icon = BumpIcons.Mail, iconFill = MailCream,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), seed = 182,
         )
         BumpTextField(
             password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
-            icon = BumpIcons.Lock, iconTint = BumpTheme.colors.turmeric,
+            icon = BumpIcons.Lock, iconFill = BumpTheme.colors.turmeric,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onRegister(name, email, password) }),
             visualTransformation = PasswordVisualTransformation(), seed = 183,
         )
         ErrorLine(errorRes)
-        if (busy) CircularProgressIndicator(color = BumpTheme.colors.turmeric)
-        else BumpButton(stringResource(R.string.register_button), { onRegister(name, email, password) }, Modifier.fillMaxWidth())
-        BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (busy) CircularProgressIndicator(color = BumpTheme.colors.turmeric)
+            else BumpButton(stringResource(R.string.register_button), { onRegister(name, email, password) }, Modifier.fillMaxWidth())
+            BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
+        }
         BumpTextLink(stringResource(R.string.login_button), onLogin)
     }
 }
@@ -210,24 +222,24 @@ fun OtpScreen(
 ) {
     val c = BumpTheme.colors
     var code by rememberSaveable { mutableStateOf("") }
-    AuthScaffold(R.string.otp_title, onBack, modifier) { w ->
+    AuthScaffold(R.string.otp_title, onBack, modifier, sideFraction = 0.05f) { w ->
         // TODO(asset): tranh phong bì tạm cắt từ bump-trang-19.png
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.illus_envelope), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
-            modifier = Modifier.width((w * 0.6f).coerceIn(170.dp, 290.dp)),
+            modifier = Modifier.width(w * 0.62f), // ảnh đã cắt sát nét vẽ: bề ngang nhìn thấy = 0,62W
         )
-        Text(maskEmail(email), style = BumpTheme.typography.title.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink)
-        OtpBoxes(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it; if (it.length == 6) onSubmit(it) }, min((w * 0.13f).coerceIn(36.dp, 60.dp), (w - max(w * 0.08f, 20.dp) * 2 - 40.dp) / 6))
+        Text(maskEmail(email), style = scaled(BumpScale.row(), FontWeight.Bold), color = c.ink)
+        OtpBoxes(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it; if (it.length == 6) onSubmit(it) }, w)
         ErrorLine(errorRes)
         if (busy) CircularProgressIndicator(color = c.turmeric)
-        else BumpButton(stringResource(R.string.otp_confirm), { onSubmit(code) }, Modifier.fillMaxWidth())
+        else BumpButton(stringResource(R.string.otp_confirm), { onSubmit(code) }, Modifier.fillMaxWidth().height(w * 0.18f), textSize = BumpScale.sp(0.085f, 26f, 34f))
         if (secondsLeft > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(BumpIcons.Clock), contentDescription = null, tint = c.ink.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
+                Icon(painterResource(BumpIcons.Clock), contentDescription = null, tint = c.ink, modifier = Modifier.size(w * 0.08f))
                 Text(
                     stringResource(R.string.otp_timer, secondsLeft / 60, secondsLeft % 60),
-                    style = BumpTheme.typography.title,
-                    color = c.ink.copy(alpha = 0.6f),
+                    style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.SemiBold),
+                    color = BumpScale.MutedColor,
                 )
             }
         } else {
@@ -238,7 +250,7 @@ fun OtpScreen(
 
 /** 6 ô số: 1 ô nhập ẩn phía sau, vẽ 6 ô viền mực; ô đang nhập viền vàng nghệ dày hơn. Bàn phím số. */
 @Composable
-private fun OtpBoxes(code: String, onChange: (String) -> Unit, box: Dp) {
+private fun OtpBoxes(code: String, onChange: (String) -> Unit, w: Dp) {
     val c = BumpTheme.colors
     val description = stringResource(R.string.cd_otp_input)
     BasicTextField(
@@ -248,19 +260,19 @@ private fun OtpBoxes(code: String, onChange: (String) -> Unit, box: Dp) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         modifier = Modifier.semantics { contentDescription = description },
         decorationBox = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(w * 0.02f)) {
                 repeat(6) { i ->
                     val active = i == code.length.coerceAtMost(5)
                     val shape = BumpTheme.shapes.small
                     Box(
                         Modifier
-                            .size(width = box, height = box * 1.15f)
+                            .size(width = w * 0.13f, height = w * 0.17f)
                             .clip(shape)
                             .background(c.paper)
                             .handBorder(if (active) c.turmeric else c.ink, shape, seed = 190 + i, width = if (active) 3.dp else 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(code.getOrNull(i)?.toString() ?: "", style = BumpTheme.typography.display.copy(fontSize = (box.value * 0.6f).sp), color = c.ink)
+                        Text(code.getOrNull(i)?.toString() ?: "", style = scaled(BumpScale.sp(0.1f, 30f, 40f), FontWeight.Bold), color = c.ink)
                     }
                 }
             }
@@ -270,13 +282,19 @@ private fun OtpBoxes(code: String, onChange: (String) -> Unit, box: Dp) {
 
 // ======================= dùng chung trong cụm đăng nhập =======================
 
-/** Khung chung Trang 14 / 18 / 19: header ← + tiêu đề, nền kem, nội dung giữa màn cuộn được, đẩy lên khi có bàn phím. */
+/** Khung chung Trang 14 / 18 / 19: header ← + tiêu đề, nền kem; logo cách header 0,07W, nội dung trải tới đáy, cuộn được, đẩy lên khi có bàn phím. */
 @Composable
-internal fun AuthScaffold(title: Int, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Dp) -> Unit) {
+internal fun AuthScaffold(
+    title: Int,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    sideFraction: Float = 0.08f,
+    content: @Composable (Dp) -> Unit,
+) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
-        val side = max(w * 0.08f, 20.dp)
+        val side = w * sideFraction // ô nhập / nút rộng 1 - 2·0,08 = 0,84W (SUA-LAN-2 Trang 14)
         Scaffold(
             containerColor = c.paper,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -287,15 +305,16 @@ internal fun AuthScaffold(title: Int, onBack: () -> Unit, modifier: Modifier = M
                 )
             },
         ) { inner ->
-            BoxWithConstraints(Modifier.padding(inner).fillMaxSize().paperGrain(c.ink, seed = 141)) {
+            BoxWithConstraints(Modifier.padding(inner).fillMaxSize().paperGrain(c.ink, seed = 141).navigationBarsPadding()) {
                 Column(
                     Modifier
                         .imePadding()
                         .verticalScroll(rememberScrollState())
                         .fillMaxWidth()
                         .heightIn(min = maxHeight)
-                        .padding(horizontal = side, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        .padding(start = side, end = side, top = w * 0.07f, bottom = w * 0.05f),
+                    // trải đều tới đáy (mockup lấp tới 0,88–0,93H); máy thấp thì cuộn, không thu nhỏ
+                    verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { content(w) }
             }

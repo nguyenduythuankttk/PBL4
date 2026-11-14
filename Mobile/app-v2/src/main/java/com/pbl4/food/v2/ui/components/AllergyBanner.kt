@@ -42,7 +42,7 @@ fun AllergyBanner(allergens: List<String>, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(painterResource(BumpIcons.Warning), contentDescription = null, tint = c.contentOn(c.brick), modifier = Modifier.size(22.dp))
+        ColorIcon(BumpIcons.Warning, 26.dp, fill = c.paper, stroke = c.brick)
         Text(text, style = BumpTheme.typography.heading, color = c.contentOn(c.brick))
     }
 }

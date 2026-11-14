@@ -331,8 +331,9 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    fun toggleFoods() = _state.update { it.copy(showFoods = !it.showFoods) }
-    fun toggleStores() = _state.update { it.copy(showStores = !it.showStores) }
+    /** Lọc loại trừ: bấm "món" = chỉ hiện món; bấm lại = hiện cả hai (tương tự "quán"). */
+    fun toggleFoods() = _state.update { if (it.showFoods && !it.showStores) it.copy(showStores = true) else it.copy(showFoods = true, showStores = false) }
+    fun toggleStores() = _state.update { if (it.showStores && !it.showFoods) it.copy(showFoods = true) else it.copy(showStores = true, showFoods = false) }
 }
 
 // ======================= Trang 17 Quét mã =======================

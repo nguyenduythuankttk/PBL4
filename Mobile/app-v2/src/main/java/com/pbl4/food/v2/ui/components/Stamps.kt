@@ -54,7 +54,7 @@ fun PercentStamp(text: String, contentDescription: String, modifier: Modifier = 
     }
 }
 
-/** Con dấu "đã nhận diện": vòng răng cưa đỏ gạch, dấu tích kem (góc trái vùng ảnh Trang 5). */
+/** Con dấu "đã nhận diện": vòng răng cưa đỏ gạch, dấu tích kem (góc trái vùng ảnh Trang 5). TODO(asset): seal_check (Gemini lượt D) thay con dấu vẽ code. */
 @Composable
 fun VerifiedSeal(contentDescription: String, modifier: Modifier = Modifier, size: Dp = 64.dp) {
     val c = BumpTheme.colors

@@ -202,7 +202,7 @@ fun FoodDetailScreen(
 
 /**
  * Khối tranh: nền vàng nhạt như mockup (#EFC26D đo được, KHÔNG thuộc 7 màu) dựng bằng vàng tươi pha 80% lên kem;
- * sticker món lớn ở giữa. TODO(asset): hình vẽ nét thành phần rải quanh như mockup.
+ * sticker món lớn ở giữa. TODO(asset): họa tiết rau củ pattern_herbs lặp kín nền (Gemini lượt K3).
  */
 @Composable
 private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
@@ -216,13 +216,13 @@ private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
             .paperGrain(c.ink, seed = 101),
         contentAlignment = Alignment.Center,
     ) {
-        FoodSticker(contentDescription = foodName, size = height * 0.72f)
+        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f))
     }
 }
 
 /**
  * Hàng thành phần: icon tròn 52dp + tên dưới. Tối đa 5 thì trải đều hết bề ngang như mockup;
- * nhiều hơn thì vuốt ngang. TODO(asset): icon vẽ tay từng thành phần; tạm là vòng tròn màu.
+ * nhiều hơn thì vuốt ngang. Tranh ing_* (25 nguyên liệu); nguyên liệu ngoài danh sách mới dùng vòng tròn màu.
  */
 @Composable
 private fun Ingredients(items: List<String>, modifier: Modifier = Modifier) {

@@ -130,7 +130,7 @@ fun ScanScreen(
                     val cameraDescription = stringResource(R.string.cd_camera_view)
                     ScanOverlay(Modifier.size(frame).semantics { contentDescription = cameraDescription }) {
                         Box(Modifier.fillMaxSize()) {
-                            (cameraImage ?: { CameraPlaceholder(frame) })()
+                            (cameraImage ?: { CameraPlaceholder(frame, state.topLabel) })()
                         }
                         state.topLabel?.let { label ->
                             ResultTag(
@@ -237,7 +237,7 @@ private fun StopButton(scanning: Boolean, onClick: () -> Unit, size: Dp, modifie
 
 /** TODO(asset): chưa có ảnh camera ESP32 thật. Tạm: nền xanh rêu + vân giấy + sticker món. */
 @Composable
-private fun CameraPlaceholder(frame: Dp) {
+private fun CameraPlaceholder(frame: Dp, food: String?) {
     val c = BumpTheme.colors
     Box(
         Modifier
@@ -246,7 +246,8 @@ private fun CameraPlaceholder(frame: Dp) {
             .paperGrain(c.paper, alpha = 0.08f, seed = 171),
         contentAlignment = Alignment.Center,
     ) {
-        FoodSticker(contentDescription = "", size = frame * 0.55f)
+        // SUA-LAN-2 5B: không xem trực tiếp được camera -> sticker món đang nhận diện 0,6W. TODO(asset): nền gỗ tối
+        FoodSticker(contentDescription = "", size = com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.6f, food = food)
     }
 }
 
