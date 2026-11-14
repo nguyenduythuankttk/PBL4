@@ -23,8 +23,9 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 /** Ảnh khung (asset-frame.png, lưới 2×2) + tỉ lệ ngang/dọc + lòng khung (trái, trên, phải, dưới) theo tỉ lệ, đo lúc cắt. */
 private class FrameSpec(val res: Int, val aspect: Float, val l: Float, val t: Float, val r: Float, val b: Float)
 
-private val VerticalFrame = FrameSpec(R.drawable.frame_stamp_v, 295f / 388f, 0.108f, 0.085f, 0.112f, 0.085f)
-private val HorizontalFrame = FrameSpec(R.drawable.frame_stamp_h, 421f / 311f, 0.083f, 0.106f, 0.086f, 0.106f)
+// K1 mới (asset-frame.png 2048², 14/11): khung dọc 590×713, khung ngang 842×671 (cạnh phải khung ngang vá bằng cạnh trái lật ngang)
+private val VerticalFrame = FrameSpec(R.drawable.frame_stamp_v, 590f / 713f, 0.108f, 0.084f, 0.108f, 0.086f)
+private val HorizontalFrame = FrameSpec(R.drawable.frame_stamp_h, 842f / 671f, 0.090f, 0.107f, 0.090f, 0.110f)
 
 /**
  * Khung tem (spec 1.5, quy tắc 0A): viền răng cưa + nét kem bên trong là ẢNH (asset-frame.png hình 1 tem vàng nghệ dọc,

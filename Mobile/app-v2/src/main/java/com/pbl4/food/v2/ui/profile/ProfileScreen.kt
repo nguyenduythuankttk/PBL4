@@ -363,21 +363,21 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
 }
 
 /**
- * Bưu thiếp (asset-frame.png hình 3, tỉ lệ 1,525): sticker món trong ô tem đỏ bên trái, chữ viết tay Patrick Hand bên phải.
- * Lòng ô tem đo lúc cắt: trái 0,118 trên 0,162 phải 0,578 dưới 0,201.
+ * Bưu thiếp (asset-frame.png 2048² hình 3, 848×598, tỉ lệ 1,418): sticker món trong ô tem đỏ bên trái, chữ viết tay Patrick Hand bên phải.
+ * Lòng ô tem đo lúc cắt: trái 0,111 trên 0,166 phải 0,654 dưới 0,370.
  */
 @Composable
 private fun PostcardView(card: Postcard, width: Dp, modifier: Modifier) {
     val c = BumpTheme.colors
-    val height = width / 1.525f
+    val height = width / (848f / 598f)
     Box(modifier.size(width, height)) {
         Box(
             Modifier
-                .padding(start = width * 0.118f, top = height * 0.162f, end = width * 0.578f, bottom = height * 0.201f)
+                .padding(start = width * 0.111f, top = height * 0.166f, end = width * 0.654f, bottom = height * 0.370f)
                 .fillMaxSize()
                 .background(c.paper),
             contentAlignment = Alignment.Center,
-        ) { FoodSticker("", size = width * 0.26f, food = card.foodLabel ?: card.storeName) }
+        ) { FoodSticker("", size = width * 0.22f, food = card.foodLabel ?: card.storeName) } // lòng ô tem rộng 0,235 bề ngang thiệp
         androidx.compose.foundation.Image(painterResource(R.drawable.frame_postcard), contentDescription = null, modifier = Modifier.fillMaxSize())
         Text(
             card.note,

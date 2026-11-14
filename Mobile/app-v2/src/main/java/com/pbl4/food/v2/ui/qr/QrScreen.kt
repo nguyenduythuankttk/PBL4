@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -130,14 +131,27 @@ fun QrScreen(
                             painterResource(R.drawable.illus_qr_card), contentDescription = null,
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),
                         )
-                        // chữ "Thẻ quán" là chữ code đè lên dải đỏ của ảnh (SUA-LAN-2 mục 5B), nghiêng theo thẻ
-                        Text(
-                            stringResource(R.string.home_store_card),
-                            style = scaled(BumpScale.sp(0.075f, 22f, 30f), FontWeight.Bold),
-                            color = c.paper,
-                            // ảnh thẻ (tỉ lệ 1,25) nằm giữa ô vuông: dải đỏ ở ≈ 0,33 chiều cao ô
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = frame * 0.8f * 0.26f).rotate(-12f),
-                        )
+                        // chữ "Thẻ quán" là chữ code đè lên dải đỏ của ảnh (SUA-LAN-2 mục 5B), nghiêng theo thẻ.
+                        // Ảnh K1 mới 800×876 (tỉ lệ 0,913) Fit trong ô 0,8 khung: rộng 0,730, lệch trái 0,035 (theo khung).
+                        // Dải đỏ đo lúc cắt: tâm (0,556 ; 0,253) ảnh, 545×212 px, nghiêng +9,9°.
+                        val box = frame * 0.8f
+                        val imgW = box * (800f / 876f)
+                        val bandW = imgW * (545f / 800f)
+                        val bandH = box * (212f / 876f)
+                        Box(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .offset(x = (box - imgW) / 2 + imgW * 0.556f - bandW / 2, y = box * 0.253f - bandH / 2)
+                                .size(bandW, bandH)
+                                .rotate(9.9f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.home_store_card),
+                                style = scaled(BumpScale.sp(0.075f, 22f, 30f), FontWeight.Bold),
+                                color = c.paper,
+                            )
+                        }
                     }
                     Corners(Modifier.fillMaxSize(), w)
                     if (state.busy) CircularProgressIndicator(color = c.turmeric)
