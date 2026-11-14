@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Khoảnh khắc check-in (mockup `bump-checkin.png` khung 2, spec 1.12): nền bản đồ tối (tạm: nền graffiti phủ chàm, chờ
- * Vietmap), giọt sơn `splatter` bung ra, huy hiệu SAN `badge_bump` rơi xuống giữa màn: phóng 1,4 → 1, xoay −8° trong
+ * Vietmap), vòng sơn vàng nắng + xanh rêu `splatter_soft` bung ra (người dùng duyệt 14/11 23:20, thay `splatter` đỏ), huy hiệu SAN `badge_bump` rơi xuống giữa màn: phóng 1,4 → 1, xoay −8° trong
  * 250 ms; dải giấy `paper_label` ghi tên quán. Tự đóng sau ≈1,8 s hoặc chạm để bỏ qua -> [onDone].
  * Chỉ hiện khi check-in LẦN ĐẦU (`first_time: true`). Bước 3 (huy hiệu bay về ghim, vệt mới) chờ bản đồ Vietmap.
  */
@@ -89,7 +89,7 @@ fun CheckinMoment(storeName: String, onDone: () -> Unit, modifier: Modifier = Mo
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
                 Image(
-                    painterResource(R.drawable.splatter), null,
+                    painterResource(R.drawable.splatter_soft), null,
                     Modifier.size(w * 0.95f).scale(0.7f + 0.3f * splash.value).alpha(splash.value),
                 )
                 Image(
