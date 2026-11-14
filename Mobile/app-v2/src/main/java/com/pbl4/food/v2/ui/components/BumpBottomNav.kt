@@ -30,15 +30,14 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 enum class BumpTab(val icon: Int, val label: Int) {
     Home(BumpIcons.Home, R.string.cd_nav_home),
     Explore(BumpIcons.Compass, R.string.cd_nav_explore),
-    Chat(BumpIcons.Chat, R.string.cd_nav_chat),
+    Chat(BumpIcons.ChatDouble, R.string.cd_nav_chat),
     Notifications(BumpIcons.Bell, R.string.cd_nav_notifications),
     Profile(BumpIcons.Person, R.string.cd_nav_profile),
 }
 
 /**
  * Thanh điều hướng: nền chàm, cao 64dp (cộng thêm phần thanh điều hướng hệ thống), đúng 5 icon 0,085W,
- * không nhãn chữ. Icon đang chọn tô đặc vàng nghệ (SUA-LAN-2), còn lại nét kem.
- * TODO(asset): tab chat mockup là 2 bong bóng chồng nhau (chờ ic_chat_double, Gemini lượt C).
+ * không nhãn chữ. Icon đang chọn tô đặc vàng nghệ (SUA-LAN-2), còn lại nét kem. Tab chat: 2 bong bóng (ic_chat_double).
  */
 @Composable
 fun BumpBottomNav(selected: BumpTab, onSelect: (BumpTab) -> Unit, modifier: Modifier = Modifier) {

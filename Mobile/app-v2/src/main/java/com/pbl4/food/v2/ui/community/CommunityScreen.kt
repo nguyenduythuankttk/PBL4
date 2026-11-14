@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -281,11 +280,10 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modi
                     ColorIcon(BumpIcons.Heart, it, fill = c.brick)
                 }
                 ReactionButton(Reaction.Chili, post, onReact, w) {
-                    Image(painterResource(R.drawable.illus_chili), contentDescription = null, modifier = Modifier.size(it))
+                    Image(painterResource(R.drawable.ic_chili), contentDescription = null, modifier = Modifier.size(it)) // lượt C
                 }
                 ReactionButton(Reaction.Like, post, onReact, w) {
-                    // TODO(asset): ngón cái màu vàng (Gemini lượt C); tạm icon hệ thống
-                    Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = c.turmeric, modifier = Modifier.size(it))
+                    Image(painterResource(R.drawable.ic_thumb_up), contentDescription = null, modifier = Modifier.size(it)) // lượt C
                 }
             }
         }

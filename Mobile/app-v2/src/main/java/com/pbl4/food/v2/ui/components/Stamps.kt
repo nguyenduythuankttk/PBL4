@@ -54,35 +54,13 @@ fun PercentStamp(text: String, contentDescription: String, modifier: Modifier = 
     }
 }
 
-/** Con dấu "đã nhận diện": vòng răng cưa đỏ gạch, dấu tích kem (góc trái vùng ảnh Trang 5). TODO(asset): seal_check (Gemini lượt D) thay con dấu vẽ code. */
+/** Con dấu "đã nhận diện" (góc trái vùng ảnh Trang 5): ảnh seal_check (lượt D), nghiêng −10° như đóng dấu tay. */
 @Composable
 fun VerifiedSeal(contentDescription: String, modifier: Modifier = Modifier, size: Dp = 64.dp) {
-    val c = BumpTheme.colors
-    Box(
-        modifier
-            .size(size)
-            .rotate(-10f)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val center = Offset(size.toPx() / 2, size.toPx() / 2)
-            val outer = size.toPx() / 2
-            val teeth = 16
-            val seal = Path().apply {
-                for (i in 0 until teeth * 2) {
-                    val r = if (i % 2 == 0) outer else outer * 0.86f
-                    val a = Math.PI * i / teeth
-                    val p = Offset(center.x + r * cos(a).toFloat(), center.y + r * sin(a).toFloat())
-                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-                }
-                close()
-            }
-            drawPath(seal, c.brick)
-            drawCircle(c.paper, radius = outer * 0.68f, center = center, style = Stroke(width = 1.5.dp.toPx()))
-        }
-        Icon(Icons.Filled.Check, contentDescription = null, tint = c.paper, modifier = Modifier.size(size * 0.5f))
-    }
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.pbl4.food.v2.R.drawable.seal_check), contentDescription = contentDescription,
+        modifier = modifier.size(size).rotate(-10f),
+    )
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF3EEE0)

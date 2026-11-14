@@ -370,7 +370,7 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
                     .clickable(role = Role.Button) { onStore(store) }
                     .semantics { contentDescription = store.name },
             ) {
-                // TODO(asset): ic_pin_color (Gemini lượt C); tạm ghim vẽ tay lòng đỏ gạch / vàng nghệ
+                // ghim màu ic_pin_color / ic_pin_color_yellow (lượt C, ColorIcon tự chọn theo màu lòng)
                 ColorIcon(BumpIcons.Pin, pin, fill = if (big) c.brick else c.turmeric)
             }
         }

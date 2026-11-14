@@ -130,8 +130,7 @@ fun SettingsScreen(
                 ) {
                     // ngôn ngữ: quả địa cầu có màu 0,17W + chip tên ngôn ngữ (viết bằng chính ngôn ngữ đó)
                     SettingRow(row1H, 151, onLanguage, stringResource(R.string.cd_settings_language)) {
-                        // TODO(asset): quả địa cầu màu (Gemini lượt C); tạm: lòng xanh biển nhạt #9CC3CF
-                        ColorIcon(BumpIcons.Globe, w * 0.17f, fill = GlobeBlue)
+                        ColorIcon(BumpIcons.Globe, w * 0.17f, fill = GlobeBlue) // ảnh màu ic_globe_color (lượt C)
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                             Box(
                                 Modifier
@@ -171,14 +170,16 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    // TODO(asset): mũi tên ">" cuối hàng (mockup chevron mảnh, chờ ic_chevron Gemini lượt C) -> tạm ẩn
+                    // mũi tên ">" mảnh cuối hàng bấm được (ic_chevron, lượt C)
                     SettingRow(rowH, 154, onChangeEmail, null) {
                         ColorIcon(BumpIcons.Mail, icon, fill = MailCream)
                         Text(stringResource(R.string.settings_change_email), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
+                        ChevronRight(c.ink, w * 0.07f)
                     }
                     SettingRow(rowH, 155, onChangePassword, null) {
                         ColorIcon(BumpIcons.Lock, icon, fill = c.turmeric)
                         Text(stringResource(R.string.settings_change_password), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
+                        ChevronRight(c.ink, w * 0.07f)
                     }
                     // "Đăng xuất" ở ≈ 0,83H như mockup: đẩy xuống cuối vùng nội dung
                     Spacer(Modifier.weight(1f))
