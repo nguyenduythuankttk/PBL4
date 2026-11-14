@@ -89,6 +89,10 @@ fun ScanScreen(
     modifier: Modifier = Modifier,
     hasNewNotification: Boolean = false,
     cameraImage: (@Composable () -> Unit)? = null,
+    /** Dòng chữ kem nhỏ dưới 5 ô xác nhận (quét bằng điện thoại: "Còn 6 giây", câu lỗi); null = không hiện */
+    statusText: String? = null,
+    /** Tiêu đề thanh trên; null = "Nhận diện" (Trang 4). Quét bằng điện thoại truyền "Quét món" */
+    title: String? = null,
 ) {
     val c = BumpTheme.colors
     val d = BumpTheme.dimens
@@ -103,7 +107,7 @@ fun ScanScreen(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 BumpHeader(
-                    title = stringResource(R.string.scan_title),
+                    title = title ?: stringResource(R.string.scan_title),
                     start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     end = listOf(
                         HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
@@ -149,6 +153,9 @@ fun ScanScreen(
                         gap = dot * 0.38f,
                         modifier = Modifier.padding(vertical = d.blockGap / 2),
                     )
+                    statusText?.let {
+                        Text(it, style = BumpTheme.typography.body, color = c.paper, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

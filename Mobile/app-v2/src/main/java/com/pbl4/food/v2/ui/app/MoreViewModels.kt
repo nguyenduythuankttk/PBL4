@@ -346,11 +346,28 @@ class QrViewModel : ViewModel() {
     var target: QrTarget? = null
         private set
 
-    fun onScanned(raw: String) {
+    fun onScanned(raw: String, latitude: Double? = null, longitude: Double? = null) {
         val t = parseQr(raw)
         target = t
         when (t) {
             null -> _state.value = QrUiState(errorRes = R.string.qr_unknown)
+            // QR dán tại quán: check-in ngay (spec 1.18), lần đầu -> khoảnh khắc đóng dấu, rồi mở Trang 9
+            is QrTarget.StoreCheckin -> {
+                _state.value = QrUiState(busy = true)
+                viewModelScope.launch {
+                    val name = storeName(t.id)
+                    _state.value = try {
+                        val r = AppGraph.checkins.checkin(
+                            com.pbl4.food.v2.data.CheckinRequest(t.id, com.pbl4.food.v2.data.CheckinMethod.Qr, qrToken = t.token, latitude = latitude, longitude = longitude),
+                        )
+                        if (r.firstTime) QrUiState(resultName = name, momentStore = name)
+                        else QrUiState(resultName = name, noteRes = R.string.checkin_already)
+                    } catch (e: Exception) {
+                        // check-in lỗi (ở xa, mã cũ…) vẫn cho mở trang quán
+                        QrUiState(resultName = name, noteRes = ErrorMessages.of(e))
+                    }
+                }
+            }
             is QrTarget.Store -> {
                 _state.value = QrUiState(busy = true)
                 viewModelScope.launch {
@@ -377,4 +394,14 @@ class QrViewModel : ViewModel() {
     fun showError(res: Int) {
         _state.value = QrUiState(errorRes = res)
     }
+
+    fun momentDone() {
+        _state.value = _state.value.copy(momentStore = null)
+    }
+
+    /** Tên quán cho thẻ kết quả: hỏi server; bản giả (quán chưa có ở server) lấy tên trong dữ liệu giả. */
+    private suspend fun storeName(id: Long): String =
+        runCatching { AppGraph.stores.get(id).name }.getOrNull()
+            ?: (AppGraph.checkins as? com.pbl4.food.v2.data.FakeCheckinRepo)?.storeName(id)
+            ?: "#$id"
 }

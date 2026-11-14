@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.app
 
+import com.pbl4.food.v2.ui.phonescan.PhoneScanRoute
 import com.pbl4.food.v2.ui.notifications.NotificationsUiState
 import com.pbl4.food.v2.ui.notifications.NotificationsScreen
 import com.pbl4.food.v2.ui.menu.MenuItem
@@ -57,6 +58,8 @@ import com.pbl4.food.v2.ui.unknown.UnknownUiState
 /** Các màn trong luồng demo. Điều hướng tự viết (chưa dùng thư viện): 1 ngăn xếp màn, nút back bỏ màn trên cùng. */
 sealed interface Route {
     data object Scan : Route
+    /** Quét món bằng camera điện thoại (luồng phụ, HOP-DONG-API mục 2) */
+    data object PhoneScan : Route
     data class Result(val scan: com.pbl4.food.v2.data.Scan) : Route
     data class Unknown(val scan: com.pbl4.food.v2.data.Scan) : Route
     data class Detail(val foodId: Long) : Route
@@ -89,7 +92,8 @@ sealed interface Route {
  * Chưa đăng nhập: Trang 13 Màn chào (lần đầu) -> Trang 14 Đăng nhập <-> Trang 18 Đăng ký -> Trang 19 OTP ([SignedOutRoot]).
  * Đã đăng nhập, mở vào Home. 5 tab (người dùng chốt 13/11): nhà = Home, la bàn = Trang 10 Ba miền, chat = Trang 12
  * Cộng đồng, chuông = Thông báo (chưa có API: màn trống), người = Trang 11 Hồ sơ.
- * Home: nút vuông máy ảnh -> Trang 4; nút "Thẻ quán" -> Trang 8 (mọi quán); ô tìm kiếm -> Trang 16 (nút QR -> Trang 17).
+ * Home: nút vuông máy ảnh -> quét bằng camera điện thoại (bấm thẻ camera ở đó -> Trang 4 camera ESP32); nút "Thẻ quán"
+ * -> Trang 8 (mọi quán); ô tìm kiếm -> Trang 16 (nút QR -> Trang 17; QR dán tại quán -> check-in -> Trang 9).
  * Nút ☰ ở Home / Ba miền / Hồ sơ / Cộng đồng / Thông báo -> ngăn kéo Menu (mockup bump-man-thieu-1): Bản đồ, Ba miền,
  * Hồ sơ, Cộng đồng, Cài đặt, Giới thiệu (chưa có màn: báo "chưa có").
  */
@@ -123,6 +127,15 @@ fun BumpAppRoot() {
 
     Box(Modifier.fillMaxSize()) {
     when (val route = stack.last()) {
+        Route.PhoneScan -> PhoneScanRoute(
+            onBack = ::pop,
+            onTab = onTab,
+            onUseKiosk = { push(Route.Scan) },
+            onResult = { scan -> stack.removeAt(stack.lastIndex); push(Route.Result(scan)) },
+            onNotRecognized = { scan -> stack.removeAt(stack.lastIndex); push(Route.Unknown(scan)) },
+            onMessage = { toast(context, it) },
+        )
+
         Route.Scan -> LiveScanRoute(onBack = { resetTo(Route.Home) }, onTab = onTab) { scan ->
             push(if (scan.recognized && scan.results.isNotEmpty()) Route.Result(scan) else Route.Unknown(scan))
         }
@@ -175,7 +188,7 @@ fun BumpAppRoot() {
             onCart = {},
             onStore = { push(Route.Stores(null, null)) },
             onSelectTab = onTab,
-            onCamera = { push(Route.Scan) },
+            onCamera = { push(Route.PhoneScan) },
         )
 
         Route.Regions -> RegionsRoute(onMenu = openMenu, onTab = onTab, onDish = { push(Route.Detail(it)) })

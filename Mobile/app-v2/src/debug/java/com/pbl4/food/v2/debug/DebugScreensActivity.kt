@@ -83,6 +83,9 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * 15 màn thêm theo bump-man-thieu-1..5: notifications | menu | compose | profile-footprints | profile-saved | profile-reposts |
  * search-none | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
  * dlg-logout | community-empty.
+ * Phần 2 (HOP-DONG-API mục 6, dữ liệu giả): phone-scan (camera thật + phiên giả chốt món) | phone-scan-fail (phiên giả
+ * hết giờ -> Trang 7) | phone-mid (trạng thái giữa phiên, không bật camera) | phone-ask | phone-ask-many | checkin-moment |
+ * camera-denied | qr-checkin (đã check-in trước) | qr-far (ở xa quán) | qr-moment (QR lần đầu -> khoảnh khắc -> Trang 9).
  * Mở thẳng 1 màn (home | home-expanded | scan | unknown | result | detail | detail-missing | stores | stores-noloc | store-card | store-card-long | regions):
  * adb shell am start -n com.pbl4.food.v2/.debug.DebugScreensActivity --es screen detail
  * Giai đoạn 2 đổi thành màn Gallery liệt kê mọi màn / thành phần.
@@ -271,6 +274,39 @@ class DebugScreensActivity : ComponentActivity() {
                         }
                     }
                     "community-empty" -> CommunityScreen(emptyList(), false, null, onMenu = { screen = "menu" }, onCreate = { screen = "compose" }, onOpen = {}, onReact = { _, _ -> }, onSelectTab = debugTab)
+                    // ---------- phần 2: quét bằng điện thoại, check-in (dữ liệu giả) ----------
+                    "phone-scan", "phone-scan-fail" -> {
+                        (com.pbl4.food.v2.data.AppGraph.scanSessions as? com.pbl4.food.v2.data.FakeScanSessionRepo)?.forceScenario =
+                            if (screen == "phone-scan") com.pbl4.food.v2.data.FakeScanSessionRepo.Scenario.Confirm
+                            else com.pbl4.food.v2.data.FakeScanSessionRepo.Scenario.NotRecognized
+                        com.pbl4.food.v2.ui.phonescan.PhoneScanRoute(
+                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" },
+                            onResult = { screen = "result" }, onNotRecognized = { screen = "unknown" }, onMessage = {},
+                        )
+                    }
+                    "phone-mid", "phone-ask", "phone-ask-many" -> {
+                        com.pbl4.food.v2.ui.phonescan.PhoneScanScreen(
+                            com.pbl4.food.v2.ui.phonescan.PhoneScanUiState(
+                                status = if (screen == "phone-mid") com.pbl4.food.v2.data.SessionStatus.Scanning else com.pbl4.food.v2.data.SessionStatus.Confirmed,
+                                streak = if (screen == "phone-mid") 3 else 5, topName = "Mì Quảng", topConfidence = if (screen == "phone-mid") 0.86f else 0.93f, secondsLeft = 6,
+                            ),
+                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
+                        )
+                        if (screen != "phone-mid") com.pbl4.food.v2.ui.checkin.StoreAskDialog(
+                            if (screen == "phone-ask") listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35))
+                            else listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35), com.pbl4.food.v2.data.NearbyStoreHit(14, "Mì Quảng bà Mua", 80)),
+                            onPick = { screen = "checkin-moment" }, onDismiss = { screen = "result" },
+                        )
+                    }
+                    "checkin-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" }, autoCloseMs = 0)
+                    "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {})
+                    "qr-checkin", "qr-far" -> QrScreen(
+                        QrUiState(resultName = "Bún bò mụ Rơi", noteRes = if (screen == "qr-checkin") com.pbl4.food.v2.R.string.checkin_already else com.pbl4.food.v2.R.string.error_too_far),
+                        onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" },
+                    )
+                    "qr-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" })
+                    // QR thật (máy quét Google + QrViewModel + FakeCheckinRepo), không cần đăng nhập/server: quét san://store/12?t=k3J9xP
+                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(onBack = { screen = "search" }, onStore = { screen = "store-card" }, onCamera = { screen = "scan" })
                     else -> ResultScreen(
                         PreviewResult,
                         onBack = {},

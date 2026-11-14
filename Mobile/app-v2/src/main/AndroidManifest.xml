@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Quét món bằng camera điện thoại (luồng phụ, HOP-DONG-API mục 2). Máy không có camera vẫn cài được. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Android 17+: gọi server trong mạng LAN (laptop chạy Go) cần quyền này, xin lúc chạy (BumpAppRoot) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Trang 8: tính khoảng cách tới quán, đọc 1 lần khi mở màn (không chạy nền). Xin lúc chạy; từ chối thì xếp theo đánh giá -->

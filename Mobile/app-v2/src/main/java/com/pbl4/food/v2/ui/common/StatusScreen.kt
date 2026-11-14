@@ -54,6 +54,8 @@ fun StatusScreen(
     selectedTab: BumpTab? = null,
     onSelectTab: (BumpTab) -> Unit = {},
     onMenu: (() -> Unit)? = null,
+    /** Nội dung riêng thay cho câu + nút mặc định (nền chàm) */
+    content: (@Composable () -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     val w = BumpScale.w().dp
@@ -84,6 +86,8 @@ fun StatusScreen(
                     CircularProgressIndicator(color = c.turmeric, trackColor = c.paper, strokeWidth = 5.dp, modifier = Modifier.size(w * 0.16f))
                     Text(stringResource(R.string.common_loading), style = scaled(BumpScale.sp(0.068f, 22f, 28f), FontWeight.SemiBold), color = c.ink)
                 }
+            } else if (content != null) {
+                content()
             } else {
                 EmptyState(
                     text = message.orEmpty(),

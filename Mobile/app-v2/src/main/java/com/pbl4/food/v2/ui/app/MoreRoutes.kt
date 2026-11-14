@@ -375,11 +375,20 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val startScan: () -> Unit = {
             // Google code scanner (người dùng chốt 13/11): không cần quyền camera, giao diện quét của Google
             val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
             GmsBarcodeScanning.getClient(context, options).startScan()
-                .addOnSuccessListener { code -> code.rawValue?.let(vm::onScanned) }
+                .addOnSuccessListener { code ->
+                    code.rawValue?.let { raw ->
+                        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
+                        scope.launch {
+                            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
+                            vm.onScanned(raw, loc?.latitude, loc?.longitude)
+                        }
+                    }
+                }
                 .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
         Unit
     }
@@ -393,9 +402,17 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
         onOpenResult = {
             when (val t = vm.target) {
                 is QrTarget.Store -> onStore(t.id)
+                is QrTarget.StoreCheckin -> onStore(t.id)
                 is QrTarget.DeviceJoin -> onCamera()
                 null -> Unit
             }
         },
     )
+    // check-in lần đầu: khoảnh khắc đóng dấu, xong mở luôn Trang 9 (spec 1.18)
+    s.momentStore?.let { name ->
+        com.pbl4.food.v2.ui.checkin.CheckinMoment(name, onDone = {
+            vm.momentDone()
+            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id) }
+        })
+    }
 }

@@ -61,6 +61,8 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 /** Nội dung mã QR app hiểu được. Thẻ quán: "pbl4://stores/<id>" (app tự đặt); camera: "pbl4://devices/join?code=..." (server). */
 sealed interface QrTarget {
     data class Store(val id: Long) : QrTarget
+    /** Mã QR dán tại quán (HOP-DONG-API mục 4.1): check-in bằng [token] rồi mở Trang 9 */
+    data class StoreCheckin(val id: Long, val token: String) : QrTarget
     data class DeviceJoin(val code: String) : QrTarget
 }
 
@@ -68,6 +70,9 @@ sealed interface QrTarget {
 fun parseQr(raw: String): QrTarget? {
     val text = raw.trim()
     Regex("""^pbl4://stores/(\d+)/?$""").matchEntire(text)?.let { return QrTarget.Store(it.groupValues[1].toLong()) }
+    Regex("""^san://store/(\d+)\?t=([A-Za-z0-9_-]+)$""").matchEntire(text)?.let {
+        return QrTarget.StoreCheckin(it.groupValues[1].toLong(), it.groupValues[2])
+    }
     Regex("""^pbl4://devices/join\?code=([A-Za-z0-9_-]+)$""").matchEntire(text)?.let { return QrTarget.DeviceJoin(it.groupValues[1]) }
     return null
 }
@@ -80,6 +85,10 @@ data class QrUiState(
     val resultName: String? = null,
     val resultIsCamera: Boolean = false,
     val errorRes: Int? = null,
+    /** Câu phụ dưới thẻ kết quả (đã check-in trước đó, ở xa quán…) */
+    val noteRes: Int? = null,
+    /** Check-in lần đầu thành công -> khoảnh khắc đóng dấu rồi mở Trang 9 */
+    val momentStore: String? = null,
 )
 
 /**
@@ -158,7 +167,15 @@ fun QrScreen(
                 }
                 Box(Modifier.align(Alignment.TopCenter).padding(top = (h * 0.78f - inner.calculateTopPadding()).coerceAtLeast(0.dp))) {
                     when {
-                        state.resultName != null -> ResultChip(state.resultName, state.resultIsCamera, onOpenResult, w)
+                        state.resultName != null -> androidx.compose.foundation.layout.Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ResultChip(state.resultName, state.resultIsCamera, onOpenResult, w)
+                            state.noteRes?.let {
+                                Text(stringResource(it), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                            }
+                        }
                         state.errorRes != null -> Text(stringResource(state.errorRes), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                     }
                 }
