@@ -2,7 +2,7 @@
 <!-- Tiếng Việt: bản gốc, chính xác nhất. values-en / values-ja là bản dịch.
      Thêm chuỗi mới: thêm đủ ở cả 3 file (bản EN/JA tạm giống VI, ghi TODO(dịch)). -->
 <resources>
-    <string name="app_name" translatable="false">BUMP</string>
+    <string name="app_name" translatable="false">SAN</string>
 
     <!-- Tên ngôn ngữ: luôn viết bằng chính ngôn ngữ đó (spec 1.5 LanguageChips) -->
     <string name="lang_vi" translatable="false">Tiếng Việt</string>

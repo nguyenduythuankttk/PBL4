@@ -129,7 +129,7 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
                 verticalArrangement = Arrangement.spacedBy(w * 0.03f),
             ) {
                 BumpLogo(w * 0.46f)
-                // chữ BUMP graffiti: ảnh wordmark_bump (TODO(asset): tạm cắt từ màn chào mockup)
+                // chữ graffiti SAN: ảnh wordmark_bump cắt từ asset-huy-hieu-SAN.png (spec 1.17, tên file giữ nguyên)
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = stringResource(R.string.app_name), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
                     modifier = Modifier.width(w * 0.56f).rotate(-4f),

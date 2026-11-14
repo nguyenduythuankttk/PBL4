@@ -332,7 +332,7 @@ private fun distanceText(meters: Int): String =
 internal fun roundMeters(meters: Int): Int = ((meters + 5) / 10) * 10
 
 /**
- * TODO(map): khung giữ chỗ cho bản đồ Vietmap: ảnh nền graffiti (asset-bg-graffiti.png) + chữ BUMP (ảnh, xoay −8°).
+ * TODO(map): khung giữ chỗ cho bản đồ Vietmap: ảnh nền graffiti (asset-bg-graffiti.png) + chữ SAN (ảnh wordmark_bump, xoay −8°).
  * Quán đầu danh sách: ghim lớn đỏ gạch; quán khác: ghim nhỏ vàng nghệ. Bấm ghim = mở Thẻ quán.
  */
 @Composable
@@ -352,7 +352,7 @@ private fun StoreMapPlaceholder(state: NearbyStoresUiState, onStore: (NearbyStor
             androidx.compose.ui.res.painterResource(R.drawable.bg_graffiti), contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
-        // chữ BUMP graffiti: ảnh wordmark_bump (quy tắc 0A; TODO(asset) tạm cắt từ mockup)
+        // chữ graffiti SAN: ảnh wordmark_bump (quy tắc 0A, spec 1.17)
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
             modifier = Modifier

@@ -7,7 +7,7 @@
     <string name="search_none">Không tìm thấy món hay quán nào.</string>
     <string name="qr_title">Quét mã</string>
     <string name="qr_scan">Quét</string>
-    <string name="qr_unknown">Mã này không phải của BUMP.</string>
+    <string name="qr_unknown">Mã này không phải của SAN.</string>
     <string name="qr_scanner_missing">Máy chưa có trình quét của Google Play, thử cập nhật Google Play Services.</string>
     <!-- Mô tả cho trình đọc màn hình -->
     <string name="search_filter_foods">Hiện món</string>
