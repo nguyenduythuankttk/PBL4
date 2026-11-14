@@ -41,18 +41,32 @@ fun BumpButton(
     icon: Int? = null,
     seed: Int = 31,
     textSize: androidx.compose.ui.unit.TextUnit? = null,
+    /** Chữ phụ sát mép phải (vd dấu "✓" ngôn ngữ đang chọn, mockup bump-man-thieu-4) */
+    trailingText: String? = null,
+    /** Đang gửi: vòng xoay mực nhỏ thay cho chữ (mockup bump-man-thieu-3 "Đăng nhập lỗi") */
+    loading: Boolean = false,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
-    Row(
+    Box(
         modifier
             .height(buttonHeight())
             .clip(shape)
             .background(c.turmeric)
             .paperGrain(c.ink, seed = seed)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, enabled = !loading, onClick = onClick)
             .handBorder(c.ink, shape, seed = seed)
             .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+    if (loading) {
+        androidx.compose.material3.CircularProgressIndicator(
+            color = c.ink, trackColor = c.turmeric, strokeWidth = 3.5.dp, modifier = Modifier.size(BumpScale.dp(0.11f, 34f, 46f)),
+        )
+        return@Box
+    }
+    if (trailingText != null) Text(trailingText, style = buttonText(), color = c.contentOn(c.turmeric), modifier = Modifier.align(Alignment.CenterEnd))
+    Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
@@ -64,6 +78,7 @@ fun BumpButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
     }
 }
 

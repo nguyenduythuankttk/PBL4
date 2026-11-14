@@ -129,7 +129,7 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
                 verticalArrangement = Arrangement.spacedBy(w * 0.03f),
             ) {
                 BumpLogo(w * 0.46f)
-                // chữ BUMP graffiti: ảnh wordmark_bump (TODO(asset): tạm cắt từ màn chào mockup)
+                // chữ graffiti SAN: ảnh wordmark_bump cắt từ asset-huy-hieu-SAN.png (spec 1.17, tên file giữ nguyên)
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = stringResource(R.string.app_name), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
                     modifier = Modifier.width(w * 0.56f).rotate(-4f),
@@ -223,10 +223,10 @@ fun OtpScreen(
     val c = BumpTheme.colors
     var code by rememberSaveable { mutableStateOf("") }
     AuthScaffold(R.string.otp_title, onBack, modifier, sideFraction = 0.05f) { w ->
-        // TODO(asset): tranh phong bì tạm cắt từ bump-trang-19.png
+        // tranh phong bì illus_envelope (lượt D, thay bản tạm cắt từ mockup)
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.illus_envelope), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
-            modifier = Modifier.width(w * 0.62f), // ảnh đã cắt sát nét vẽ: bề ngang nhìn thấy = 0,62W
+            modifier = Modifier.width(w * 0.70f), // viền trắng của tranh không thấy trên nền kem: phần nét thấy = 0,885 ảnh -> 0,62W
         )
         Text(maskEmail(email), style = scaled(BumpScale.row(), FontWeight.Bold), color = c.ink)
         OtpBoxes(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it; if (it.length == 6) onSubmit(it) }, w)
@@ -235,7 +235,7 @@ fun OtpScreen(
         else BumpButton(stringResource(R.string.otp_confirm), { onSubmit(code) }, Modifier.fillMaxWidth().height(w * 0.18f), textSize = BumpScale.sp(0.085f, 26f, 34f))
         if (secondsLeft > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(BumpIcons.Clock), contentDescription = null, tint = c.ink, modifier = Modifier.size(w * 0.08f))
+                Icon(painterResource(BumpIcons.Stopwatch), contentDescription = null, tint = c.ink, modifier = Modifier.size(w * 0.08f))
                 Text(
                     stringResource(R.string.otp_timer, secondsLeft / 60, secondsLeft % 60),
                     style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.SemiBold),
@@ -325,7 +325,7 @@ internal fun AuthScaffold(
 @Composable
 internal fun ErrorLine(errorRes: Int?) {
     errorRes?.let {
-        Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
+        Text(stringResource(it), style = com.pbl4.food.v2.ui.components.scaled(BumpScale.field(), FontWeight.SemiBold), color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
     }
 }
 

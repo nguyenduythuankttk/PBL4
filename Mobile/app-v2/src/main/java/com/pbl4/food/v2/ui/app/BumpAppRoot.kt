@@ -1,5 +1,11 @@
 package com.pbl4.food.v2.ui.app
 
+import com.pbl4.food.v2.ui.phonescan.PhoneScanRoute
+import com.pbl4.food.v2.ui.notifications.NotificationsUiState
+import com.pbl4.food.v2.ui.notifications.NotificationsScreen
+import com.pbl4.food.v2.ui.menu.MenuItem
+import com.pbl4.food.v2.ui.menu.MenuDrawer
+import androidx.compose.foundation.layout.Box
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -52,6 +58,8 @@ import com.pbl4.food.v2.ui.unknown.UnknownUiState
 /** Các màn trong luồng demo. Điều hướng tự viết (chưa dùng thư viện): 1 ngăn xếp màn, nút back bỏ màn trên cùng. */
 sealed interface Route {
     data object Scan : Route
+    /** Quét món bằng camera điện thoại (luồng phụ, HOP-DONG-API mục 2) */
+    data object PhoneScan : Route
     data class Result(val scan: com.pbl4.food.v2.data.Scan) : Route
     data class Unknown(val scan: com.pbl4.food.v2.data.Scan) : Route
     data class Detail(val foodId: Long) : Route
@@ -73,6 +81,8 @@ sealed interface Route {
     data object Search : Route
     /** Trang 17 */
     data object Qr : Route
+    /** Tab chuông (mockup bump-man-thieu-1) */
+    data object Notifications : Route
 }
 
 /**
@@ -81,9 +91,11 @@ sealed interface Route {
  * Trang 5 / Trang 6 "Tìm quán" -> Trang 8 Quán gần đây (quán có món đó) -> bấm quán -> Trang 9 Thẻ quán -> sticker món -> Trang 6.
  * Chưa đăng nhập: Trang 13 Màn chào (lần đầu) -> Trang 14 Đăng nhập <-> Trang 18 Đăng ký -> Trang 19 OTP ([SignedOutRoot]).
  * Đã đăng nhập, mở vào Home. 5 tab (người dùng chốt 13/11): nhà = Home, la bàn = Trang 10 Ba miền, chat = Trang 12
- * Cộng đồng, chuông = chưa có màn (báo "chưa hỗ trợ"), người = Trang 11 Hồ sơ.
- * Home: nút vuông máy ảnh -> Trang 4; nút "Thẻ quán" -> Trang 8 (mọi quán); ô tìm kiếm -> Trang 16 (nút QR -> Trang 17).
- * Nút ☰ ở Home / Ba miền / Hồ sơ / Cộng đồng -> Trang 15 Cài đặt (tự suy: chưa có mockup menu; đăng xuất nằm ở Cài đặt).
+ * Cộng đồng, chuông = Thông báo (chưa có API: màn trống), người = Trang 11 Hồ sơ.
+ * Home: nút vuông máy ảnh -> quét bằng camera điện thoại (bấm thẻ camera ở đó -> Trang 4 camera ESP32); nút "Thẻ quán"
+ * -> Trang 8 (mọi quán); ô tìm kiếm -> Trang 16 (nút QR -> Trang 17; QR dán tại quán -> check-in -> Trang 9).
+ * Nút ☰ ở Home / Ba miền / Hồ sơ / Cộng đồng / Thông báo -> ngăn kéo Menu (mockup bump-man-thieu-1): Bản đồ, Ba miền,
+ * Hồ sơ, Cộng đồng, Cài đặt, Giới thiệu (chưa có màn: báo "chưa có").
  */
 @Composable
 fun BumpAppRoot() {
@@ -105,13 +117,25 @@ fun BumpAppRoot() {
             BumpTab.Explore -> resetTo(Route.Regions)
             BumpTab.Chat -> resetTo(Route.Community)
             BumpTab.Profile -> resetTo(Route.Profile)
-            BumpTab.Notifications -> toast(context, R.string.common_not_supported) // chưa có mockup / API thông báo
+            BumpTab.Notifications -> resetTo(Route.Notifications)
         }
     }
     val openSettings: () -> Unit = { push(Route.Settings) }
-    BackHandler(enabled = stack.size > 1) { pop() }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val openMenu: () -> Unit = { menuOpen = true }
+    BackHandler(enabled = stack.size > 1 && !menuOpen) { pop() }
 
+    Box(Modifier.fillMaxSize()) {
     when (val route = stack.last()) {
+        Route.PhoneScan -> PhoneScanRoute(
+            onBack = ::pop,
+            onTab = onTab,
+            onUseKiosk = { push(Route.Scan) },
+            onResult = { scan -> stack.removeAt(stack.lastIndex); push(Route.Result(scan)) },
+            onNotRecognized = { scan -> stack.removeAt(stack.lastIndex); push(Route.Unknown(scan)) },
+            onMessage = { toast(context, it) },
+        )
+
         Route.Scan -> LiveScanRoute(onBack = { resetTo(Route.Home) }, onTab = onTab) { scan ->
             push(if (scan.recognized && scan.results.isNotEmpty()) Route.Result(scan) else Route.Unknown(scan))
         }
@@ -157,20 +181,20 @@ fun BumpAppRoot() {
 
         Route.Home -> HomeScreen(
             PreviewHome, // TODO(map): dữ liệu giả, chưa có API quán / check-in / Vietmap
-            onMenu = openSettings,
-            onNotifications = {},
+            onMenu = openMenu,
+            onNotifications = { resetTo(Route.Notifications) },
             onSearch = { push(Route.Search) },
             onPin = {},
             onCart = {},
             onStore = { push(Route.Stores(null, null)) },
             onSelectTab = onTab,
-            onCamera = { push(Route.Scan) },
+            onCamera = { push(Route.PhoneScan) },
         )
 
-        Route.Regions -> RegionsRoute(onMenu = openSettings, onTab = onTab, onDish = { push(Route.Detail(it)) })
+        Route.Regions -> RegionsRoute(onMenu = openMenu, onTab = onTab, onDish = { push(Route.Detail(it)) })
 
         Route.Profile -> ProfileRoute(
-            onMenu = openSettings,
+            onMenu = openMenu,
             onSettings = openSettings,
             onTab = onTab,
             onPost = { push(Route.PostDetail(it)) },
@@ -178,7 +202,7 @@ fun BumpAppRoot() {
             onStore = { push(Route.StoreCard(it)) },
         )
 
-        Route.Community -> CommunityRoute(onMenu = openSettings, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
+        Route.Community -> CommunityRoute(onMenu = openMenu, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
 
         is Route.PostDetail -> PostDetailRoute(route.postId, onBack = ::pop)
 
@@ -193,6 +217,34 @@ fun BumpAppRoot() {
         )
 
         Route.Qr -> QrRoute(onBack = ::pop, onStore = { push(Route.StoreCard(it)) }, onCamera = { push(Route.Scan) })
+
+        // Cần backend: chưa có API thông báo -> danh sách rỗng (màn trống)
+        Route.Notifications -> NotificationsScreen(NotificationsUiState(), onMenu = openMenu, onOpen = {}, onSelectTab = onTab)
+    }
+    val current = stack.last()
+    MenuDrawer(
+        open = menuOpen,
+        selected = when (current) {
+            Route.Home -> MenuItem.Map
+            Route.Regions -> MenuItem.Regions
+            Route.Profile -> MenuItem.Profile
+            Route.Community -> MenuItem.Community
+            Route.Settings -> MenuItem.Settings
+            else -> null
+        },
+        onPick = { item ->
+            menuOpen = false
+            when (item) {
+                MenuItem.Map -> resetTo(Route.Home)
+                MenuItem.Regions -> resetTo(Route.Regions)
+                MenuItem.Profile -> resetTo(Route.Profile)
+                MenuItem.Community -> resetTo(Route.Community)
+                MenuItem.Settings -> if (current != Route.Settings) push(Route.Settings)
+                MenuItem.About -> toast(context, R.string.common_not_supported) // chưa có mockup màn Giới thiệu
+            }
+        },
+        onDismiss = { menuOpen = false },
+    )
     }
 }
 

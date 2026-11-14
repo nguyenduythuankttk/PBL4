@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -214,24 +215,11 @@ private fun Hero(foodName: String, height: Dp) {
             .paperGrain(c.paper, alpha = 0.06f, seed = 71),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) { // TODO(asset): sun_rays (Gemini lượt D) thay tia nắng vẽ code
-            val center = Offset(size.width / 2, size.height / 2)
-            val random = Random(5) // cố định: tia không đổi mỗi lần vẽ lại
-            val unit = stickerSize.toPx() / 196f // tia to nhỏ theo cỡ sticker (thiết kế gốc cho sticker 196dp)
-            val inner = stickerSize.toPx() / 2 + 14 * unit
-            repeat(18) { i ->
-                val angle = (2 * Math.PI * i / 18) + random.nextDouble(-0.08, 0.08)
-                val start = inner + random.nextFloat() * 6 * unit
-                val end = start + (14 + random.nextFloat() * 22) * unit
-                drawLine(
-                    color = if (i % 2 == 0) c.turmeric else c.sun,
-                    start = Offset(center.x + start * cos(angle).toFloat(), center.y + start * sin(angle).toFloat()),
-                    end = Offset(center.x + end * cos(angle).toFloat(), center.y + end * sin(angle).toFloat()),
-                    strokeWidth = 3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
+        // vòng tia nắng sun_rays (lượt D): lỗ giữa 0,47 ảnh -> ảnh 1,5 × sticker để tia lộ ra ngoài sticker, chân tia nằm dưới sticker
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.sun_rays), contentDescription = null,
+            modifier = Modifier.requiredSize(stickerSize * 1.5f),
+        )
         FoodSticker(contentDescription = foodName, size = stickerSize)
         VerifiedSeal(
             contentDescription = stringResource(R.string.cd_recognized),

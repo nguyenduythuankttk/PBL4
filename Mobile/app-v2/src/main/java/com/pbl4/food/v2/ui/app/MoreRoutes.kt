@@ -1,5 +1,9 @@
 package com.pbl4.food.v2.ui.app
 
+import com.pbl4.food.v2.ui.settings.RotateKeyDialog
+import com.pbl4.food.v2.ui.settings.LogoutDialog
+import com.pbl4.food.v2.ui.settings.ChangePasswordDialog
+import com.pbl4.food.v2.ui.community.CreatePostScreen
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -205,6 +209,18 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch { picked = readJpeg(context, uri) }
     }
+    // Viết bài: ảnh vừa chọn -> màn "Viết bài" (mockup bump-man-thieu-1), thay hộp thoại tự suy cũ
+    picked?.let { jpeg ->
+        val bitmap = remember(jpeg) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap() }
+        BackHandler { picked = null }
+        CreatePostScreen(
+            photo = bitmap,
+            posting = s.posting,
+            onBack = { picked = null },
+            onPost = { caption -> vm.create(jpeg, caption) { err -> if (err == null) picked = null else toast(context, err) } },
+        )
+        return
+    }
     CommunityScreen(
         s.posts.map { it.toFeed() }, s.loading, s.errorRes,
         onMenu = onMenu,
@@ -213,27 +229,6 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
         onReact = { post, r -> vm.react(post.id, r) { toast(context, it) } },
         onSelectTab = onTab,
     )
-    picked?.let { jpeg -> CreatePostDialog(jpeg, s.posting, onPost = { caption -> vm.create(jpeg, caption) { err -> if (err == null) picked = null else toast(context, err) } }, onDismiss = { picked = null }) }
-}
-
-/** Đăng bài (chưa có mockup, tự suy): ảnh vừa chọn + ô chú thích + nút "Đăng". */
-@Composable
-private fun CreatePostDialog(jpeg: ByteArray, posting: Boolean, onPost: (String) -> Unit, onDismiss: () -> Unit) {
-    var caption by rememberSaveable { mutableStateOf("") }
-    val bitmap = remember(jpeg) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap() }
-    BumpDialog(
-        title = stringResource(R.string.cd_create_post),
-        onDismiss = onDismiss,
-        confirmText = stringResource(R.string.community_post),
-        onConfirm = { if (!posting) onPost(caption) },
-        dismissText = stringResource(R.string.common_cancel),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            bitmap?.let { Image(it, null, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Crop) }
-            BumpTextField(caption, { caption = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.community_caption))
-            if (posting) Text(stringResource(R.string.community_posting))
-        }
-    }
 }
 
 /** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ 1600px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn kích thước). */
@@ -316,7 +311,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
         onLanguage = { dialog = "language" },
         onRotateKey = { dialog = "rotate" },
         onChangeEmail = { dialog = "email" },
-        onChangePassword = { toast(context, R.string.common_not_supported) }, // Cần backend: API đổi mật khẩu
+        onChangePassword = { dialog = "password" },
         onLogout = { dialog = "logout" },
         onSelectTab = onTab,
     )
@@ -325,25 +320,16 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
             dialog = null
             if (code != language && !AppLanguage.set(context, code)) toast(context, R.string.settings_language_system)
         }, onDismiss = { dialog = null })
-        "rotate" -> BumpDialog(
-            title = stringResource(R.string.settings_rotate_title),
-            onDismiss = { dialog = null },
-            confirmText = stringResource(R.string.settings_rotate_confirm),
-            onConfirm = { dialog = null; vm.rotateKey() },
-            dismissText = stringResource(R.string.common_cancel),
-            destructive = true,
-        ) { Text(stringResource(R.string.settings_rotate_body)) }
+        "rotate" -> RotateKeyDialog(onConfirm = { dialog = null; vm.rotateKey() }, onDismiss = { dialog = null })
         "email" -> NewEmailDialog(email.busy, email.errorRes, onSend = { emailVm.start(it) }, onDismiss = { dialog = null })
-        "logout" -> BumpDialog(
-            title = stringResource(R.string.settings_logout_confirm),
-            onDismiss = { dialog = null },
-            confirmText = stringResource(R.string.settings_logout),
-            onConfirm = { dialog = null; scope.launch { AppGraph.auth.logout() } },
-            dismissText = stringResource(R.string.common_cancel),
-            destructive = true,
-        )
+        // Cần backend: chưa có API đổi mật khẩu -> kiểm 2 ô khớp nhau rồi báo "chưa có"
+        "password" -> ChangePasswordDialog(null, onSave = { _, _ -> dialog = null; toast(context, R.string.common_not_supported) }, onDismiss = { dialog = null })
+        "logout" -> LogoutDialog(onLogout = { dialog = null; scope.launch { AppGraph.auth.logout() } }, onDismiss = { dialog = null })
     }
-    s.newKey?.let { NewKeyDialog(it, onDismiss = vm::clearKey) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    s.newKey?.let { key ->
+        NewKeyDialog(key, onCopy = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(key)); toast(context, R.string.settings_key_copied) }, onDismiss = vm::clearKey)
+    }
 }
 
 // ======================= Trang 16 Tìm kiếm =======================
@@ -389,11 +375,20 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val startScan: () -> Unit = {
             // Google code scanner (người dùng chốt 13/11): không cần quyền camera, giao diện quét của Google
             val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
             GmsBarcodeScanning.getClient(context, options).startScan()
-                .addOnSuccessListener { code -> code.rawValue?.let(vm::onScanned) }
+                .addOnSuccessListener { code ->
+                    code.rawValue?.let { raw ->
+                        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
+                        scope.launch {
+                            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
+                            vm.onScanned(raw, loc?.latitude, loc?.longitude)
+                        }
+                    }
+                }
                 .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
         Unit
     }
@@ -407,9 +402,17 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
         onOpenResult = {
             when (val t = vm.target) {
                 is QrTarget.Store -> onStore(t.id)
+                is QrTarget.StoreCheckin -> onStore(t.id)
                 is QrTarget.DeviceJoin -> onCamera()
                 null -> Unit
             }
         },
     )
+    // check-in lần đầu: khoảnh khắc đóng dấu, xong mở luôn Trang 9 (spec 1.18)
+    s.momentStore?.let { name ->
+        com.pbl4.food.v2.ui.checkin.CheckinMoment(name, onDone = {
+            vm.momentDone()
+            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id) }
+        })
+    }
 }

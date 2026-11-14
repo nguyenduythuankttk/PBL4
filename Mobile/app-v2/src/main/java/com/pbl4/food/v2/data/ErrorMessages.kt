@@ -25,6 +25,11 @@ object ErrorMessages {
         "otp requested too recently" to R.string.error_otp_too_soon,
         "password must be at most 72 bytes" to R.string.error_password_too_long,
         "email change requires verification" to R.string.error_otp_invalid,
+        // HOP-DONG-API mục 2, 4 (đề xuất): chuỗi lỗi tiếng Anh của server giữ nguyên, chỉ dịch ở đây
+        "too far from store" to R.string.error_too_far,
+        "invalid qr token" to R.string.error_qr_invalid,
+        "scan session not found" to R.string.error_scan_session,
+        "scan session finished" to R.string.error_scan_session,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

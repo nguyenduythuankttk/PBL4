@@ -5,7 +5,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -20,6 +19,7 @@ object BumpIcons {
     val Home = R.drawable.ic_home
     val Compass = R.drawable.ic_compass
     val Chat = R.drawable.ic_chat
+    val ChatDouble = R.drawable.ic_chat_double // tab chat: 2 bong bóng chồng nhau (lượt C)
     val Bell = R.drawable.ic_bell
     val Person = R.drawable.ic_person
     val Grid = R.drawable.ic_grid
@@ -29,7 +29,9 @@ object BumpIcons {
     val Bookmark = R.drawable.ic_bookmark
     val Sync = R.drawable.ic_sync
     val Menu = R.drawable.ic_menu
-    val Back = R.drawable.ic_back // TODO(asset): ic_arrow_left (Gemini lượt C) - mũi tên header như mockup
+    val Back = R.drawable.ic_arrow_left // mũi tên nét đơn "←" như mockup (lượt C)
+    val Chevron = R.drawable.ic_chevron // ">" mảnh cuối hàng (lượt C)
+    val Stopwatch = R.drawable.ic_stopwatch // đồng hồ bấm giờ Trang 19 (lượt C)
     val Settings = R.drawable.ic_settings
     val Heart = R.drawable.ic_heart
     val Search = R.drawable.ic_search
@@ -55,8 +57,8 @@ object BumpIcons {
     fun bookmark(filled: Boolean) = Bookmark
 }
 
-/** Mũi tên sang phải: dùng icon quay lại lật ngang (bộ icon không có mũi tên phải). */
+/** Dấu ">" mảnh cuối hàng (ic_chevron, lượt C). */
 @Composable
 fun ChevronRight(tint: Color, size: Dp = 26.dp) {
-    Icon(painterResource(BumpIcons.Back), contentDescription = null, tint = tint, modifier = Modifier.size(size).graphicsLayer(scaleX = -1f))
+    Icon(painterResource(BumpIcons.Chevron), contentDescription = null, tint = tint, modifier = Modifier.size(size))
 }

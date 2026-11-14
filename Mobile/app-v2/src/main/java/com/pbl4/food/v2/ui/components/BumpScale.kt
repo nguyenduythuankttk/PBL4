@@ -107,12 +107,35 @@ fun iconFillRes(@DrawableRes icon: Int): Int? = when (icon) {
     R.drawable.ic_bowl -> R.drawable.ic_bowl_fill
     R.drawable.ic_storefront -> R.drawable.ic_storefront_fill
     R.drawable.ic_bookmark -> R.drawable.ic_bookmark_fill
+    R.drawable.ic_chat_double -> R.drawable.ic_chat_double_fill
+    R.drawable.ic_settings -> R.drawable.ic_settings_fill
+    R.drawable.ic_search -> R.drawable.ic_search_fill
+    R.drawable.ic_sync -> R.drawable.ic_sync_fill
     else -> null
 }
 
 /**
- * Icon có màu (SUA-LAN-2 mục 3, bản tạm): lớp lòng tô [fill] + lớp nét tô [stroke], chồng lên nhau.
- * TODO(asset): thay bằng icon màu asset-icon-C.png (Gemini lượt C).
+ * Icon vẽ màu sẵn (asset-icon-C.png, Gemini lượt C) cho đúng cặp icon + màu lòng mockup; null = dùng 2 lớp lòng + nét.
+ * Chỉ thay khi nét là mực (mặc định), để nav chưa chọn / cảnh báo đỏ vẫn giữ kiểu nét màu.
+ */
+@DrawableRes
+private fun colorIconRes(@DrawableRes icon: Int, fill: Color, c: com.pbl4.food.v2.ui.theme.BumpColors): Int? = when (icon) {
+    R.drawable.ic_globe -> R.drawable.ic_globe_color
+    R.drawable.ic_mail -> R.drawable.ic_mail_color
+    R.drawable.ic_camera -> if (fill == c.turmeric) R.drawable.ic_camera_color else null
+    R.drawable.ic_lock -> if (fill == c.turmeric) R.drawable.ic_lock_color else null
+    R.drawable.ic_person -> if (fill == c.turmeric) R.drawable.ic_person_color else null
+    R.drawable.ic_heart -> if (fill == c.brick) R.drawable.ic_heart_color else null
+    R.drawable.ic_pin -> when (fill) {
+        c.brick -> R.drawable.ic_pin_color
+        c.turmeric -> R.drawable.ic_pin_color_yellow
+        else -> null
+    }
+    else -> null
+}
+
+/**
+ * Icon có màu (SUA-LAN-2 mục 3): ảnh màu lượt C nếu có ([colorIconRes]); không thì lớp lòng tô [fill] + lớp nét tô [stroke].
  */
 @Composable
 fun ColorIcon(
@@ -123,6 +146,12 @@ fun ColorIcon(
     stroke: Color = BumpTheme.colors.ink,
     contentDescription: String? = null,
 ) {
+    val c = BumpTheme.colors
+    val colorRes = if (fill != null && stroke == c.ink) colorIconRes(icon, fill, c) else null
+    if (colorRes != null) {
+        Image(painterResource(colorRes), contentDescription = contentDescription, modifier = modifier.size(size))
+        return
+    }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         val fillRes = if (fill != null) iconFillRes(icon) else null
         if (fillRes != null && fill != null) {

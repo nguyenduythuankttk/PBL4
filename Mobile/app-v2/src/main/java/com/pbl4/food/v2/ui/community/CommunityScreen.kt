@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -146,7 +145,13 @@ fun CommunityScreen(
                 when {
                     loading && posts.isEmpty() -> CircularProgressIndicator(color = c.turmeric, modifier = Modifier.align(Alignment.Center))
                     errorRes != null && posts.isEmpty() -> CenterText(stringResource(errorRes))
-                    posts.isEmpty() -> CenterText(stringResource(R.string.community_empty))
+                    // mockup bump-man-thieu-5 "Cộng đồng trống": 2 bong bóng chat lòng kem, câu, nút "Viết bài đầu tiên"
+                    posts.isEmpty() -> com.pbl4.food.v2.ui.components.EmptyState(
+                        text = stringResource(R.string.community_empty),
+                        picture = { com.pbl4.food.v2.ui.components.ColorIcon(BumpIcons.ChatDouble, w * 0.7f, fill = c.paper) },
+                        buttonText = stringResource(R.string.community_write_first),
+                        onButton = onCreate,
+                    )
                     else -> LazyColumn(
                         contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -281,11 +286,10 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modi
                     ColorIcon(BumpIcons.Heart, it, fill = c.brick)
                 }
                 ReactionButton(Reaction.Chili, post, onReact, w) {
-                    Image(painterResource(R.drawable.illus_chili), contentDescription = null, modifier = Modifier.size(it))
+                    Image(painterResource(R.drawable.ic_chili), contentDescription = null, modifier = Modifier.size(it)) // lượt C
                 }
                 ReactionButton(Reaction.Like, post, onReact, w) {
-                    // TODO(asset): ngón cái màu vàng (Gemini lượt C); tạm icon hệ thống
-                    Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = c.turmeric, modifier = Modifier.size(it))
+                    Image(painterResource(R.drawable.ic_thumb_up), contentDescription = null, modifier = Modifier.size(it)) // lượt C
                 }
             }
         }

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -68,7 +70,7 @@ data class UnknownUiState(
 
 /**
  * Trang 7 — Chưa rõ món (mockup bump-dot-B.png, khung trái). Bố cục theo bề ngang W (spec 1.14, số đo ở
- * khung-con-thieu.md): nền chàm; tranh minh họa cao 0,78W (tối đa 36% chiều cao); thanh độ tin cậy rộng 88% W;
+ * khung-con-thieu.md): nền chàm; tranh minh họa cao 0,86W (tối đa 49% chiều cao); thanh độ tin cậy rộng 88% W;
  * 3 thẻ mẹo vuông 0,27W (tối đa 108dp) có nhãn dưới; hàng nút "Quét lại" + bút chì (sửa món sai) dính đáy.
  * Mockup KHÔNG có thanh điều hướng 5 icon ở màn này: làm theo mockup.
  */
@@ -87,8 +89,8 @@ fun UnknownScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
         val side = max(w * 0.05f, 16.dp)
-        // tranh rộng 0,55W, tỉ lệ cao/rộng 1,23 → cần cao 0,68W + 12% đệm trên cho dấu "?" ≈ 0,78W (SUA-LAN-2 5B)
-        val illustrationH = max(w * 0.45f, min(w * 0.78f, maxHeight * 0.36f))
+        // tranh rộng 0,55W, tỉ lệ cao/rộng 1,23 → cao 0,677W, cộng 0,175W phía trên cho dấu "?" giữa ≈ 0,86W (SUA-LAN-2 5B)
+        val illustrationH = max(w * 0.45f, min(w * 0.86f, maxHeight * 0.49f)) // realme: maxHeight ≈ 637dp -> 0,49 ≈ 0,86W
         val tile = min(w * 0.27f, 108.dp) // SUA-LAN-2 5B: ô vuông 0,27W, icon 0,22W
         Scaffold(
             containerColor = c.indigo,
@@ -134,7 +136,7 @@ fun UnknownScreen(
                     verticalArrangement = Arrangement.SpaceEvenly,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    PlaceholderIllustration(illustrationH, stringResource(R.string.cd_unknown_illustration))
+                    PlaceholderIllustration(illustrationH, stringResource(R.string.cd_unknown_illustration), side)
                     ConfidenceBar(
                         value = state.confidence,
                         threshold = state.threshold,
@@ -168,8 +170,11 @@ private fun TipTile(icon: Int, label: String, size: Dp, seed: Int) {
                 .handBorder(c.paper, shape, seed = seed, width = 3.dp),
             contentAlignment = Alignment.Center,
         ) {
-            // icon vẽ tay lòng kem (SUA-LAN-2 5B). TODO(asset): plate_empty trong khung ngắm (Gemini lượt C)
+            // icon vẽ tay lòng kem (SUA-LAN-2 5B); ô "Cả đĩa": đĩa trống plate_empty (lượt C) trong khung ngắm
             ColorIcon(icon, size * (0.22f / 0.27f), fill = c.paper)
+            if (icon == BumpIcons.Viewfinder) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.plate_empty), contentDescription = null, modifier = Modifier.width(size * 0.5f))
+            }
         }
         Text(
             label,
@@ -182,24 +187,33 @@ private fun TipTile(icon: Int, label: String, size: Dp, seed: Int) {
     }
 }
 
-/** Tranh "người gãi đầu cầm đĩa trống" (asset-illus.png -> illus_confused) + 3 dấu hỏi vàng tươi như mockup (chữ). */
+/**
+ * Tranh "người gãi đầu cầm đĩa trống" (illus_confused) + 3 dấu hỏi tách từ question_marks (lượt D), đặt như mockup Trang 7:
+ * tâm ngang 0,187W / 0,505W / 0,767W, cao 0,185W / 0,135W / 0,207W, dấu giữa sát đỉnh khối, 2 dấu bên thấp hơn ≈ 0,09W.
+ * Tọa độ tính theo bề ngang MÀN; khối nằm trong lề trang [side] nên trừ side khi đặt.
+ */
 @Composable
-private fun PlaceholderIllustration(height: Dp, description: String) {
-    val c = BumpTheme.colors
+private fun PlaceholderIllustration(height: Dp, description: String, side: Dp) {
+    val w = com.pbl4.food.v2.ui.components.BumpScale.w().dp
     Box(
         Modifier
             .fillMaxWidth()
             .heightIn(min = height, max = height)
             .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.illus_confused), contentDescription = null, modifier = Modifier.width(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.55f).padding(top = height * 0.12f))
-        // TODO(asset): question_marks (Gemini lượt D); tạm chữ Patrick Hand vàng nghệ 0,16W
-        val q = com.pbl4.food.v2.ui.components.BumpScale.w().sp * 0.16f
-        val style = androidx.compose.ui.text.TextStyle(fontFamily = com.pbl4.food.v2.ui.theme.BumpFonts.Hand, fontSize = q, lineHeight = q)
-        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopStart).padding(start = height * 0.2f, top = height * 0.1f))
-        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopCenter))
-        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopEnd).padding(end = height * 0.2f, top = height * 0.1f))
+        @Composable
+        fun Mark(res: Int, centerX: Float, top: Float, h: Float, aspect: Float) = androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(res), contentDescription = null,
+            modifier = Modifier.offset(x = w * centerX - side - w * h * aspect / 2, y = w * top).size(width = w * h * aspect, height = w * h),
+        )
+        Mark(R.drawable.question_mark_l, 0.187f, 0.087f, 0.185f, 182f / 290f)
+        Mark(R.drawable.question_mark_r, 0.505f, 0f, 0.135f, 175f / 247f)
+        Mark(R.drawable.question_mark_m, 0.767f, 0.098f, 0.207f, 218f / 374f)
+        // người: rộng 0,55W, đỉnh đầu dưới dấu hỏi giữa ≈ 0,04W (0,135W + 0,04W)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.illus_confused), contentDescription = null,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = w * 0.175f).requiredSize(w * 0.55f, w * 0.55f * (673f / 547f)),
+        )
     }
 }
 

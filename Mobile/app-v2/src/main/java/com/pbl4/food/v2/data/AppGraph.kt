@@ -28,6 +28,15 @@ object AppGraph {
         private set
     lateinit var settings: AppSettings
         private set
+    /** Phiên quét bằng camera điện thoại (HOP-DONG-API mục 2): dữ liệu giả khi build với FAKE_API (mặc định) */
+    lateinit var scanSessions: ScanSessionRepo
+        private set
+    /** Check-in quán (HOP-DONG-API mục 4): dữ liệu giả khi build với FAKE_API (mặc định) */
+    lateinit var checkins: CheckinRepo
+        private set
+
+    /** true = API phiên quét / check-in dùng dữ liệu giả (server chưa có). Đổi bằng -PfakeApi=false khi build. */
+    val fakeApi: Boolean = BuildConfig.FAKE_API
 
     /** Địa chỉ backend lúc build (-PapiUrl / local.properties API_URL), hiện trên màn đăng nhập để dễ kiểm tra. */
     val apiUrl: String = BuildConfig.API_URL
@@ -45,5 +54,7 @@ object AppGraph {
         favorites = FavoriteRepository(auth)
         posts = PostRepository(http, auth)
         settings = AppSettings(context)
+        scanSessions = if (fakeApi) FakeScanSessionRepo() else ApiScanSessionRepo(auth)
+        checkins = if (fakeApi) FakeCheckinRepo() else ApiCheckinRepo(auth)
     }
 }

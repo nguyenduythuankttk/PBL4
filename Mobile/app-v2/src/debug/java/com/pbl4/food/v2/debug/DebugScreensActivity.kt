@@ -1,5 +1,19 @@
 package com.pbl4.food.v2.debug
 
+import com.pbl4.food.v2.ui.settings.LogoutDialog
+import com.pbl4.food.v2.ui.settings.NewKeyDialog
+import com.pbl4.food.v2.ui.settings.RotateKeyDialog
+import com.pbl4.food.v2.ui.settings.ChangePasswordDialog
+import com.pbl4.food.v2.ui.settings.NewEmailDialog
+import com.pbl4.food.v2.ui.settings.LanguageDialog
+import com.pbl4.food.v2.ui.common.StatusScreen
+import com.pbl4.food.v2.ui.auth.ForgotPasswordScreen
+import com.pbl4.food.v2.ui.search.SearchUiState
+import com.pbl4.food.v2.ui.community.CreatePostScreen
+import com.pbl4.food.v2.ui.menu.MenuItem
+import com.pbl4.food.v2.ui.menu.MenuDrawer
+import com.pbl4.food.v2.ui.notifications.PreviewNotifications
+import com.pbl4.food.v2.ui.notifications.NotificationsScreen
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -66,6 +80,12 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * Trang 10 Ba miền: bấm Bắc / Trung / Nam đổi dữ liệu giả; bấm sticker -> Trang 6.
  * Trang 11–19 (dữ liệu giả): welcome | login | register | otp | settings | search | qr | profile (bấm tab đổi) | community
  * (bấm bài -> post). Thanh dưới: nhà -> home, la bàn -> regions, chat -> community, người -> profile.
+ * 15 màn thêm theo bump-man-thieu-1..5: notifications | menu | compose | profile-footprints | profile-saved | profile-reposts |
+ * search-none | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
+ * dlg-logout | community-empty.
+ * Phần 2 (HOP-DONG-API mục 6, dữ liệu giả): phone-scan (camera thật + phiên giả chốt món) | phone-scan-fail (phiên giả
+ * hết giờ -> Trang 7) | phone-mid (trạng thái giữa phiên, không bật camera) | phone-ask | phone-ask-many | checkin-moment |
+ * camera-denied | qr-checkin (đã check-in trước) | qr-far (ở xa quán) | qr-moment (QR lần đầu -> khoảnh khắc -> Trang 9).
  * Mở thẳng 1 màn (home | home-expanded | scan | unknown | result | detail | detail-missing | stores | stores-noloc | store-card | store-card-long | regions):
  * adb shell am start -n com.pbl4.food.v2/.debug.DebugScreensActivity --es screen detail
  * Giai đoạn 2 đổi thành màn Gallery liệt kê mọi màn / thành phần.
@@ -94,7 +114,7 @@ class DebugScreensActivity : ComponentActivity() {
                     BumpTab.Explore -> "regions"
                     BumpTab.Chat -> "community"
                     BumpTab.Profile -> "profile"
-                    BumpTab.Notifications -> screen
+                    BumpTab.Notifications -> "notifications"
                 }
             }
             BumpTheme {
@@ -221,6 +241,72 @@ class DebugScreensActivity : ComponentActivity() {
                         BackHandler { screen = "community" }
                         PostDetailScreen(PreviewFeed[0], PreviewComments, false, null, onBack = { screen = "community" }, onReact = {}, onSend = {})
                     }
+                    // ---------- 15 màn thêm (bump-man-thieu-1..5) ----------
+                    "notifications" -> NotificationsScreen(PreviewNotifications, onMenu = { screen = "menu" }, onOpen = {}, onSelectTab = debugTab)
+                    "menu" -> {
+                        HomeScreen(PreviewHome, onMenu = {}, onNotifications = {}, onSearch = {}, onPin = {}, onCart = {}, onStore = {}, onSelectTab = debugTab, hasNewNotification = true)
+                        MenuDrawer(open = true, selected = MenuItem.Map, onPick = { screen = "home" }, onDismiss = { screen = "home" })
+                    }
+                    "compose" -> CreatePostScreen(null, false, onBack = { screen = "community" }, onPost = {}, foodName = "Bún bò Huế", foodLabel = "bun_bo_hue", storeName = "Bún bò mụ Rơi")
+                    "profile-footprints", "profile-saved", "profile-reposts" -> ProfileScreen(
+                        PreviewProfile.copy(tab = when (screen) { "profile-footprints" -> ProfileTab.Footprints; "profile-saved" -> ProfileTab.Saved; else -> ProfileTab.Reposts }),
+                        onMenu = { screen = "menu" }, onSettings = { screen = "settings" }, onTab = { profileTab = it; screen = "profile" },
+                        onPost = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
+                    )
+                    "search-none" -> SearchScreen(SearchUiState("phở cuốn chiên", searched = true), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
+                    "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = {})
+                    "login-error" -> LoginScreen(
+                        LoginUiState(busy = true, errorRes = com.pbl4.food.v2.R.string.error_invalid_login), "", { _, _ -> },
+                        onBack = { screen = "welcome" }, onRegister = { screen = "register" }, initialEmail = "minhanh@gmail.com", initialPassword = "minhanh123",
+                    )
+                    "error" -> StatusScreen("Bản đồ", "Không kết nối được", onMenu = { screen = "menu" }, onRetry = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
+                    "loading" -> StatusScreen("Bản đồ", null, loading = true, onMenu = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
+                    "dlg-language", "dlg-email", "dlg-password", "dlg-rotate", "dlg-key", "dlg-logout" -> {
+                        SettingsScreen(PreviewSettings, onBack = {}, onLanguage = {}, onRotateKey = {}, onChangeEmail = {}, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
+                        val close = { screen = "settings" }
+                        when (screen) {
+                            "dlg-language" -> LanguageDialog("vi", onPick = { close() }, onDismiss = close)
+                            "dlg-email" -> NewEmailDialog(false, null, onSend = { close() }, onDismiss = close)
+                            "dlg-password" -> ChangePasswordDialog(null, onSave = { _, _ -> close() }, onDismiss = close)
+                            "dlg-rotate" -> RotateKeyDialog(onConfirm = { screen = "dlg-key" }, onDismiss = close)
+                            "dlg-key" -> NewKeyDialog("k3J9xP-7QmT2-a8Lw0-Zr4Vb", onCopy = {}, onDismiss = close)
+                            else -> LogoutDialog(onLogout = close, onDismiss = close)
+                        }
+                    }
+                    "community-empty" -> CommunityScreen(emptyList(), false, null, onMenu = { screen = "menu" }, onCreate = { screen = "compose" }, onOpen = {}, onReact = { _, _ -> }, onSelectTab = debugTab)
+                    // ---------- phần 2: quét bằng điện thoại, check-in (dữ liệu giả) ----------
+                    "phone-scan", "phone-scan-fail" -> {
+                        (com.pbl4.food.v2.data.AppGraph.scanSessions as? com.pbl4.food.v2.data.FakeScanSessionRepo)?.forceScenario =
+                            if (screen == "phone-scan") com.pbl4.food.v2.data.FakeScanSessionRepo.Scenario.Confirm
+                            else com.pbl4.food.v2.data.FakeScanSessionRepo.Scenario.NotRecognized
+                        com.pbl4.food.v2.ui.phonescan.PhoneScanRoute(
+                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" },
+                            onResult = { screen = "result" }, onNotRecognized = { screen = "unknown" }, onMessage = {},
+                        )
+                    }
+                    "phone-mid", "phone-ask", "phone-ask-many" -> {
+                        com.pbl4.food.v2.ui.phonescan.PhoneScanScreen(
+                            com.pbl4.food.v2.ui.phonescan.PhoneScanUiState(
+                                status = if (screen == "phone-mid") com.pbl4.food.v2.data.SessionStatus.Scanning else com.pbl4.food.v2.data.SessionStatus.Confirmed,
+                                streak = if (screen == "phone-mid") 3 else 5, topName = "Mì Quảng", topConfidence = if (screen == "phone-mid") 0.86f else 0.93f, secondsLeft = 6,
+                            ),
+                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
+                        )
+                        if (screen != "phone-mid") com.pbl4.food.v2.ui.checkin.StoreAskDialog(
+                            if (screen == "phone-ask") listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35))
+                            else listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35), com.pbl4.food.v2.data.NearbyStoreHit(14, "Mì Quảng bà Mua", 80)),
+                            onPick = { screen = "checkin-moment" }, onDismiss = { screen = "result" },
+                        )
+                    }
+                    "checkin-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" }, autoCloseMs = 0)
+                    "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {})
+                    "qr-checkin", "qr-far" -> QrScreen(
+                        QrUiState(resultName = "Bún bò mụ Rơi", noteRes = if (screen == "qr-checkin") com.pbl4.food.v2.R.string.checkin_already else com.pbl4.food.v2.R.string.error_too_far),
+                        onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" },
+                    )
+                    "qr-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" })
+                    // QR thật (máy quét Google + QrViewModel + FakeCheckinRepo), không cần đăng nhập/server: quét san://store/12?t=k3J9xP
+                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(onBack = { screen = "search" }, onStore = { screen = "store-card" }, onCamera = { screen = "scan" })
                     else -> ResultScreen(
                         PreviewResult,
                         onBack = {},

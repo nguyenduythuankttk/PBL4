@@ -149,7 +149,7 @@ fun SearchScreen(
                         CircularProgressIndicator(color = c.turmeric)
                     }
                     state.errorRes != null -> Message(stringResource(state.errorRes))
-                    state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> Message(stringResource(R.string.search_none))
+                    state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> NotFound(w, onQuery)
                     else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = side, vertical = 4.dp)) {
                         // tiêu đề nhóm "MÓN", "QUÁN" như mockup (SUA-TRANG-10-17 bỏ quy tắc cũ cho màn này)
                         if (state.showFoods && state.foods.isNotEmpty()) item { GroupTitle(R.string.search_group_foods) }
@@ -176,6 +176,48 @@ private fun GroupTitle(label: Int) {
 private fun Message(text: String) {
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(text, style = BumpTheme.typography.body, color = BumpTheme.colors.ink)
+    }
+}
+
+/**
+ * Tìm không thấy (mockup bump-man-thieu-2.png màn phải): kính lúp vàng nghệ có dấu "?" trong mặt kính, câu
+ * "Không tìm thấy món hay quán", dòng "Thử:" + 3 thẻ gợi ý viền mực (bấm = tìm từ đó).
+ * TODO(asset): tranh kính lúp có dấu hỏi (illus_search_none, chưa có) — tạm ghép ic_search lòng kem + question_mark_m.
+ */
+@Composable
+private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit) {
+    val c = BumpTheme.colors
+    Column(Modifier.fillMaxWidth().padding(top = w * 0.12f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(w * 0.5f)) {
+            com.pbl4.food.v2.ui.components.ColorIcon(BumpIcons.Search, w * 0.5f, fill = c.paper)
+            // dấu hỏi đặt vào giữa mặt kính (mặt kính lệch trái-trên trong ảnh kính lúp)
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.question_mark_m), contentDescription = null,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.145f, top = w * 0.095f).size(w * 0.16f),
+            )
+        }
+        Text(
+            stringResource(R.string.search_none),
+            style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = w * 0.06f, start = w * 0.2f, end = w * 0.2f),
+        )
+        Column(Modifier.fillMaxWidth().padding(start = w * 0.06f, end = w * 0.06f, top = w * 0.1f)) {
+            Text(stringResource(R.string.search_try), style = scaled(BumpScale.field(), FontWeight.SemiBold), color = c.ink)
+            Row(Modifier.fillMaxWidth().padding(top = w * 0.02f), horizontalArrangement = Arrangement.spacedBy(w * 0.025f)) {
+                listOf(R.string.search_try_1, R.string.search_try_2, R.string.search_try_3).forEachIndexed { i, res ->
+                    val q = stringResource(res)
+                    Box(
+                        Modifier
+                            .clip(BumpTheme.shapes.small)
+                            .background(c.paper)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery(q) }
+                            .handBorder(c.ink, BumpTheme.shapes.small, seed = 166 + i, width = 2.dp)
+                            .padding(horizontal = w * 0.025f, vertical = w * 0.012f),
+                    ) { Text(q, style = scaled(BumpScale.sp(0.065f, 20f, 26f), FontWeight.Normal), color = c.ink, maxLines = 1) }
+                }
+            }
+        }
     }
 }
 

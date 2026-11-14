@@ -79,9 +79,16 @@ fun foodStickerRes(label: String): Int? = when (foodLabelOf(label)) {
 }
 
 /**
+ * 11 món sticker vẽ trong bát / tô / niêu -> sticker khóa là bát trống; 19 món còn lại vẽ trên đĩa, lá, rổ -> đĩa trống.
+ * Phân loại theo chính tranh sticker (14/11, ghi trong khung-con-thieu.md).
+ */
+private val BowlFoods = setOf(
+    "banh_canh", "bun_bo_hue", "bun_mam", "bun_rieu", "canh_chua", "cao_lau", "chao_long", "hu_tieu", "mi_quang", "pho", "ca_kho_to",
+)
+
+/**
  * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo
- * [contentDescription]. [untried] = sticker khóa: mất màu, độ đậm 25% (SUA-LAN-2 mục 4, tạm).
- * TODO(asset): sticker khóa đúng là bát / đĩa trống nét chì (bowl_empty / plate_empty, Gemini lượt C), không lộ món.
+ * [contentDescription]. [untried] = sticker khóa: bát / đĩa trống nét chì (bowl_empty / plate_empty, lượt C), không lộ món.
  * Món ngoài 30 lớp: icon tô vẽ tay trong nền tròn kem (không vẽ món bằng code, quy tắc 0A).
  */
 @Composable
@@ -94,16 +101,22 @@ fun FoodSticker(
     food: String? = null,
 ) {
     val c = BumpTheme.colors
-    val res = foodStickerRes(food ?: contentDescription)
+    val key = food ?: contentDescription
+    val res = foodStickerRes(key)
     val filter = if (untried) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
     Box(
         modifier
             .size(size)
-            .alpha(if (untried) 0.25f else 1f)
+            .alpha(if (untried && res == null) 0.25f else 1f)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         when {
+            // món đã biết nhưng chưa thử: bát / đĩa trống nét chì, KHÔNG lộ tranh món
+            untried && res != null -> Image(
+                painterResource(if (foodLabelOf(key) in BowlFoods) R.drawable.bowl_empty else R.drawable.plate_empty),
+                null, contentScale = ContentScale.Fit, modifier = Modifier.size(size), // cùng cỡ ô sticker (S/M), ảnh không có viền trắng
+            )
             painter != null -> Image(painter, null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))
             res != null -> {
                 // bóng mềm vẽ từ chính ảnh sticker (tô mực 18%, lệch 1,5dp, mờ 3dp; Android 12+ mới mờ được)

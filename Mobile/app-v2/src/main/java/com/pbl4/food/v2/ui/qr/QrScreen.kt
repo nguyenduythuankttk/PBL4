@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,8 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 /** Nội dung mã QR app hiểu được. Thẻ quán: "pbl4://stores/<id>" (app tự đặt); camera: "pbl4://devices/join?code=..." (server). */
 sealed interface QrTarget {
     data class Store(val id: Long) : QrTarget
+    /** Mã QR dán tại quán (HOP-DONG-API mục 4.1): check-in bằng [token] rồi mở Trang 9 */
+    data class StoreCheckin(val id: Long, val token: String) : QrTarget
     data class DeviceJoin(val code: String) : QrTarget
 }
 
@@ -67,6 +70,9 @@ sealed interface QrTarget {
 fun parseQr(raw: String): QrTarget? {
     val text = raw.trim()
     Regex("""^pbl4://stores/(\d+)/?$""").matchEntire(text)?.let { return QrTarget.Store(it.groupValues[1].toLong()) }
+    Regex("""^san://store/(\d+)\?t=([A-Za-z0-9_-]+)$""").matchEntire(text)?.let {
+        return QrTarget.StoreCheckin(it.groupValues[1].toLong(), it.groupValues[2])
+    }
     Regex("""^pbl4://devices/join\?code=([A-Za-z0-9_-]+)$""").matchEntire(text)?.let { return QrTarget.DeviceJoin(it.groupValues[1]) }
     return null
 }
@@ -79,6 +85,10 @@ data class QrUiState(
     val resultName: String? = null,
     val resultIsCamera: Boolean = false,
     val errorRes: Int? = null,
+    /** Câu phụ dưới thẻ kết quả (đã check-in trước đó, ở xa quán…) */
+    val noteRes: Int? = null,
+    /** Check-in lần đầu thành công -> khoảnh khắc đóng dấu rồi mở Trang 9 */
+    val momentStore: String? = null,
 )
 
 /**
@@ -130,21 +140,42 @@ fun QrScreen(
                             painterResource(R.drawable.illus_qr_card), contentDescription = null,
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),
                         )
-                        // chữ "Thẻ quán" là chữ code đè lên dải đỏ của ảnh (SUA-LAN-2 mục 5B), nghiêng theo thẻ
-                        Text(
-                            stringResource(R.string.home_store_card),
-                            style = scaled(BumpScale.sp(0.075f, 22f, 30f), FontWeight.Bold),
-                            color = c.paper,
-                            // ảnh thẻ (tỉ lệ 1,25) nằm giữa ô vuông: dải đỏ ở ≈ 0,33 chiều cao ô
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = frame * 0.8f * 0.26f).rotate(-12f),
-                        )
+                        // chữ "Thẻ quán" là chữ code đè lên dải đỏ của ảnh (SUA-LAN-2 mục 5B), nghiêng theo thẻ.
+                        // Ảnh K1 mới 800×876 (tỉ lệ 0,913) Fit trong ô 0,8 khung: rộng 0,730, lệch trái 0,035 (theo khung).
+                        // Dải đỏ đo lúc cắt: tâm (0,556 ; 0,253) ảnh, 545×212 px, nghiêng +9,9°.
+                        val box = frame * 0.8f
+                        val imgW = box * (800f / 876f)
+                        val bandW = imgW * (545f / 800f)
+                        val bandH = box * (212f / 876f)
+                        Box(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .offset(x = (box - imgW) / 2 + imgW * 0.556f - bandW / 2, y = box * 0.253f - bandH / 2)
+                                .size(bandW, bandH)
+                                .rotate(9.9f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.home_store_card),
+                                style = scaled(BumpScale.sp(0.075f, 22f, 30f), FontWeight.Bold),
+                                color = c.paper,
+                            )
+                        }
                     }
                     Corners(Modifier.fillMaxSize(), w)
                     if (state.busy) CircularProgressIndicator(color = c.turmeric)
                 }
                 Box(Modifier.align(Alignment.TopCenter).padding(top = (h * 0.78f - inner.calculateTopPadding()).coerceAtLeast(0.dp))) {
                     when {
-                        state.resultName != null -> ResultChip(state.resultName, state.resultIsCamera, onOpenResult, w)
+                        state.resultName != null -> androidx.compose.foundation.layout.Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ResultChip(state.resultName, state.resultIsCamera, onOpenResult, w)
+                            state.noteRes?.let {
+                                Text(stringResource(it), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                            }
+                        }
                         state.errorRes != null -> Text(stringResource(state.errorRes), style = BumpTheme.typography.body, color = c.paper, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                     }
                 }

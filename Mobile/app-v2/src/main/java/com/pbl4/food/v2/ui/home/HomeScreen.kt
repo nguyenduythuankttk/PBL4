@@ -234,7 +234,7 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 onClick = { onPin(pin) },
                 description = pin.foodName,
                 modifier = Modifier.offset(x = mapW * pin.x - pinSize / 2, y = mapH * pin.y - pinSize),
-            ) { FoodSticker(contentDescription = "", size = pinSize - 6.dp, food = pin.foodName) }
+            ) { hole -> FoodSticker(contentDescription = "", size = hole, food = pin.foodName) }
         }
         state.me?.let { me ->
             Pin(
@@ -242,32 +242,33 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 onClick = {},
                 description = stringResource(R.string.cd_my_location),
                 modifier = Modifier.offset(x = mapW * me.x - pinSize * 0.4f, y = mapH * me.y - pinSize * 0.8f),
-            ) { LogoS(pinSize * 0.8f - 4.dp) }
+            ) { hole -> LogoS(hole) }
         }
     }
 }
 
-/** Ghim: hình tròn viền kem + đuôi nhọn chỉ xuống vị trí. TODO(asset): pin_frame (Gemini lượt D) thay đuôi vẽ code. */
+/**
+ * Ghim: khung pin_frame (lượt D, 305×384), [content] nhận cỡ lòng tròn (tâm 0,497 × 0,398 ảnh, đường kính 0,570 bề ngang ảnh).
+ * Khung rộng = size × 0,19/0,15 (mockup Home: ghim 0,19W khi size = 0,15W); đầu nhọn chỉ đúng điểm
+ * (mép trái nơi gọi + size/2, mép trên nơi gọi + size) như ghim cũ nên nơi gọi không đổi offset.
+ */
 @Composable
-private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable () -> Unit) {
-    val c = BumpTheme.colors
+private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable (hole: Dp) -> Unit) {
+    val fw = size * (0.19f / 0.15f)
+    val fh = fw * (384f / 305f)
+    val hole = fw * 0.570f
     Box(
         modifier
-            .size(width = size, height = size + 8.dp)
+            .offset(x = (size - fw) / 2, y = size - fh)
+            .size(width = fw, height = fh)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description },
-        contentAlignment = Alignment.TopCenter,
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val tail = Path().apply {
-                moveTo(this@Canvas.size.width / 2 - 7.dp.toPx(), size.toPx() - 6.dp.toPx())
-                lineTo(this@Canvas.size.width / 2, this@Canvas.size.height)
-                lineTo(this@Canvas.size.width / 2 + 7.dp.toPx(), size.toPx() - 6.dp.toPx())
-                close()
-            }
-            drawPath(tail, c.paper)
-        }
-        Box(Modifier.size(size).background(c.paper, CircleShape), contentAlignment = Alignment.Center) { content() }
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.pin_frame), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.offset(x = fw * 0.497f - hole / 2, y = fh * 0.398f - hole / 2).size(hole),
+            contentAlignment = Alignment.Center,
+        ) { content(hole) }
     }
 }
 

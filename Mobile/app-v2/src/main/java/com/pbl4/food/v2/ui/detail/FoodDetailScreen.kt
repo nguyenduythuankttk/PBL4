@@ -201,8 +201,8 @@ fun FoodDetailScreen(
 }
 
 /**
- * Khối tranh: nền vàng nhạt như mockup (#EFC26D đo được, KHÔNG thuộc 7 màu) dựng bằng vàng tươi pha 80% lên kem;
- * sticker món lớn ở giữa. TODO(asset): họa tiết rau củ pattern_herbs lặp kín nền (Gemini lượt K3).
+ * Khối tranh: họa tiết rau củ pattern_herbs (K3, nền #EFC563 gần #EFC26D đo ở mockup) phủ kín, cắt giữa;
+ * sticker món lớn ở giữa. Ảnh K3 chỉ liền mạch theo chiều ngang nên KHÔNG lặp dọc: 1 ô 1024px phóng theo bề ngang là đủ cao.
  */
 @Composable
 private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
@@ -212,10 +212,13 @@ private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
             .fillMaxWidth()
             .height(height)
             .clipToBounds()
-            .background(lerp(c.paper, c.sun, 0.8f))
-            .paperGrain(c.ink, seed = 101),
+            .background(lerp(c.paper, c.sun, 0.8f)),
         contentAlignment = Alignment.Center,
     ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.pattern_herbs), contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize(),
+        )
         FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f))
     }
 }

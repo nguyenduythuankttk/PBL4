@@ -171,7 +171,9 @@ private fun ActionIcon(action: HeaderAction, tint: Color, touch: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Box {
-            Icon(painterResource(action.icon), contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(BumpScale.headerIcon()))
+            // mũi tên "←" dẹt (ảnh 192×121): mockup dài 0,1W -> khung 0,107W (phần nét chiếm 0,93 khung); icon khác 0,09W
+            val iconSize = if (action.icon == BumpIcons.Back) BumpScale.headerIcon() * (0.107f / 0.09f) else BumpScale.headerIcon()
+            Icon(painterResource(action.icon), contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(iconSize))
             if (action.badge) {
                 Box(
                     Modifier

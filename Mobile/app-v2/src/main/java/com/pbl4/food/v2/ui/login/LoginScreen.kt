@@ -83,10 +83,13 @@ fun LoginScreen(
     onBack: () -> Unit = {},
     onRegister: () -> Unit = {},
     onGoogle: () -> Unit = {},
+    /** Giá trị sẵn trong ô (chỉ màn debug "Đăng nhập lỗi" dùng) */
+    initialEmail: String = "",
+    initialPassword: String = "",
 ) {
     val c = BumpTheme.colors
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var password by rememberSaveable { mutableStateOf(initialPassword) }
     AuthScaffold(R.string.login_title, onBack, modifier) { w ->
         BumpLogo(w * 0.5f)
         BumpTextField(
@@ -100,12 +103,13 @@ fun LoginScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onLogin(email, password) }),
             visualTransformation = PasswordVisualTransformation(), seed = 142,
+            errorBorder = if (state.errorRes != null) c.brick else null,
         )
         ErrorLine(state.errorRes)
         // 2 nút cách nhau đúng 0,05W (SUA-LAN-2 Trang 14); phần trống dư chia cho các khối khác
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (state.busy) CircularProgressIndicator(color = c.turmeric)
-            else BumpButton(stringResource(R.string.login_button), { onLogin(email, password) }, Modifier.fillMaxWidth())
+            // đang gửi: nút giữ nguyên chỗ, vòng xoay thay chữ (mockup bump-man-thieu-3)
+            BumpButton(stringResource(R.string.login_button), { onLogin(email, password) }, Modifier.fillMaxWidth(), loading = state.busy)
             BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
         }
         BumpTextLink(stringResource(R.string.register_title), onRegister)

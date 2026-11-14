@@ -14,7 +14,7 @@
 
     <!-- Lỗi API (data/ErrorMessages.kt so khớp nguyên chuỗi lỗi tiếng Anh của server) -->
     <string name="error_network">Không kết nối được máy chủ. Kiểm tra WiFi và địa chỉ máy chủ.</string>
-    <string name="error_invalid_login">Email hoặc mật khẩu không đúng.</string>
+    <string name="error_invalid_login">Sai email hoặc mật khẩu</string>
     <string name="error_session_expired">Phiên đăng nhập đã hết hạn, đăng nhập lại nhé.</string>
     <string name="error_ai_unavailable">AI nhận diện đang tắt, thử lại sau nhé.</string>
     <string name="error_food_not_found">Không tìm thấy món.</string>
@@ -26,4 +26,7 @@
     <string name="error_otp_invalid">Mã xác thực sai hoặc đã hết hạn.</string>
     <string name="error_otp_too_soon">Vừa gửi mã rồi, chờ 1 phút rồi gửi lại nhé.</string>
     <string name="error_password_too_long">Mật khẩu quá dài.</string>
+    <string name="error_too_far">Bạn đang ở xa quán (cần đứng trong 100 m) nên chưa check-in được.</string>
+    <string name="error_qr_invalid">Mã QR của quán không đúng hoặc đã cũ.</string>
+    <string name="error_scan_session">Phiên quét đã hết, hãy quét lại.</string>
 </resources>

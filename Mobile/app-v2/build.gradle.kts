@@ -12,6 +12,9 @@ val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 val apiUrl = (project.findProperty("apiUrl") as String?) ?: local.getProperty("API_URL") ?: "http://10.0.2.2:8080"
+// Công tắc dữ liệu giả cho API chưa có ở server (HOP-DONG-API mục 6: phiên quét điện thoại, check-in):
+// mặc định giả; -PfakeApi=false khi build để gọi API thật (khi server đã làm xong).
+val fakeApi = ((project.findProperty("fakeApi") as String?) ?: "true").toBoolean()
 
 android {
     namespace = "com.pbl4.food.v2"
@@ -26,6 +29,7 @@ android {
         versionCode = 1
         versionName = "2.0-dev"
         buildConfigField("String", "API_URL", "\"${apiUrl.trimEnd('/')}\"")
+        buildConfigField("boolean", "FAKE_API", fakeApi.toString())
     }
 
     buildTypes {
@@ -54,6 +58,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview) // @Preview
     implementation(libs.androidx.lifecycle.viewmodel.compose) // ViewModel + StateFlow (đã duyệt 13/11)
     implementation(libs.code.scanner) // Trang 17 quét QR: Google code scanner, bản trong libs.versions.toml (đã duyệt 13/11)
+    // Quét món bằng camera điện thoại (HOP-DONG-API mục 2): CameraX 1.6.2, đã duyệt 14/11
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
     debugImplementation(libs.androidx.compose.ui.tooling) // Android Studio vẽ bản xem trước
     testImplementation(libs.junit)
 }
