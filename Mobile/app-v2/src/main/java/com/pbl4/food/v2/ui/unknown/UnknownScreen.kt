@@ -46,6 +46,7 @@ import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIconButton
+import com.pbl4.food.v2.ui.components.ColorIcon
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.ConfidenceBar
 import com.pbl4.food.v2.ui.components.HeaderAction
@@ -67,8 +68,8 @@ data class UnknownUiState(
 
 /**
  * Trang 7 — Chưa rõ món (mockup bump-dot-B.png, khung trái). Bố cục theo bề ngang W (spec 1.14, số đo ở
- * khung-con-thieu.md): nền chàm; tranh minh họa cao 0,67W (tối đa 32% chiều cao); thanh độ tin cậy rộng 88% W;
- * 3 thẻ mẹo vuông 0,24W (tối đa 96dp) có nhãn dưới; hàng nút "Quét lại" + bút chì (sửa món sai) dính đáy.
+ * khung-con-thieu.md): nền chàm; tranh minh họa cao 0,78W (tối đa 36% chiều cao); thanh độ tin cậy rộng 88% W;
+ * 3 thẻ mẹo vuông 0,27W (tối đa 108dp) có nhãn dưới; hàng nút "Quét lại" + bút chì (sửa món sai) dính đáy.
  * Mockup KHÔNG có thanh điều hướng 5 icon ở màn này: làm theo mockup.
  */
 @Composable
@@ -86,8 +87,9 @@ fun UnknownScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
         val side = max(w * 0.05f, 16.dp)
-        val illustrationH = max(w * 0.45f, min(w * 0.67f, maxHeight * 0.32f))
-        val tile = min(w * 0.24f, 96.dp)
+        // tranh rộng 0,55W, tỉ lệ cao/rộng 1,23 → cần cao 0,68W + 12% đệm trên cho dấu "?" ≈ 0,78W (SUA-LAN-2 5B)
+        val illustrationH = max(w * 0.45f, min(w * 0.78f, maxHeight * 0.36f))
+        val tile = min(w * 0.27f, 108.dp) // SUA-LAN-2 5B: ô vuông 0,27W, icon 0,22W
         Scaffold(
             containerColor = c.indigo,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -113,7 +115,7 @@ fun UnknownScreen(
                 ) {
                     BumpButton(stringResource(R.string.unknown_rescan), onRescan, Modifier.weight(1f))
                     // Bút chì: chọn đúng món (POST /scans/:id/confirm), hộp chọn món chờ mockup (spec 1.13)
-                    BumpIconButton(BumpIcons.Pencil, stringResource(R.string.cd_fix_dish), onFixDish)
+                    BumpIconButton(BumpIcons.Pencil, stringResource(R.string.cd_fix_dish), onFixDish, fill = c.turmeric)
                 }
             },
         ) { innerPadding ->
@@ -166,8 +168,8 @@ private fun TipTile(icon: Int, label: String, size: Dp, seed: Int) {
                 .handBorder(c.paper, shape, seed = seed, width = 3.dp),
             contentAlignment = Alignment.Center,
         ) {
-            // TODO(asset): tranh vẽ tay (tay cầm điện thoại, bóng đèn, đĩa trong khung); tạm là icon nét
-            Icon(painterResource(icon), contentDescription = null, tint = c.ink, modifier = Modifier.size(size * 0.55f))
+            // icon vẽ tay lòng kem (SUA-LAN-2 5B). TODO(asset): plate_empty trong khung ngắm (Gemini lượt C)
+            ColorIcon(icon, size * (0.22f / 0.27f), fill = c.paper)
         }
         Text(
             label,
@@ -175,7 +177,7 @@ private fun TipTile(icon: Int, label: String, size: Dp, seed: Int) {
             color = c.paper,
             textAlign = TextAlign.Center,
             maxLines = 2,
-            modifier = Modifier.padding(top = 6.dp).width(size * 1.25f),
+            modifier = Modifier.padding(top = 6.dp).width(size * 1.1f), // 3 × 1,1 × 0,27W = 0,89W, vừa lòng 0,9W
         )
     }
 }
@@ -191,12 +193,13 @@ private fun PlaceholderIllustration(height: Dp, description: String) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.illus_confused), contentDescription = null, modifier = Modifier.fillMaxSize().padding(top = height * 0.12f))
-        val q = (height.value * 0.2f).sp
-        val style = BumpTheme.typography.display.copy(fontSize = q, lineHeight = q)
-        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopStart).padding(start = height * 0.2f, top = height * 0.1f))
-        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopCenter))
-        Text("?", style = style, color = c.sun, modifier = Modifier.align(Alignment.TopEnd).padding(end = height * 0.2f, top = height * 0.1f))
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.illus_confused), contentDescription = null, modifier = Modifier.width(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.55f).padding(top = height * 0.12f))
+        // TODO(asset): question_marks (Gemini lượt D); tạm chữ Patrick Hand vàng nghệ 0,16W
+        val q = com.pbl4.food.v2.ui.components.BumpScale.w().sp * 0.16f
+        val style = androidx.compose.ui.text.TextStyle(fontFamily = com.pbl4.food.v2.ui.theme.BumpFonts.Hand, fontSize = q, lineHeight = q)
+        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopStart).padding(start = height * 0.2f, top = height * 0.1f))
+        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopCenter))
+        Text("?", style = style, color = c.turmeric, modifier = Modifier.align(Alignment.TopEnd).padding(end = height * 0.2f, top = height * 0.1f))
     }
 }
 

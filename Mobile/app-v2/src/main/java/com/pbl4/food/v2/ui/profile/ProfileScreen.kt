@@ -4,6 +4,12 @@ import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.TextStyle
+import com.pbl4.food.v2.ui.theme.BumpFonts
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -102,7 +109,7 @@ data class ProfilePost(val id: String, val imageUrl: String?, val reactions: Int
 data class BookDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean)
 
 @Immutable
-data class Postcard(val storeName: String, val note: String)
+data class Postcard(val storeName: String, val note: String, val foodLabel: String? = null)
 
 @Immutable
 data class ScanItem(val id: Long, val foodName: String, val foodId: Long?, val createdAtMillis: Long?, val confidence: Float, val recognized: Boolean)
@@ -183,8 +190,8 @@ fun ProfileScreen(
                     Avatar(state.name, size, image = state.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
                     Text(state.name, style = BumpTheme.typography.title, color = c.paper, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                StatsRow(state, (w * 0.22f).coerceIn(76.dp, 110.dp))
-                TabsRow(state.tab, onTab, (w * 0.15f).coerceIn(52.dp, 72.dp))
+                StatsRow(state, w * 0.25f)
+                TabsRow(state.tab, onTab, w * 0.2f)
                 Box(Modifier.fillMaxWidth().paperGrain(c.ink, seed = 112).padding(horizontal = side, vertical = 14.dp)) {
                     when {
                         state.loading -> CircularProgressIndicator(color = c.turmeric, modifier = Modifier.align(Alignment.Center))
@@ -208,15 +215,22 @@ fun ProfileScreen(
 @Composable
 private fun StatsRow(state: ProfileUiState, height: Dp) {
     val c = BumpTheme.colors
+    val w = BumpScale.w().dp
     Row(Modifier.fillMaxWidth().height(height)) {
-        Stat(BumpIcons.Bowl, state.triedCount, c.brick, stringResource(R.string.cd_stat_tried, state.triedCount))
-        Stat(BumpIcons.Storefront, state.favoriteStores, c.turmeric, stringResource(R.string.cd_stat_stores, state.favoriteStores))
-        Stat(BumpIcons.Camera, state.postCount, c.paper, stringResource(R.string.cd_stat_posts, state.postCount))
+        Stat(state.triedCount, c.brick, stringResource(R.string.cd_stat_tried, state.triedCount)) {
+            FoodSticker("", size = w * 0.13f, food = "pho")
+        }
+        Stat(state.favoriteStores, c.turmeric, stringResource(R.string.cd_stat_stores, state.favoriteStores)) {
+            androidx.compose.foundation.Image(painterResource(R.drawable.illus_cart), contentDescription = null, modifier = Modifier.size(w * 0.15f))
+        }
+        Stat(state.postCount, c.paper, stringResource(R.string.cd_stat_posts, state.postCount)) {
+            ColorIcon(BumpIcons.Camera, w * 0.13f, fill = c.turmeric)
+        }
     }
 }
 
 @Composable
-private fun RowScope.Stat(icon: Int, value: Int, bg: Color, description: String) {
+private fun RowScope.Stat(value: Int, bg: Color, description: String, picture: @Composable () -> Unit) {
     val c = BumpTheme.colors
     val fg = c.contentOn(bg)
     Column(
@@ -229,8 +243,8 @@ private fun RowScope.Stat(icon: Int, value: Int, bg: Color, description: String)
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(40.dp))
-        Text(value.toString(), style = BumpTheme.typography.display.copy(fontSize = 26.sp, lineHeight = 30.sp), color = fg)
+        picture()
+        Text(value.toString(), style = scaled(BumpScale.row(), FontWeight.Bold), color = fg)
     }
 }
 
@@ -257,13 +271,15 @@ private fun TabsRow(selected: ProfileTab, onTab: (ProfileTab) -> Unit, height: D
                     .padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(painterResource(tab.icon()), contentDescription = null, tint = if (isSelected) c.turmeric else c.ink, modifier = Modifier.size(28.dp))
+                Icon(painterResource(tab.icon()), contentDescription = null, tint = if (isSelected) c.turmeric else c.ink, modifier = Modifier.size(BumpScale.w().dp * 0.075f))
                 if (isSelected) {
-                    // chữ hẹp (font tiêu đề) để "Sách khám phá" vừa ô 1/6 bề ngang như mockup; vẫn chật thì xuống 2 dòng
-                    Text(
+                    // nhãn 1 dòng 0,03W SemiBold, tự co cho vừa ô 1/6 bề ngang (SUA-LAN-2), không xuống dòng
+                    androidx.compose.foundation.text.BasicText(
                         label,
-                        style = BumpTheme.typography.title.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                        color = c.ink, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp),
+                        style = scaled(BumpScale.tab(), FontWeight.SemiBold).copy(color = c.ink, textAlign = TextAlign.Center),
+                        maxLines = 1,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = BumpScale.tab()),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                     )
                     Box(Modifier.padding(top = 2.dp).fillMaxWidth(0.7f).height(3.dp).background(c.turmeric))
                 }
@@ -311,18 +327,19 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
     val c = BumpTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         book.take(10).chunked(5).forEach { chunk ->
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            // 5 × 0,17W + 4 khe 0,03W = 0,97W: rộng hơn lề trang nên tràn đều 2 bên (SUA-LAN-2 mục 4)
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.requiredWidth(w * 0.97f)) {
                 chunk.forEach { dish ->
                     val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, dish.name)
                     Box(
                         Modifier
-                            .size((w * 0.18f).coerceIn(56.dp, 86.dp))
+                            .size(w * 0.17f)
                             .clickable(enabled = dish.foodId != null, role = Role.Button) { dish.foodId?.let(onFood) }
                             .semantics { contentDescription = description },
                         contentAlignment = Alignment.Center,
-                    ) { FoodSticker("", size = (w * 0.18f).coerceIn(56.dp, 86.dp), untried = !dish.tried, food = dish.label) }
+                    ) { FoodSticker("", size = w * 0.17f, untried = !dish.tried, food = dish.label) }
                 }
-                repeat(5 - chunk.size) { Box(Modifier.size((w * 0.18f).coerceIn(56.dp, 86.dp))) }
+                repeat(5 - chunk.size) { Box(Modifier.size(w * 0.17f)) }
             }
         }
         Text(
@@ -333,10 +350,40 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
             textAlign = TextAlign.End,
         )
         if (postcards.isEmpty()) EmptyLine(stringResource(R.string.profile_postcards_empty))
-        // TODO(asset): ảnh 2 bưu thiếp tạm cắt từ mockup (chờ frame_postcard). API chưa có check-in nên chỉ thấy ở bản xem trước.
-        else androidx.compose.foundation.Image(
-            painterResource(R.drawable.illus_postcards_demo), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        else Box(Modifier.fillMaxWidth().height(w * (0.78f / 1.525f + 0.22f + 0.04f))) {
+            // tấm 1 xoay −4°, tấm 2 xoay +3° và lệch xuống 0,22W; mỗi tấm rộng 0,78W (SUA-LAN-2 Trang 11)
+            postcards.take(2).forEachIndexed { i, card ->
+                PostcardView(
+                    card, w * 0.78f,
+                    Modifier.offset(x = if (i == 0) 0.dp else w * 0.1f, y = w * 0.22f * i).rotate(if (i == 0) -4f else 3f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Bưu thiếp (asset-frame.png hình 3, tỉ lệ 1,525): sticker món trong ô tem đỏ bên trái, chữ viết tay Patrick Hand bên phải.
+ * Lòng ô tem đo lúc cắt: trái 0,118 trên 0,162 phải 0,578 dưới 0,201.
+ */
+@Composable
+private fun PostcardView(card: Postcard, width: Dp, modifier: Modifier) {
+    val c = BumpTheme.colors
+    val height = width / 1.525f
+    Box(modifier.size(width, height)) {
+        Box(
+            Modifier
+                .padding(start = width * 0.118f, top = height * 0.162f, end = width * 0.578f, bottom = height * 0.201f)
+                .fillMaxSize()
+                .background(c.paper),
+            contentAlignment = Alignment.Center,
+        ) { FoodSticker("", size = width * 0.26f, food = card.foodLabel ?: card.storeName) }
+        androidx.compose.foundation.Image(painterResource(R.drawable.frame_postcard), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Text(
+            card.note,
+            style = TextStyle(fontFamily = BumpFonts.Hand, fontSize = BumpScale.sp(0.05f, 16f, 20f), lineHeight = BumpScale.sp(0.06f, 19f, 24f)),
+            color = c.ink,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = width * 0.05f, top = height * 0.15f).width(width * 0.4f),
         )
     }
 }
@@ -433,7 +480,7 @@ internal val PreviewProfile = ProfileUiState(
     posts = (1..6).map { ProfilePost("p$it", null, listOf(24, 18, 9, 31, 12, 6)[it - 1]) },
     book = PreviewBookLabels.mapIndexed { i, (l, t) -> BookDish(l, l, i + 1L, t) } +
         (11..30).map { BookDish("x$it", "Món $it", null, false) },
-    postcards = listOf(Postcard("Bún bò mụ Rơi", "Bún bò mụ Rơi, cay đã đời"), Postcard("Gánh bún cô Ba", "Gánh bún cô Ba, ăn sáng")),
+    postcards = listOf(Postcard("Bún bò mụ Rơi", "Bún bò mụ Rơi, cay đã đời", "bun_bo_hue"), Postcard("Gánh bún cô Ba", "Gánh bún cô Ba, ăn sáng", "bun_rieu")),
     scans = listOf(
         ScanItem(3, "Bún bò Huế", 1, System.currentTimeMillis() - 3_600_000, 0.87f, true),
         ScanItem(2, "Bánh xèo", 2, System.currentTimeMillis() - 26 * 3_600_000L, 0.92f, true),

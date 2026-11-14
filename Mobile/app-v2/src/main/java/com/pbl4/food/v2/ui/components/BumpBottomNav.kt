@@ -36,8 +36,9 @@ enum class BumpTab(val icon: Int, val label: Int) {
 }
 
 /**
- * Thanh điều hướng: nền chàm, cao 64dp (cộng thêm phần thanh điều hướng hệ thống), đúng 5 icon 28dp,
- * không nhãn chữ. Chỉ icon đang chọn tô vàng tươi, còn lại màu kem (spec 1.5).
+ * Thanh điều hướng: nền chàm, cao 64dp (cộng thêm phần thanh điều hướng hệ thống), đúng 5 icon 0,085W,
+ * không nhãn chữ. Icon đang chọn tô đặc vàng nghệ (SUA-LAN-2), còn lại nét kem.
+ * TODO(asset): tab chat mockup là 2 bong bóng chồng nhau (chờ ic_chat_double, Gemini lượt C).
  */
 @Composable
 fun BumpBottomNav(selected: BumpTab, onSelect: (BumpTab) -> Unit, modifier: Modifier = Modifier) {
@@ -65,11 +66,14 @@ fun BumpBottomNav(selected: BumpTab, onSelect: (BumpTab) -> Unit, modifier: Modi
                         .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painterResource(tab.icon),
+                    // đang chọn: tô đặc vàng nghệ (lòng + nét, SUA-LAN-2 mục 3); còn lại: nét kem
+                    ColorIcon(
+                        tab.icon,
+                        size = BumpScale.navIcon(),
+                        fill = if (isSelected) c.turmeric else null,
+                        // nét mực trên lòng vàng: giữ chi tiết bên trong (kim la bàn, cửa nhà); nét kem khi không chọn
+                        stroke = if (isSelected) c.ink else c.paper,
                         contentDescription = stringResource(tab.label),
-                        tint = if (isSelected) c.sun else c.paper,
-                        modifier = Modifier.size(28.dp),
                     )
                 }
             }

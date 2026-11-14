@@ -1,0 +1,8 @@
+<resources>
+    <!-- Màn chờ Android 12+ (SUA-LAN-2 mục 6): nền giấy, logo chữ S (foreground của icon app) -->
+    <style name="Theme.Bump" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

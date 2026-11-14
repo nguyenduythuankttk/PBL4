@@ -100,17 +100,18 @@ fun BumpHeader(
     }
 }
 
-/** Tiêu đề kem viền đen mực: thử 22sp → 18sp cho vừa 1 dòng; vẫn không vừa thì 18sp và cắt "…". */
+/** Tiêu đề kem viền đen mực: cỡ 0,085W (SUA-LAN-2 mục 2), tự co tới 18sp cho vừa 1 dòng; vẫn không vừa thì cắt "…". */
 @Composable
 private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val base = BumpTheme.typography.title
     val measurer = rememberTextMeasurer()
-    val outlinePx = with(LocalDensity.current) { 3.dp.toPx() } // nét 3dp vẽ giữa viền chữ -> lộ ra ngoài 1,5dp
+    val outlinePx = with(LocalDensity.current) { 4.dp.toPx() } // nét 4dp vẽ giữa viền chữ -> lộ ra ngoài 2dp (SUA-LAN-2)
+    val top = BumpScale.headerTitle().value.toInt()
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val maxPx = constraints.maxWidth
         val size = remember(title, maxPx, base) {
-            (22 downTo 18).firstOrNull { sp ->
+            (top downTo 18).firstOrNull { sp ->
                 !measurer.measure(title, base.copy(fontSize = sp.sp), maxLines = 1, constraints = Constraints(maxWidth = maxPx)).hasVisualOverflow
             } ?: 18
         }
@@ -170,7 +171,7 @@ private fun ActionIcon(action: HeaderAction, tint: Color, touch: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Box {
-            Icon(painterResource(action.icon), contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(26.dp))
+            Icon(painterResource(action.icon), contentDescription = action.contentDescription, tint = tint, modifier = Modifier.size(BumpScale.headerIcon()))
             if (action.badge) {
                 Box(
                     Modifier

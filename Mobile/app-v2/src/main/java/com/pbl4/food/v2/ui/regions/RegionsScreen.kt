@@ -52,6 +52,7 @@ import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.FoodRegion
 import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpHeader
+import com.pbl4.food.v2.ui.components.BumpScale
 import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.FoodSticker
 import com.pbl4.food.v2.ui.components.HeaderAction
@@ -188,11 +189,13 @@ private fun SPath(
 ) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        // khung chữ S: cao toàn bộ, rộng tối đa 0,75 lần chiều cao (giữ dáng chữ)
+        // SUA-LAN-2 Trang 10: sticker CỐ ĐỊNH cỡ M 0,20W, dải S rộng 0,29W (1,45 × sticker).
+        // Thiếu chiều cao thì chữ S tự dẹt lại (biên độ uốn = chiều cao / 4), KHÔNG thu nhỏ sticker.
+        val w = BumpScale.w().dp
         val boxH = maxHeight
-        val boxW = min(maxWidth, boxH * 0.75f)
-        val sticker = min(stickerMax, boxH * 0.165f)
-        val band = sticker * 1.45f
+        val boxW = maxWidth
+        val sticker = w * 0.20f
+        val band = w * 0.29f
         val inset = band / 2
         Box(Modifier.size(boxW, boxH)) {
             val points = remember(boxW, boxH, dishes.size) {
@@ -200,9 +203,9 @@ private fun SPath(
             }
             Canvas(Modifier.fillMaxSize()) {
                 val path = sPath(size.width - inset.toPx() * 2, size.height - inset.toPx() * 2, inset.toPx())
-                drawPath(path, c.ink.copy(alpha = 0.18f), style = Stroke(band.toPx() + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path, c.paper, style = Stroke(band.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path, c.ink.copy(alpha = 0.08f), style = Stroke(band.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                // viền mực 1,5dp nhạt 40% + nền dải #E2D6BD (màu người dùng chỉ định trong SUA-LAN-2)
+                drawPath(path, c.ink.copy(alpha = 0.4f), style = Stroke(band.toPx() + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, BandBeige, style = Stroke(band.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             dishes.forEachIndexed { i, dish ->
                 val (x, y) = points[i]
@@ -222,6 +225,9 @@ private fun SPath(
         }
     }
 }
+
+/** Nền dải chữ S (SUA-LAN-2 Trang 10). */
+private val BandBeige = androidx.compose.ui.graphics.Color(0xFFE2D6BD)
 
 /** Vòng đỏ gạch khoanh món vừa thử, hơi méo và nghiêng như khoanh bằng bút. */
 @Composable

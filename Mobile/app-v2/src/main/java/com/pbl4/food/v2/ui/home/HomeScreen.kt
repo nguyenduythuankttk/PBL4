@@ -206,7 +206,8 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 )
                 drawLine(c.paper.copy(alpha = 0.12f), a, b, strokeWidth = (2 + random.nextFloat() * 6).dp.toPx(), cap = StrokeCap.Round)
             }
-            // vệt đã đi qua: tròn loang màu theo miền, độ đặc 35% ở tâm
+            // vệt đã đi qua kiểu SƠN XỊT (SUA-LAN-2 5B, được vẽ code: hình tròn + nhiễu): 4 vòng lệch tâm + hạt sơn
+            // bắn quanh mép, độ đậm 35%, màu theo miền
             state.trails.forEach { t ->
                 val color = when (t.region) {
                     Region.North -> c.brick
@@ -215,11 +216,16 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 }
                 val center = Offset(t.x * size.width, t.y * size.height)
                 val r = t.radius * size.width
-                drawCircle(
-                    Brush.radialGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.2f), Color.Transparent), center, r),
-                    radius = r,
-                    center = center,
-                )
+                val spray = Random((t.x * 1000 + t.y * 7).toInt())
+                repeat(4) {
+                    val o = Offset((spray.nextFloat() - 0.5f) * r * 0.6f, (spray.nextFloat() - 0.5f) * r * 0.6f)
+                    drawCircle(color.copy(alpha = 0.35f / 2.2f), radius = r * (0.55f + spray.nextFloat() * 0.25f), center = center + o)
+                }
+                repeat(70) {
+                    val ang = spray.nextFloat() * 6.2832f
+                    val dist = r * (0.75f + spray.nextFloat() * 0.45f)
+                    drawCircle(color.copy(alpha = 0.35f), radius = (0.6f + spray.nextFloat() * 1.8f).dp.toPx(), center = center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist))
+                }
             }
         }
         state.pins.forEach { pin ->
@@ -241,7 +247,7 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
     }
 }
 
-/** Ghim: hình tròn viền kem + đuôi nhọn chỉ xuống vị trí. */
+/** Ghim: hình tròn viền kem + đuôi nhọn chỉ xuống vị trí. TODO(asset): pin_frame (Gemini lượt D) thay đuôi vẽ code. */
 @Composable
 private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable () -> Unit) {
     val c = BumpTheme.colors

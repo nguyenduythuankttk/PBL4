@@ -77,7 +77,7 @@ fun HomeSheet(
                 horizontalArrangement = Arrangement.spacedBy(sidePadding * 0.6f),
             ) {
                 SquareButton(c.brick, R.drawable.illus_cart, stringResource(R.string.home_cart), onCart, squareSize, seed = 211, picture = true)
-                SquareButton(c.turmeric, R.drawable.illus_stamp_store, stringResource(R.string.home_store_card), onStore, squareSize, seed = 212, picture = true)
+                SquareButton(c.turmeric, R.drawable.illus_qr_card, stringResource(R.string.home_store_card), onStore, squareSize, seed = 212, picture = true)
                 // nút thứ 3 (người dùng chốt 13/11): mở Trang 4 Nhận diện, vì tab la bàn đã chuyển sang Ba miền
                 if (onCamera != null) SquareButton(c.moss, BumpIcons.Camera, stringResource(R.string.home_camera), onCamera, squareSize, seed = 213)
             }
@@ -240,7 +240,7 @@ private fun StoreCard(store: StoreCardInfo?, onClick: () -> Unit, modifier: Modi
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            FoodSticker(contentDescription = "", size = 52.dp)
+            FoodSticker(contentDescription = "", size = 64.dp, food = "pho") // món nổi bật của quán (dữ liệu giả)
         }
     }
 }

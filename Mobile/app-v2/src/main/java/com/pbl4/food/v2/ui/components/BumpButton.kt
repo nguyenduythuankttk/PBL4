@@ -40,6 +40,7 @@ fun BumpButton(
     modifier: Modifier = Modifier,
     icon: Int? = null,
     seed: Int = 31,
+    textSize: androidx.compose.ui.unit.TextUnit? = null,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
@@ -58,7 +59,7 @@ fun BumpButton(
         if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.contentOn(c.turmeric), modifier = Modifier.size(22.dp))
         Text(
             text,
-            style = buttonText(),
+            style = if (textSize != null) buttonText().copy(fontSize = textSize, lineHeight = textSize * 1.2f) else buttonText(),
             color = c.contentOn(c.turmeric),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -66,18 +67,13 @@ fun BumpButton(
     }
 }
 
-/** Chữ nút chính: font tiêu đề hẹp đậm, cỡ 0,064 bề ngang màn (mockup), 20–30sp. Dùng chung cho nút viền (BumpOutlineButton). */
+/** Chữ nút chính / nút viền: chữ hẹp Bold 0,072W (24–30sp, SUA-LAN-2 mục 2). */
 @Composable
-fun buttonText(): androidx.compose.ui.text.TextStyle {
-    val w = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-    val size = (w * 0.064f).coerceIn(20f, 30f)
-    return BumpTheme.typography.title.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp)
-}
+fun buttonText(): androidx.compose.ui.text.TextStyle = scaled(BumpScale.button(), androidx.compose.ui.text.font.FontWeight.Bold)
 
-/** Cao nút chính theo mockup ~0,15W, 52–64dp. */
+/** Cao nút chính 0,165W (SUA-LAN-2 mục 2). */
 @Composable
-fun buttonHeight(): androidx.compose.ui.unit.Dp =
-    (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.15f).coerceIn(52f, 64f).dp
+fun buttonHeight(): androidx.compose.ui.unit.Dp = BumpScale.buttonHeight()
 
 /**
  * Nút phụ (spec 1.5): nền kem, viền đen mực, icon 24dp, không chữ.
@@ -92,6 +88,7 @@ fun BumpIconButton(
     modifier: Modifier = Modifier,
     shape: Shape = CircleShape,
     seed: Int = 32,
+    fill: androidx.compose.ui.graphics.Color? = null,
 ) {
     val c = BumpTheme.colors
     Box(
@@ -103,7 +100,7 @@ fun BumpIconButton(
             .handBorder(c.ink, shape, seed = seed),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = contentDescription, tint = c.ink, modifier = Modifier.size(24.dp))
+        ColorIcon(icon, BumpScale.dp(0.075f, 24f, 32f), fill = fill, contentDescription = contentDescription)
     }
 }
 

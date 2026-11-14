@@ -2,6 +2,11 @@ package com.pbl4.food.v2.ui.search
 
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,8 +112,8 @@ fun SearchScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
         val side = max(w * 0.05f, 16.dp)
-        val sticker = (w * 0.18f).coerceIn(52.dp, 84.dp)
-        val stamp = (w * 0.24f).coerceIn(72.dp, 110.dp)
+        val sticker = w * 0.20f // cỡ M (SUA-LAN-2 mục 4)
+        val stamp = w * 0.28f // tem ngang 0,28W × ~0,21W
         Scaffold(
             containerColor = c.paper,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -127,13 +132,17 @@ fun SearchScreen(
                     icon = BumpIcons.Search,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     seed = 162,
+                    height = w * 0.14f,
+                    textStyle = scaled(BumpScale.row(), FontWeight.Bold),
+                    iconSize = w * 0.08f,
                     trailingIcon = BumpIcons.Viewfinder,
                     trailingDescription = stringResource(R.string.cd_scan_qr),
                     onTrailing = onScanQr,
                 )
-                Row(Modifier.padding(horizontal = side, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ToggleChip(BumpIcons.Bowl, R.string.search_filter_foods, state.showFoods, onToggleFoods, 163)
-                    ToggleChip(BumpIcons.Storefront, R.string.search_filter_stores, state.showStores, onToggleStores, 164)
+                // lọc loại trừ: chỉ nút đang lọc mới vàng; mặc định không nút nào sáng = hiện cả hai nhóm
+                Row(Modifier.fillMaxWidth().padding(vertical = w * 0.035f), horizontalArrangement = Arrangement.spacedBy(w * 0.04f, Alignment.CenterHorizontally)) {
+                    ToggleChip(BumpIcons.Bowl, c.ink, R.string.search_filter_foods, state.showFoods && !state.showStores, onToggleFoods, 163, w)
+                    ToggleChip(BumpIcons.Storefront, c.brick, R.string.search_filter_stores, state.showStores && !state.showFoods, onToggleStores, 164, w)
                 }
                 when {
                     state.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -144,12 +153,12 @@ fun SearchScreen(
                     else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = side, vertical = 4.dp)) {
                         // tiêu đề nhóm "MÓN", "QUÁN" như mockup (SUA-TRANG-10-17 bỏ quy tắc cũ cho màn này)
                         if (state.showFoods && state.foods.isNotEmpty()) item { GroupTitle(R.string.search_group_foods) }
-                        if (state.showFoods) items(state.foods, key = { "f${it.id}" }) { food -> FoodRow(food, sticker) { onFood(food) } }
+                        if (state.showFoods) items(state.foods, key = { "f${it.id}" }) { food -> FoodRow(food, sticker, w) { onFood(food) } }
                         if (state.showFoods && state.showStores && state.foods.isNotEmpty() && state.stores.isNotEmpty()) {
                             item { Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(2.dp).background(c.ink)) }
                         }
                         if (state.showStores && state.stores.isNotEmpty()) item { GroupTitle(R.string.search_group_stores) }
-                        if (state.showStores) itemsIndexed(state.stores, key = { _, st -> "s${st.id}" }) { i, store -> StoreRow(store, stamp, i) { onStore(store) } }
+                        if (state.showStores) itemsIndexed(state.stores, key = { _, st -> "s${st.id}" }) { i, store -> StoreRow(store, stamp, i, w) { onStore(store) } }
                     }
                 }
             }
@@ -159,7 +168,8 @@ fun SearchScreen(
 
 @Composable
 private fun GroupTitle(label: Int) {
-    Text(stringResource(label), style = BumpTheme.typography.display.copy(fontSize = 26.sp, lineHeight = 32.sp), color = BumpTheme.colors.ink, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+    // tiêu đề mục 0,085W Bold IN HOA (SUA-LAN-2 mục 2)
+    Text(stringResource(label).uppercase(), style = scaled(BumpScale.section(), FontWeight.Bold), color = BumpTheme.colors.ink, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
 }
 
 @Composable
@@ -169,68 +179,81 @@ private fun Message(text: String) {
     }
 }
 
-/** Nút lọc viên thuốc: bật = nền vàng nghệ, tắt = nền kem; viền mực, icon đen mực. */
+/**
+ * Nút lọc viên thuốc rộng 0,27W, cao 0,13W, icon 0,1W: đang lọc = nền vàng nghệ; không = nền kem viền mực.
+ * Icon bát lòng mực đặc, icon quán lòng đỏ gạch (SUA-LAN-2 Trang 16).
+ */
 @Composable
-private fun ToggleChip(icon: Int, label: Int, on: Boolean, onToggle: () -> Unit, seed: Int) {
+private fun ToggleChip(icon: Int, fill: androidx.compose.ui.graphics.Color, label: Int, on: Boolean, onToggle: () -> Unit, seed: Int, w: Dp) {
     val c = BumpTheme.colors
     val shape = RoundedCornerShape(50)
     val description = stringResource(label)
     Box(
         Modifier
-            .size(width = 88.dp, height = 52.dp)
+            .size(width = w * 0.27f, height = w * 0.13f)
+            .clip(shape)
+            .background(if (on) c.turmeric else c.paper)
             .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .handBorder(c.ink, shape, seed = seed, width = 2.dp)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(width = 88.dp, height = 46.dp)
-                .clip(shape)
-                .background(if (on) c.turmeric else c.paper)
-                .handBorder(c.ink, shape, seed = seed, width = 2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = c.ink, modifier = Modifier.size(26.dp))
-        }
+        ColorIcon(icon, w * 0.1f, fill = fill)
     }
 }
 
+/** Món: sticker cỡ M 0,20W trên đĩa nền be #E9DFC8 rộng 1,1 lần, tên 0,08W SemiBold, hàng cao 0,24W. */
 @Composable
-private fun FoodRow(food: SearchFood, sticker: Dp, onClick: () -> Unit) {
+private fun FoodRow(food: SearchFood, sticker: Dp, w: Dp, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .heightIn(min = w * 0.24f)
+            .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(w * 0.04f),
     ) {
-        FoodSticker(contentDescription = "", size = sticker, food = food.name)
-        Text(food.name, style = BumpTheme.typography.title, color = BumpTheme.colors.ink)
+        Box(Modifier.size(sticker * 1.1f).background(PlateBeige, CircleShape), contentAlignment = Alignment.Center) {
+            FoodSticker(contentDescription = "", size = sticker, food = food.name)
+        }
+        Text(food.name, style = scaled(BumpScale.sp(0.08f, 26f, 32f), FontWeight.SemiBold), color = BumpTheme.colors.ink)
     }
 }
 
+/** Đĩa nền be sau sticker (SUA-LAN-2 mục 4, ngoài bảng 7 màu, người dùng chỉ định). */
+private val PlateBeige = androidx.compose.ui.graphics.Color(0xFFE9DFC8)
+
+/**
+ * Quán: tem ngang đỏ gạch 0,28W (asset-frame hình 2), lòng tem nền đỏ gạch / vàng nghệ xen kẽ + tranh quán giữa;
+ * tên 0,075W; ghim đỏ gạch 0,07W ở góc phải trên, khoảng cách căn phải dưới ghim.
+ */
 @Composable
-private fun StoreRow(store: SearchStore, stamp: Dp, index: Int, onClick: () -> Unit) {
+private fun StoreRow(store: SearchStore, stamp: Dp, index: Int, w: Dp, onClick: () -> Unit) {
     val c = BumpTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = w * 0.02f),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(w * 0.04f),
     ) {
-        StampFrame(c.brick, Modifier.width(stamp), tilt = -2f) {
-            StallPicture(Modifier.fillMaxSize(), variant = index)
+        StampFrame(c.brick, Modifier.width(stamp), tilt = 0f, horizontal = true) {
+            Box(Modifier.fillMaxSize().background(if (index % 2 == 0) c.brick else c.turmeric), contentAlignment = Alignment.Center) {
+                StallPicture(Modifier.fillMaxSize().padding(4.dp), variant = index)
+            }
         }
         Column(Modifier.weight(1f)) {
-            Text(store.name, style = BumpTheme.typography.title, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(BumpIcons.Pin), contentDescription = null, tint = c.brick, modifier = Modifier.size(18.dp))
-                Text(store.distanceText ?: store.address, style = BumpTheme.typography.label, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.Top) {
+                Text(store.name, style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                ColorIcon(BumpIcons.Pin, BumpScale.pinIcon(), fill = c.brick)
             }
+            Text(
+                store.distanceText ?: store.address,
+                style = scaled(BumpScale.small(), FontWeight.Normal),
+                color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

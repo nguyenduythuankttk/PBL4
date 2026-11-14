@@ -11,4 +11,6 @@
     <color name="paper">#F3EEE0</color>
     <color name="indigo">#1A2526</color>
     <color name="ink">#141A1B</color>
+    <!-- nền icon app = Giấy (SUA-LAN-2 mục 6) -->
+    <color name="ic_launcher_background">#F3EEE0</color>
 </resources>

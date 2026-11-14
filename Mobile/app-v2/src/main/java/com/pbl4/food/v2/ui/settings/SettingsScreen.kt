@@ -3,6 +3,12 @@ package com.pbl4.food.v2.ui.settings
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
 import androidx.compose.foundation.background
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,7 +84,7 @@ data class SettingsUiState(
 )
 
 /**
- * Trang 15 — Cài đặt (mockup bump-dot-D.png, khung phải): header ← "Cài đặt"; 4 thẻ kem viền mực cao 0,17W (≥ 64dp):
+ * Trang 15 — Cài đặt (mockup bump-dot-D.png, khung phải; số đo SUA-LAN-2): hàng 1 cao 0,28W, hàng 2–4 cao 0,23W, cách 0,035W, icon 0,15W:
  * ngôn ngữ (địa cầu + nút vàng nghệ tên ngôn ngữ), camera (máy ảnh + tên + chấm trạng thái + nút tạo lại khóa),
  * Đổi email, Đổi mật khẩu (mũi tên); nút "Đăng xuất" viền đỏ gạch. Thanh dưới: tab người sáng.
  * Đổi mật khẩu chưa có API: bấm báo "chưa hỗ trợ" (người dùng chốt 13/11).
@@ -98,8 +105,9 @@ fun SettingsScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
         val side = max(w * 0.05f, 16.dp)
-        val rowH = (w * 0.2f).coerceIn(68.dp, 96.dp)
-        val icon = (w * 0.13f).coerceIn(40.dp, 56.dp) // icon ~0,13W như mockup (đo lại trên realme)
+        val row1H = w * 0.28f // hàng ngôn ngữ (SUA-LAN-2 Trang 15)
+        val rowH = w * 0.23f // hàng 2–4
+        val icon = BumpScale.rowIcon() // 0,15W
         Scaffold(
             containerColor = c.paper,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -111,76 +119,94 @@ fun SettingsScreen(
             },
             bottomBar = { BumpBottomNav(selected = BumpTab.Profile, onSelect = onSelectTab) },
         ) { inner ->
-            Column(
-                Modifier
-                    .padding(inner)
-                    .fillMaxSize()
-                    .paperGrain(c.ink, seed = 151)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = side, vertical = w * 0.05f),
-                verticalArrangement = Arrangement.spacedBy(w * 0.035f),
-            ) {
-                // ngôn ngữ: địa cầu + tên ngôn ngữ đang dùng (viết bằng chính ngôn ngữ đó)
-                SettingRow(rowH, 151, onLanguage, stringResource(R.string.cd_settings_language)) {
-                    Icon(painterResource(BumpIcons.Globe), contentDescription = null, tint = c.moss, modifier = Modifier.size(icon))
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Box(
-                            Modifier
-                                .clip(BumpTheme.shapes.small)
-                                .background(c.turmeric)
-                                .handBorder(c.ink, BumpTheme.shapes.small, seed = 152, width = 2.dp)
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                        ) {
-                            Text(languageName(state.language), style = rowText(), color = c.ink)
-                        }
-                    }
-                }
-                // camera
-                val camera = state.camera
-                SettingRow(rowH, 153, null, null) {
-                    IconTile(BumpIcons.Camera)
-                    if (camera == null) {
-                        Text(stringResource(R.string.settings_no_camera), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
-                    } else {
-                        val status = stringResource(if (camera.online) R.string.cd_camera_online else R.string.cd_camera_offline, camera.name)
-                        Row(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = status }, verticalAlignment = Alignment.CenterVertically) {
-                            Text(camera.name, style = rowText(), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Box(Modifier.padding(start = 8.dp).size(10.dp).background(if (camera.online) c.moss else c.brick, CircleShape))
-                        }
-                        // chỉ chủ camera mới tạo lại khóa được
-                        if (camera.isOwner) {
+            BoxWithConstraints(Modifier.padding(inner).fillMaxSize().paperGrain(c.ink, seed = 151)) {
+                Column(
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = side, vertical = w * 0.05f),
+                    verticalArrangement = Arrangement.spacedBy(w * 0.035f),
+                ) {
+                    // ngôn ngữ: quả địa cầu có màu 0,17W + chip tên ngôn ngữ (viết bằng chính ngôn ngữ đó)
+                    SettingRow(row1H, 151, onLanguage, stringResource(R.string.cd_settings_language)) {
+                        // TODO(asset): quả địa cầu màu (Gemini lượt C); tạm: lòng xanh biển nhạt #9CC3CF
+                        ColorIcon(BumpIcons.Globe, w * 0.17f, fill = GlobeBlue)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                             Box(
                                 Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .clickable(role = Role.Button, onClick = onRotateKey),
-                                contentAlignment = Alignment.Center,
+                                    .clip(BumpTheme.shapes.small)
+                                    .background(c.turmeric)
+                                    .handBorder(c.ink, BumpTheme.shapes.small, seed = 152, width = 2.dp)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
                             ) {
-                                Icon(painterResource(BumpIcons.Sync), contentDescription = stringResource(R.string.cd_rotate_key), tint = c.turmeric, modifier = Modifier.size(icon))
+                                Text(languageName(state.language), style = rowText(), color = c.ink)
                             }
                         }
                     }
-                }
-                SettingRow(rowH, 154, onChangeEmail, null) {
-                    Icon(painterResource(BumpIcons.Mail), contentDescription = null, tint = c.ink, modifier = Modifier.size(icon))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_change_email), style = rowText(), color = c.ink)
+                    // camera: máy ảnh lòng vàng nghệ (KHÔNG ô vuông bao quanh), chấm trạng thái, nút tạo lại khóa trên tròn vàng nhạt
+                    val camera = state.camera
+                    SettingRow(rowH, 153, null, null) {
+                        ColorIcon(BumpIcons.Camera, icon, fill = c.turmeric)
+                        if (camera == null) {
+                            Text(stringResource(R.string.settings_no_camera), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
+                        } else {
+                            val status = stringResource(if (camera.online) R.string.cd_camera_online else R.string.cd_camera_offline, camera.name)
+                            Row(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = status }, verticalAlignment = Alignment.CenterVertically) {
+                                Text(camera.name, style = rowText(), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Box(Modifier.padding(start = 8.dp).size(12.dp).background(if (camera.online) c.moss else c.brick, CircleShape))
+                            }
+                            // chỉ chủ camera mới tạo lại khóa được
+                            if (camera.isOwner) {
+                                Box(
+                                    Modifier
+                                        .size(icon)
+                                        .clip(CircleShape)
+                                        .background(SyncCircle)
+                                        .clickable(role = Role.Button, onClick = onRotateKey),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(painterResource(BumpIcons.Sync), contentDescription = stringResource(R.string.cd_rotate_key), tint = c.turmeric, modifier = Modifier.size(icon * 0.78f))
+                                }
+                            }
+                        }
                     }
-                    ChevronRight(c.ink)
-                }
-                SettingRow(rowH, 155, onChangePassword, null) {
-                    Icon(painterResource(BumpIcons.Lock), contentDescription = null, tint = c.turmeric, modifier = Modifier.size(icon))
-                    Text(stringResource(R.string.settings_change_password), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
-                    ChevronRight(c.ink)
-                }
-                BumpOutlineButton(stringResource(R.string.settings_logout), onLogout, Modifier.fillMaxWidth(), color = c.brick)
-                state.serverUrl?.let {
-                    Text(stringResource(R.string.login_server, it), style = BumpTheme.typography.caption, color = c.moss)
+                    // TODO(asset): mũi tên ">" cuối hàng (mockup chevron mảnh, chờ ic_chevron Gemini lượt C) -> tạm ẩn
+                    SettingRow(rowH, 154, onChangeEmail, null) {
+                        ColorIcon(BumpIcons.Mail, icon, fill = MailCream)
+                        Text(stringResource(R.string.settings_change_email), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
+                    }
+                    SettingRow(rowH, 155, onChangePassword, null) {
+                        ColorIcon(BumpIcons.Lock, icon, fill = c.turmeric)
+                        Text(stringResource(R.string.settings_change_password), style = rowText(), color = c.ink, modifier = Modifier.weight(1f))
+                    }
+                    // "Đăng xuất" ở ≈ 0,83H như mockup: đẩy xuống cuối vùng nội dung
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(w * 0.17f)
+                            .clip(BumpTheme.shapes.button)
+                            .background(c.paper)
+                            .clickable(role = Role.Button, onClick = onLogout)
+                            .handBorder(c.brick, BumpTheme.shapes.button, seed = 157),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.settings_logout), style = rowText().copy(fontWeight = FontWeight.Bold), color = c.brick)
+                    }
+                    state.serverUrl?.let {
+                        Text(stringResource(R.string.login_server, it), style = BumpTheme.typography.caption, color = c.moss)
+                    }
                 }
             }
         }
     }
 }
+
+/** Màu tạm của SUA-LAN-2 mục 3 (ngoài bảng 7 màu, người dùng chỉ định). */
+private val GlobeBlue = Color(0xFF9CC3CF)
+private val MailCream = Color(0xFFEFE6CF)
+private val SyncCircle = Color(0xFFF3DFA8)
 
 @Composable
 private fun SettingRow(
@@ -208,25 +234,9 @@ private fun SettingRow(
     )
 }
 
-/** Chữ hàng cài đặt: font tiêu đề hẹp 22sp như mockup. */
+/** Chữ hàng cài đặt: chữ hẹp SemiBold 0,075W (SUA-LAN-2 mục 2). */
 @Composable
-private fun rowText() = BumpTheme.typography.title.copy(fontSize = 22.sp, lineHeight = 28.sp)
-
-/** Ô vuông vàng nghệ chứa icon (hàng camera, như mockup). */
-@Composable
-private fun IconTile(icon: Int) {
-    val c = BumpTheme.colors
-    Box(
-        Modifier
-            .size(50.dp)
-            .clip(BumpTheme.shapes.small)
-            .background(c.turmeric)
-            .handBorder(c.ink, BumpTheme.shapes.small, seed = 156, width = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = c.ink, modifier = Modifier.size(28.dp))
-    }
-}
+private fun rowText() = scaled(BumpScale.row(), FontWeight.SemiBold)
 
 /** Tên ngôn ngữ viết bằng chính ngôn ngữ đó (spec 1.5 LanguageChips). */
 @Composable

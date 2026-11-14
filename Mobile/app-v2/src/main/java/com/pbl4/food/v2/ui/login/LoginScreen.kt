@@ -1,5 +1,8 @@
 package com.pbl4.food.v2.ui.login
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -85,23 +88,26 @@ fun LoginScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     AuthScaffold(R.string.login_title, onBack, modifier) { w ->
-        BumpLogo((w * 0.45f).coerceIn(120.dp, 220.dp))
+        BumpLogo(w * 0.5f)
         BumpTextField(
             email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_email),
-            icon = BumpIcons.Mail,
+            icon = BumpIcons.Mail, iconFill = com.pbl4.food.v2.ui.auth.MailCream,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), seed = 141,
         )
         BumpTextField(
             password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
-            icon = BumpIcons.Lock, iconTint = c.turmeric,
+            icon = BumpIcons.Lock, iconFill = c.turmeric,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onLogin(email, password) }),
             visualTransformation = PasswordVisualTransformation(), seed = 142,
         )
         ErrorLine(state.errorRes)
-        if (state.busy) CircularProgressIndicator(color = c.turmeric)
-        else BumpButton(stringResource(R.string.login_button), { onLogin(email, password) }, Modifier.fillMaxWidth())
-        BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
+        // 2 nút cách nhau đúng 0,05W (SUA-LAN-2 Trang 14); phần trống dư chia cho các khối khác
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (state.busy) CircularProgressIndicator(color = c.turmeric)
+            else BumpButton(stringResource(R.string.login_button), { onLogin(email, password) }, Modifier.fillMaxWidth())
+            BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
+        }
         BumpTextLink(stringResource(R.string.register_title), onRegister)
     }
 }

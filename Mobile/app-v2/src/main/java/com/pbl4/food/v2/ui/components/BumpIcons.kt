@@ -29,7 +29,7 @@ object BumpIcons {
     val Bookmark = R.drawable.ic_bookmark
     val Sync = R.drawable.ic_sync
     val Menu = R.drawable.ic_menu
-    val Back = R.drawable.ic_back
+    val Back = R.drawable.ic_back // TODO(asset): ic_arrow_left (Gemini lượt C) - mũi tên header như mockup
     val Settings = R.drawable.ic_settings
     val Heart = R.drawable.ic_heart
     val Search = R.drawable.ic_search

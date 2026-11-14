@@ -2,6 +2,12 @@ package com.pbl4.food.v2.ui.community
 
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Dp
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -146,7 +152,7 @@ fun CommunityScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(posts, key = { it.id }) { post ->
-                            PostCard(post, onReact = { onReact(post, it) }, onComments = { onOpen(post) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) })
+                            PostCard(post, onReact = { onReact(post, it) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) })
                         }
                     }
                 }
@@ -174,6 +180,7 @@ fun PostDetailScreen(
     var draft by rememberSaveable(post.id) { mutableStateOf("") }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val side = max(maxWidth * 0.05f, 16.dp)
+        val bw = maxWidth
         Scaffold(
             containerColor = c.indigo,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -197,39 +204,48 @@ fun PostDetailScreen(
                     val send = { if (draft.isNotBlank() && !sending) { onSend(draft.trim()); draft = "" } }
                     BumpTextField(
                         draft, { draft = it }, Modifier.weight(1f),
+                        placeholder = stringResource(R.string.community_comment_hint),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
                         seed = 122,
+                        height = bw * 0.13f,
+                        textStyle = scaled(BumpScale.sp(0.055f, 18f, 22f), FontWeight.SemiBold),
+                        shape = RoundedCornerShape(50),
                     )
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !sending, role = Role.Button) { send() },
+                        Modifier.size(max(bw * 0.12f, 48.dp)).clip(CircleShape).clickable(enabled = !sending, role = Role.Button) { send() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (sending) CircularProgressIndicator(color = c.turmeric, modifier = Modifier.size(24.dp))
-                        else Icon(painterResource(BumpIcons.Send), contentDescription = stringResource(R.string.cd_send_comment), tint = c.turmeric, modifier = Modifier.size(30.dp))
+                        else ColorIcon(BumpIcons.Send, bw * 0.1f, fill = c.turmeric, contentDescription = stringResource(R.string.cd_send_comment))
                     }
                 }
             },
         ) { inner ->
+            val w = bw
             LazyColumn(
                 Modifier.padding(inner).fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
+                contentPadding = PaddingValues(bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { PostCard(post, onReact = onReact, onComments = {}) }
-                errorRes?.let { item { Text(stringResource(it), style = BumpTheme.typography.label, color = c.paper) } }
-                items(comments, key = { it.id }) { comment -> CommentBubble(comment) }
+                item {
+                    Box(Modifier.fillMaxWidth().background(c.paper).paperGrain(c.ink, seed = 123).padding(horizontal = side, vertical = 14.dp)) {
+                        PostCard(post, onReact = onReact)
+                    }
+                }
+                errorRes?.let { item { Text(stringResource(it), style = BumpTheme.typography.label, color = c.paper, modifier = Modifier.padding(horizontal = side)) } }
+                items(comments, key = { it.id }) { comment -> CommentBubble(comment, w, Modifier.padding(horizontal = side)) }
             }
         }
     }
 }
 
 @Composable
-private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, onComments: () -> Unit, modifier: Modifier = Modifier) {
+private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val w = maxWidth
+    Box(modifier.fillMaxWidth()) {
+        val w = BumpScale.w().dp // số 0,13W / 0,6W / 0,7W của SUA-LAN-2 tính theo bề ngang MÀN HÌNH (trước dùng bề ngang thẻ ≈ 0,9W nên nhỏ đi 10%)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -238,41 +254,38 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, onComments: ()
                 .handBorder(c.ink, shape, seed = post.id.hashCode())
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Avatar(post.author, 40.dp, image = post.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Avatar(post.author, BumpScale.dp(0.11f, 40f, 52f), image = post.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
                 Column {
-                    Text(post.author, style = BumpTheme.typography.heading, color = c.ink)
-                    Text(agoText(post.createdAtMillis), style = BumpTheme.typography.caption, color = c.ink.copy(alpha = 0.7f))
+                    Text(post.author, style = scaled(BumpScale.sp(0.06f, 20f, 24f), FontWeight.Bold), color = c.ink)
+                    Text(agoText(post.createdAtMillis), style = scaled(BumpScale.small(), FontWeight.Normal), color = c.ink.copy(alpha = 0.7f))
                 }
             }
-            StampFrame(c.turmeric, Modifier.fillMaxWidth().padding(horizontal = 6.dp), tilt = -1.5f) {
-                Box(Modifier.fillMaxSize().background(c.moss), contentAlignment = Alignment.Center) {
+            // khung tem vàng nghệ dọc (asset-frame.png hình 1), ảnh lấp hết lòng khung
+            StampFrame(c.turmeric, Modifier.width(w * 0.7f), tilt = -1.5f) {
+                Box(Modifier.fillMaxSize().background(c.paper), contentAlignment = Alignment.Center) {
                     if (post.imageUrl != null) RemoteImage(post.imageUrl, stringResource(R.string.cd_post_photo, post.author), Modifier.fillMaxSize())
-                    else FoodSticker("", size = (w * 0.45f).coerceIn(120.dp, 220.dp))
+                    // chưa có ảnh thật: sticker món to trên nền giấy (SUA-LAN-2), không còn ô xanh rêu có icon bát
+                    else FoodSticker("", size = w * 0.6f, food = "banh_xeo")
                 }
             }
             post.caption?.let {
                 Text(it, style = BumpTheme.typography.body.copy(fontStyle = FontStyle.Italic), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // tim: icon vẽ tay tô đỏ gạch; ớt: tranh nguyên liệu ing_ot; ngón cái: CHƯA có tài nguyên (icon hệ thống)
-                ReactionButton(Reaction.Love, post, onReact) {
-                    Icon(painterResource(BumpIcons.Heart), contentDescription = null, tint = c.brick, modifier = Modifier.fillMaxSize())
+            // 3 hình cảm xúc 0,13W, căn giữa, cách nhau 0,08W, không nền tròn; KHÔNG có số bình luận (mockup không có)
+            // hộp bấm rộng 1,25 × hình -> trừ phần thừa 0,25 × 0,13W để khe giữa 2 HÌNH đúng 0,08W
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(w * 0.08f - w * 0.13f * 0.25f)) {
+                ReactionButton(Reaction.Love, post, onReact, w) {
+                    ColorIcon(BumpIcons.Heart, it, fill = c.brick)
                 }
-                ReactionButton(Reaction.Chili, post, onReact) {
-                    Image(painterResource(R.drawable.ing_ot), contentDescription = null, modifier = Modifier.fillMaxSize())
+                ReactionButton(Reaction.Chili, post, onReact, w) {
+                    Image(painterResource(R.drawable.illus_chili), contentDescription = null, modifier = Modifier.size(it))
                 }
-                ReactionButton(Reaction.Like, post, onReact) {
-                    Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = c.turmeric, modifier = Modifier.fillMaxSize())
-                }
-                Box(Modifier.weight(1f))
-                Row(
-                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onComments).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(BumpIcons.Chat), contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
-                    Text(" ${post.commentCount}", style = BumpTheme.typography.label, color = c.ink)
+                ReactionButton(Reaction.Like, post, onReact, w) {
+                    // TODO(asset): ngón cái màu vàng (Gemini lượt C); tạm icon hệ thống
+                    Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = c.turmeric, modifier = Modifier.size(it))
                 }
             }
         }
@@ -280,41 +293,43 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, onComments: ()
 }
 
 /**
- * Nút cảm xúc to như mockup (52dp), KHÔNG hiện số lượt (mockup không có; số vẫn đọc cho trình đọc màn hình).
- * Nút mình đã chọn có nền tròn vàng tươi.
+ * Nút cảm xúc: hình màu 0,13W, chưa chọn độ đậm 100%; đã chọn to lên 1,1 lần kèm vòng vàng nhạt mờ phía sau.
+ * Không hiện số (mockup không có; số vẫn đọc cho trình đọc màn hình).
  */
 @Composable
-private fun ReactionButton(reaction: Reaction, post: FeedPost, onReact: (Reaction) -> Unit, image: @Composable () -> Unit) {
+private fun ReactionButton(reaction: Reaction, post: FeedPost, onReact: (Reaction) -> Unit, w: Dp, image: @Composable (Dp) -> Unit) {
     val c = BumpTheme.colors
     val mine = post.myReaction == reaction.api
     val count = post.reactions[reaction.api] ?: 0
     val description = stringResource(reaction.label)
+    val size = w * 0.13f
     Box(
         Modifier
-            .size(56.dp)
+            .size(max(size * 1.25f, 48.dp))
             .clip(CircleShape)
-            .background(if (mine) c.sun.copy(alpha = 0.55f) else Color.Transparent)
             .clickable(role = Role.Button) { onReact(reaction) }
-            .semantics(mergeDescendants = true) { contentDescription = "$description $count" }
-            .padding(8.dp),
+            .semantics(mergeDescendants = true) { contentDescription = "$description $count" },
         contentAlignment = Alignment.Center,
-    ) { image() }
+    ) {
+        if (mine) Box(Modifier.size(size * 1.25f).background(c.sun.copy(alpha = 0.35f), CircleShape))
+        image(if (mine) size * 1.1f else size)
+    }
 }
 
-/** Bình luận: ảnh đại diện + bong bóng kem chữ đen mực trên nền chàm. */
+/** Bình luận: ảnh đại diện 0,11W + bong bóng kem chữ hẹp 0,055W (bỏ dòng tên như mockup). */
 @Composable
-private fun CommentBubble(comment: CommentItem) {
+private fun CommentBubble(comment: CommentItem, w: Dp, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Avatar(comment.author, 36.dp, image = comment.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
-        Column(
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Avatar(comment.author, w * 0.11f, image = comment.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+        Box(
             Modifier
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(50))
                 .background(c.paper)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .semantics(mergeDescendants = true) { contentDescription = comment.author + ": " + comment.text }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text(comment.author, style = BumpTheme.typography.caption, color = c.moss)
-            Text(comment.text, style = BumpTheme.typography.body, color = c.ink)
+            Text(comment.text, style = scaled(BumpScale.sp(0.055f, 18f, 22f), FontWeight.SemiBold), color = c.ink)
         }
     }
 }
