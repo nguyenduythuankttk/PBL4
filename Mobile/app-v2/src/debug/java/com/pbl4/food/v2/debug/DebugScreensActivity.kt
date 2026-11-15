@@ -194,6 +194,22 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     // Trang 9: tim / ruy băng chỉ đổi icon tại chỗ; bấm sticker món -> Trang 6
+                    // 4a: Trang 5 có link "Không phải món này?" + hộp chọn 3 món đoán tiếp theo
+                    "wrong-dish", "wrong-dish-link" -> {
+                        var pick by androidx.compose.runtime.remember { mutableStateOf<Long?>(2L) }
+                        val st = com.pbl4.food.v2.ui.result.ResultUiState(
+                            1, listOf(
+                                com.pbl4.food.v2.ui.components.Candidate("Bún bò Huế", 0.87f, 1), com.pbl4.food.v2.ui.components.Candidate("Bún mắm", 0.07f, 2),
+                                com.pbl4.food.v2.ui.components.Candidate("Bún riêu", 0.03f, 3), com.pbl4.food.v2.ui.components.Candidate("Phở", 0.02f, 4),
+                                com.pbl4.food.v2.ui.components.Candidate("Mì Quảng", 0.01f, 5),
+                            ),
+                        )
+                        com.pbl4.food.v2.ui.result.ResultScreen(st, onBack = {}, onDetails = {}, onShowStores = {}, onNotifications = {}, onSelectTab = debugTab, onWrongDish = { screen = "wrong-dish" })
+                        if (screen == "wrong-dish") com.pbl4.food.v2.ui.result.WrongDishDialog(
+                            st.results.drop(1).take(3), pick, sending = false, errorRes = null,
+                            onSelect = { pick = it }, onSubmit = { screen = "wrong-dish-link" }, onDismiss = { screen = "wrong-dish-link" },
+                        )
+                    }
                     "store-card", "store-card-long", "store-card-soldout" -> {
                         BackHandler { screen = "stores" }
                         val base = when (screen) {
