@@ -20,10 +20,16 @@ fun maskEmail(email: String): String {
     return email.first() + "•••" + email.substring(at)
 }
 
+/**
+ * Email có đúng dạng "a@b.c" không (bỏ khoảng trắng đầu/cuối). Server kiểm `binding:"email"` và trả 400 với câu lỗi
+ * kỹ thuật (app chỉ hiện được câu chung) -> app kiểm trước để báo đúng "Email chưa đúng định dạng.".
+ */
+fun looksLikeEmail(email: String): Boolean = Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""").matches(email.trim())
+
 /** Kiểm tra form đăng ký theo đúng ràng buộc server (username ≥ 3, email, mật khẩu 6–72 byte). Trả câu lỗi hoặc null. */
 fun validateRegister(name: String, email: String, password: String): Int? = when {
     name.trim().length < 3 -> R.string.register_name_short
-    !Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""").matches(email.trim()) -> R.string.register_email_invalid
+    !looksLikeEmail(email) -> R.string.register_email_invalid
     password.length < 6 -> R.string.register_password_short
     password.toByteArray().size > 72 -> R.string.error_password_too_long
     else -> null
@@ -131,7 +137,7 @@ class RegisterViewModel : OtpFlowViewModel() {
 /** Đổi email (Trang 15 -> hộp nhập email mới -> Trang 19). */
 class EmailChangeViewModel : OtpFlowViewModel() {
     fun start(newEmail: String) {
-        if (!Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""").matches(newEmail.trim())) {
+        if (!looksLikeEmail(newEmail)) {
             showError(R.string.register_email_invalid)
             return
         }

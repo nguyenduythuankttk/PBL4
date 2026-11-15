@@ -3,6 +3,7 @@ package com.pbl4.food.v2.ui.app
 import com.pbl4.food.v2.data.FoodBrief
 import com.pbl4.food.v2.data.FoodRegion
 import com.pbl4.food.v2.data.Scan
+import com.pbl4.food.v2.ui.auth.looksLikeEmail
 import com.pbl4.food.v2.ui.auth.maskEmail
 import com.pbl4.food.v2.ui.auth.validateRegister
 import com.pbl4.food.v2.ui.common.Ago
@@ -12,7 +13,9 @@ import com.pbl4.food.v2.ui.qr.QrTarget
 import com.pbl4.food.v2.ui.qr.parseQr
 import com.pbl4.food.v2.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Hàm thuần của đợt Trang 10–19: "đã thử", Ba miền, Sách khám phá, QR, OTP, thời gian. */
@@ -68,6 +71,11 @@ class ScreenMappingTest {
         assertEquals(R.string.register_email_invalid, validateRegister("Minh", "abc", "123456"))
         assertEquals(R.string.register_password_short, validateRegister("Minh", "a@b.co", "123"))
         assertNull(validateRegister("Minh", "a@b.co", "123456"))
+        // đăng nhập kiểm cùng hàm (thử thật 15/11: gõ sai dạng email -> server trả 400, app chỉ hiện câu chung)
+        assertTrue(looksLikeEmail(" admin@pbl4.vn "))
+        assertFalse(looksLikeEmail("admin"))
+        assertFalse(looksLikeEmail("admin@pbl4"))
+        assertFalse(looksLikeEmail("ad min@pbl4.vn"))
     }
 
     @Test

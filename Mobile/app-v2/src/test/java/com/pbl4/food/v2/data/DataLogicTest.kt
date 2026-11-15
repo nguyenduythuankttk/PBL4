@@ -41,5 +41,12 @@ class DataLogicTest {
         assertEquals(R.string.error_not_found, ErrorMessages.of(ApiException(404, "something new")))
         assertEquals(R.string.error_server, ErrorMessages.of(ApiException(500, "")))
         assertEquals(R.string.error_server, ErrorMessages.of(IllegalStateException()))
+        // giờ dữ liệu giả ghi bằng SimpleDateFormat (API 24), đọc lại bằng parseServerTime
+        assertEquals("2026-11-15T03:58:09Z", formatServerTime(1_794_715_089_000L))
+        assertEquals(1_794_715_089_000L, parseServerTime(formatServerTime(1_794_715_089_000L)))
+        // HOP-DONG-API-DAY-DU mục 3.2: câu lỗi check-in mới
+        assertEquals(R.string.error_location_required, ErrorMessages.of(ApiException(400, "location required")))
+        assertEquals(R.string.error_qr_invalid, ErrorMessages.of(ApiException(400, "qr_token required")))
+        assertEquals(R.string.error_checkin_scan_missing, ErrorMessages.of(ApiException(400, "scan_id required")))
     }
 }

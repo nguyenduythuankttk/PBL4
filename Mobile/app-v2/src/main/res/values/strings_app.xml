@@ -31,4 +31,6 @@
     <string name="error_too_far">Bạn đang ở xa quán (cần đứng trong 100 m) nên chưa check-in được.</string>
     <string name="error_qr_invalid">Mã QR của quán không đúng hoặc đã cũ.</string>
     <string name="error_scan_session">Phiên quét đã hết, hãy quét lại.</string>
+    <string name="error_location_required">Chưa lấy được vị trí của bạn. Bật vị trí rồi thử lại.</string>
+    <string name="error_checkin_scan_missing">Chưa có lượt quét để check-in, hãy quét món lại.</string>
 </resources>

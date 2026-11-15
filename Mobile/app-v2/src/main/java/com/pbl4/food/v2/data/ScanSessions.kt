@@ -7,7 +7,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.Instant
 
 /**
  * Phiên quét bằng camera điện thoại (design-bump/HOP-DONG-API.md mục 1–2, ĐỀ XUẤT, server chưa làm).
@@ -95,7 +94,7 @@ class FakeScanSessionRepo(private val now: () -> Long = System::currentTimeMilli
             .put("confirm_frames", CONFIRM_FRAMES)
             .put("threshold", THRESHOLD)
             .put("timeout_s", TIMEOUT_S)
-            .put("expires_at", Instant.ofEpochMilli(now() + 30_000).toString())
+            .put("expires_at", formatServerTime(now() + 30_000))
         return parseScanSession(json)
     }
 
@@ -144,7 +143,7 @@ class FakeScanSessionRepo(private val now: () -> Long = System::currentTimeMilli
         .put("recognized", true)
         .put("threshold", THRESHOLD)
         .put("frames_confirmed", CONFIRM_FRAMES)
-        .put("created_at", Instant.ofEpochMilli(now()).toString())
+        .put("created_at", formatServerTime(now()))
 
     companion object {
         const val FPS = 2

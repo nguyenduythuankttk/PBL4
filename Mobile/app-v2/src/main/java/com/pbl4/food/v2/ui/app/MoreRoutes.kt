@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -255,6 +256,7 @@ fun ProfileEditRoute(onBack: () -> Unit) {
     }
     LaunchedEffect(s.errorRes) { s.errorRes?.let { toast(context, it) } }
     val title = stringResource(R.string.profile_edit_title)
+    val focus = LocalFocusManager.current
     if (s.loading) {
         StatusScreen(title, null, loading = true, onBack = onBack)
         return
@@ -266,8 +268,9 @@ fun ProfileEditRoute(onBack: () -> Unit) {
         onName = vm::setName,
         onPhone = vm::setPhone,
         onPickAvatar = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        onSave = vm::save,
-        onDelete = { asking = true },
+        onSave = { focus.clearFocus(); vm.save() },
+        // bỏ focus trước khi mở hộp: không thì đóng hộp xong ô đang nhập lấy lại focus và bàn phím tự bật lên
+        onDelete = { focus.clearFocus(); asking = true },
     )
     if (asking) {
         com.pbl4.food.v2.ui.profile.DeleteAccountDialog(
