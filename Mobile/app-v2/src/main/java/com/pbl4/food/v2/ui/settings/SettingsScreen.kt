@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -394,7 +395,7 @@ fun NewKeyDialog(key: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
 /**
  * Đăng xuất: tranh vẫy tay, "Bạn sẽ cần đăng nhập lại.", nút viền đỏ gạch "Đăng xuất" ở trên, nút chính "Ở lại" ở dưới
  * (mockup bump-man-thieu-5.png: nút an toàn nổi bật hơn).
- * TODO(asset): tranh bàn tay vẫy chào vàng nắng (illus_hand_wave, chưa có) — tạm dùng ic_hand_phone lòng vàng nắng.
+ * Minh họa = `illus_hand_wave` (lượt E, bàn tay vàng nắng + 2 nét vẫy).
  */
 @Composable
 fun LogoutDialog(onLogout: () -> Unit, onDismiss: () -> Unit) {
@@ -403,7 +404,8 @@ fun LogoutDialog(onLogout: () -> Unit, onDismiss: () -> Unit) {
     BumpDialog(
         title = stringResource(R.string.settings_logout_confirm),
         onDismiss = onDismiss,
-        illustration = { ColorIcon(BumpIcons.HandPhone, w * 0.28f, fill = c.sun) }, // mockup bàn tay 0,28W
+        // mockup bàn tay 0,28W × 0,28W; tay lượt E thon hơn -> khớp chiều cao (rộng còn thiếu, xem khung-con-thieu.md)
+        illustration = { Image(painterResource(R.drawable.illus_hand_wave), null, Modifier.height(w * 0.30f)) },
         buttons = {
             BumpOutlineButton(stringResource(R.string.settings_logout), onLogout, Modifier.fillMaxWidth(), color = c.brick)
             BumpButton(stringResource(R.string.settings_stay), onDismiss, Modifier.fillMaxWidth())
