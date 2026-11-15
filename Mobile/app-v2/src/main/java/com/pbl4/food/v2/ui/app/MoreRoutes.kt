@@ -62,6 +62,8 @@ import com.pbl4.food.v2.ui.profile.ProfileUiState
 import com.pbl4.food.v2.ui.profile.SavedItem
 import com.pbl4.food.v2.ui.qr.QrScreen
 import com.pbl4.food.v2.ui.qr.QrTarget
+import com.pbl4.food.v2.ui.qr.parseQr
+import android.Manifest
 import com.pbl4.food.v2.ui.regions.RegionsScreen
 import com.pbl4.food.v2.ui.search.SearchFood
 import com.pbl4.food.v2.ui.search.SearchScreen
@@ -370,23 +372,39 @@ private fun roundTo10(m: Int) = ((m + 5) / 10) * 10
 
 // ======================= Trang 17 Quét mã =======================
 
+/**
+ * Trang 17 + các nhánh check-in QR (spec 1.18, mockup bump-man-moi-2): lần đầu -> khoảnh khắc rồi Trang 9; đã check-in
+ * -> Trang 9 có dấu "ĐÃ ĐẾN" + thông báo ([onStore] cờ thứ 2 = true); ở xa -> màn "Bạn đang ở xa quán".
+ * Bản API thật chưa có quyền vị trí: màn "Cho SAN biết bạn đang ở đâu?" trước khi xin (bản giả không cần vị trí).
+ */
 @Composable
-fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
+fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var locationAsked by rememberSaveable { mutableStateOf(false) }
+    var pendingRaw by rememberSaveable { mutableStateOf<String?>(null) }
+    val submit: (String) -> Unit = { raw ->
+        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
+        scope.launch {
+            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
+            vm.onScanned(raw, loc?.latitude, loc?.longitude)
+        }
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        locationAsked = true
+        pendingRaw?.let { pendingRaw = null; submit(it) }
+    }
     val startScan: () -> Unit = {
             // Google code scanner (người dùng chốt 13/11): không cần quyền camera, giao diện quét của Google
             val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
             GmsBarcodeScanning.getClient(context, options).startScan()
                 .addOnSuccessListener { code ->
                     code.rawValue?.let { raw ->
-                        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
-                        scope.launch {
-                            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
-                            vm.onScanned(raw, loc?.latitude, loc?.longitude)
-                        }
+                        val needAsk = !AppGraph.fakeApi && !locationAsked && parseQr(raw) is QrTarget.StoreCheckin &&
+                            !com.pbl4.food.v2.data.LocationReader.hasPermission(context)
+                        if (needAsk) pendingRaw = raw else submit(raw)
                     }
                 }
                 .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
@@ -395,24 +413,44 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
     // vào màn là mở máy quét ngay (mockup không có nút "Quét"); xoay màn không mở lại
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (!opened) { opened = true; startScan() } }
-    QrScreen(
-        s,
-        onBack = onBack,
-        onScan = startScan,
-        onOpenResult = {
-            when (val t = vm.target) {
-                is QrTarget.Store -> onStore(t.id)
-                is QrTarget.StoreCheckin -> onStore(t.id)
-                is QrTarget.DeviceJoin -> onCamera()
-                null -> Unit
-            }
-        },
-    )
+    LaunchedEffect(s.alreadyStore) { s.alreadyStore?.let { vm.consumeAlready(); onStore(it, true) } }
+
+    val far = s.tooFar
+    when {
+        pendingRaw != null -> com.pbl4.food.v2.ui.checkin.LocationAskScreen(
+            onAllow = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+            onLater = { locationAsked = true; pendingRaw?.let { pendingRaw = null; submit(it) } },
+        )
+        far != null -> {
+            BackHandler(onBack = vm::tooFarDone)
+            com.pbl4.food.v2.ui.checkin.TooFarScreen(
+                far.distanceM,
+                onBack = vm::tooFarDone,
+                onDirections = {
+                    if (far.latitude != null && far.longitude != null) openDirections(context, far.latitude, far.longitude, far.name)
+                },
+                onLater = vm::tooFarDone,
+            )
+        }
+        else -> QrScreen(
+            s,
+            onBack = onBack,
+            onScan = startScan,
+            onOpenResult = {
+                when (val t = vm.target) {
+                    is QrTarget.Store -> onStore(t.id, false)
+                    is QrTarget.StoreCheckin -> onStore(t.id, false)
+                    is QrTarget.DeviceJoin -> onCamera()
+                    null -> Unit
+                }
+            },
+        )
+    }
     // check-in lần đầu: khoảnh khắc đóng dấu, xong mở luôn Trang 9 (spec 1.18)
     s.momentStore?.let { name ->
         com.pbl4.food.v2.ui.checkin.CheckinMoment(name, onDone = {
             vm.momentDone()
-            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id) }
+            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id, false) }
         })
     }
 }

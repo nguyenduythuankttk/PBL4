@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpHeader
-import com.pbl4.food.v2.ui.components.BumpIconButton
 import com.pbl4.food.v2.ui.components.ColorIcon
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.ConfidenceBar
@@ -71,7 +70,7 @@ data class UnknownUiState(
 /**
  * Trang 7 — Chưa rõ món (mockup bump-dot-B.png, khung trái). Bố cục theo bề ngang W (spec 1.14, số đo ở
  * khung-con-thieu.md): nền chàm; tranh minh họa cao 0,86W (tối đa 49% chiều cao); thanh độ tin cậy rộng 88% W;
- * 3 thẻ mẹo vuông 0,27W (tối đa 108dp) có nhãn dưới; hàng nút "Quét lại" + bút chì (sửa món sai) dính đáy.
+ * 3 thẻ mẹo vuông 0,27W (tối đa 108dp) có nhãn dưới; nút "Quét lại" rộng 0,7W dính đáy (bút chì đã bỏ, spec 1.19).
  * Mockup KHÔNG có thanh điều hướng 5 icon ở màn này: làm theo mockup.
  */
 @Composable
@@ -80,7 +79,6 @@ fun UnknownScreen(
     onBack: () -> Unit,
     onNotifications: () -> Unit,
     onRescan: () -> Unit,
-    onFixDish: () -> Unit,
     modifier: Modifier = Modifier,
     hasNewNotification: Boolean = false,
 ) {
@@ -113,11 +111,11 @@ fun UnknownScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = side, vertical = d.blockGap),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(d.blockGap),
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    BumpButton(stringResource(R.string.unknown_rescan), onRescan, Modifier.weight(1f))
-                    // Bút chì: chọn đúng món (POST /scans/:id/confirm), hộp chọn món chờ mockup (spec 1.13)
-                    BumpIconButton(BumpIcons.Pencil, stringResource(R.string.cd_fix_dish), onFixDish, fill = c.turmeric)
+                    // Spec 1.19 (15/11 10:52): bỏ bút chì (chưa có kết quả thì không có gì để báo sai; báo sai món ở Trang 5).
+                    // "Quét lại" đứng một mình, rộng 0,7W như mockup Trang 7.
+                    BumpButton(stringResource(R.string.unknown_rescan), onRescan, Modifier.width(com.pbl4.food.v2.ui.components.BumpScale.dp(0.7f, 240f, 420f)))
                 }
             },
         ) { innerPadding ->
@@ -224,7 +222,7 @@ internal val PreviewUnknown = UnknownUiState(confidence = 0.42f, threshold = 0.6
 @Composable
 private fun UnknownPreview(state: UnknownUiState = PreviewUnknown) {
     BumpTheme {
-        UnknownScreen(state, onBack = {}, onNotifications = {}, onRescan = {}, onFixDish = {}, hasNewNotification = true)
+        UnknownScreen(state, onBack = {}, onNotifications = {}, onRescan = {}, hasNewNotification = true)
     }
 }
 

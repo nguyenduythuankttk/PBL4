@@ -124,6 +124,11 @@ class FakeCheckinRepo(private val now: () -> Long = System::currentTimeMillis) :
     /** Tên quán giả (quán 12, 13 có thể chưa có ở server thật) */
     fun storeName(id: Long): String? = stores.firstOrNull { it.id == id }?.name
 
+    /** Tọa độ quán giả và vị trí giả của điện thoại (màn "Bạn đang ở xa quán" tính khoảng cách, nút "Chỉ đường"). */
+    fun storeLocation(id: Long): Pair<Double, Double>? = stores.firstOrNull { it.id == id }?.let { it.lat to it.lng }
+
+    fun phoneLocation(): Pair<Double, Double> = phoneLat to phoneLng
+
     override suspend fun nearby(latitude: Double?, longitude: Double?, foodId: Long, radiusM: Int): List<NearbyStoreHit> {
         val arr = JSONArray()
         stores.filter { foodId in it.foods }

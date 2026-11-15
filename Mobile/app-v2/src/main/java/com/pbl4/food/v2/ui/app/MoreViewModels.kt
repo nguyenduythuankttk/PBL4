@@ -361,10 +361,12 @@ class QrViewModel : ViewModel() {
                             com.pbl4.food.v2.data.CheckinRequest(t.id, com.pbl4.food.v2.data.CheckinMethod.Qr, qrToken = t.token, latitude = latitude, longitude = longitude),
                         )
                         if (r.firstTime) QrUiState(resultName = name, momentStore = name)
-                        else QrUiState(resultName = name, noteRes = R.string.checkin_already)
+                        else QrUiState(resultName = name, alreadyStore = t.id) // mockup: mở thẳng Trang 9 + dấu "ĐÃ ĐẾN"
                     } catch (e: Exception) {
-                        // check-in lỗi (ở xa, mã cũ…) vẫn cho mở trang quán
-                        QrUiState(resultName = name, noteRes = ErrorMessages.of(e))
+                        val err = ErrorMessages.of(e)
+                        // ở xa quán -> màn riêng (mockup bump-man-moi-2 màn 1); lỗi khác (mã cũ…) vẫn cho mở trang quán
+                        if (err == R.string.error_too_far) QrUiState(resultName = name, tooFar = tooFarInfo(t.id, name, latitude, longitude))
+                        else QrUiState(resultName = name, noteRes = err)
                     }
                 }
             }
@@ -397,6 +399,27 @@ class QrViewModel : ViewModel() {
 
     fun momentDone() {
         _state.value = _state.value.copy(momentStore = null)
+    }
+
+    /** Đã mở Trang 9 cho quán check-in từ trước / đóng màn "ở xa quán": về trạng thái trống của Trang 17. */
+    fun consumeAlready() {
+        _state.value = _state.value.copy(alreadyStore = null)
+    }
+
+    fun tooFarDone() {
+        _state.value = QrUiState()
+    }
+
+    /**
+     * Khoảng cách tới quán cho màn "ở xa quán" (server 403 không kèm số): bản giả lấy tọa độ giả của quán + điện thoại;
+     * bản thật lấy tọa độ quán từ GET /stores/:id và vị trí đã đọc lúc quét.
+     */
+    private suspend fun tooFarInfo(id: Long, name: String, latitude: Double?, longitude: Double?): com.pbl4.food.v2.ui.qr.TooFarInfo {
+        val fake = AppGraph.checkins as? com.pbl4.food.v2.data.FakeCheckinRepo
+        val store = fake?.storeLocation(id) ?: runCatching { AppGraph.stores.get(id) }.getOrNull()?.let { it.latitude to it.longitude }
+        val me = fake?.phoneLocation() ?: if (latitude != null && longitude != null) latitude to longitude else null
+        val d = if (store != null && me != null) com.pbl4.food.v2.data.distanceM(me.first, me.second, store.first, store.second) else null
+        return com.pbl4.food.v2.ui.qr.TooFarInfo(id, name, d, store?.first, store?.second)
     }
 
     /** Tên quán cho thẻ kết quả: hỏi server; bản giả (quán chưa có ở server) lấy tên trong dữ liệu giả. */

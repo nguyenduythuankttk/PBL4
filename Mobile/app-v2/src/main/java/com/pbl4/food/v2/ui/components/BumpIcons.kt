@@ -32,6 +32,7 @@ object BumpIcons {
     val Back = R.drawable.ic_arrow_left // mũi tên nét đơn "←" như mockup (lượt C)
     val Chevron = R.drawable.ic_chevron // ">" mảnh cuối hàng (lượt C)
     val Stopwatch = R.drawable.ic_stopwatch // đồng hồ bấm giờ Trang 19 (lượt C)
+    val StopwatchBlank = R.drawable.ic_stopwatch_blank // ic_stopwatch xoá kim, lòng kem: đồng hồ đếm ngược màn quét điện thoại
     val Settings = R.drawable.ic_settings
     val Heart = R.drawable.ic_heart
     val Search = R.drawable.ic_search

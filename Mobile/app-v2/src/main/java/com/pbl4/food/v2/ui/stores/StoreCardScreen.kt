@@ -42,6 +42,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -89,6 +92,10 @@ data class StoreCardUiState(
     val dishes: List<StoreDish>,
     val isFavorite: Boolean = false,
     val isCollected: Boolean = false,
+    /** Đã check-in quán này -> dấu "ĐÃ ĐẾN" góc khung tem (mockup bump-man-moi-2 màn 2) */
+    val visited: Boolean = false,
+    /** Thanh thông báo tối ở đáy (vd "Bạn đã check-in quán này từ trước"); null = không hiện */
+    val notice: String? = null,
 )
 
 /**
@@ -168,8 +175,17 @@ fun StoreCardScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // mockup nghiêng ~2° ngược chiều kim đồng hồ (spec 1.5 ghi 1°; theo mockup)
-                    StampFrame(c.turmeric, Modifier.width(w * 0.70f), tilt = -3f) {
-                        StampContent(state, photoH, w)
+                    Box {
+                        StampFrame(c.turmeric, Modifier.width(w * 0.70f), tilt = -3f) {
+                            StampContent(state, photoH, w)
+                        }
+                        // mockup: con dấu đè góc trên phải khung tem, lấn ra ngoài một chút
+                        if (state.visited) {
+                            com.pbl4.food.v2.ui.checkin.VisitedSeal(
+                                w * 0.38f, // đo 15/11: vòng dấu mockup 0,333W; 0,34W cho 0,289W -> 0,38W
+                                Modifier.align(Alignment.TopEnd).offset(x = w * 0.08f, y = -(w * 0.05f)),
+                            )
+                        }
                     }
                     InfoCard(state, qr, Modifier.padding(top = d.blockGap).width(blockW))
                     if (state.dishes.isNotEmpty()) {
@@ -186,6 +202,13 @@ fun StoreCardScreen(
                             }
                         }
                     }
+                }
+                state.notice?.let {
+                    com.pbl4.food.v2.ui.checkin.CheckinNotice(
+                        it,
+                        Modifier.align(Alignment.BottomCenter).padding(horizontal = side, vertical = d.blockGap / 2)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
         }
