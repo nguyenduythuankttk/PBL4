@@ -97,6 +97,8 @@ fun ResultScreen(
     onSelectTab: (BumpTab) -> Unit,
     modifier: Modifier = Modifier,
     hasNewNotification: Boolean = false,
+    /** Link phụ "Không phải món này?" dưới hàng nút (spec 1.19 Q5, mockup bump-man-g-1 màn trái); null = ẩn */
+    onWrongDish: (() -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     val d = BumpTheme.dimens
@@ -104,7 +106,9 @@ fun ResultScreen(
     val percent = percentOf(best.confidence)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
-        val heroH = max(w * 0.5f, min(w * 0.75f, maxHeight * 0.4f))
+        // có link "Không phải món này?" (48dp vùng bấm) thì khối tranh thấp đi đúng 48dp để cả màn vẫn vừa 360×800 không cuộn
+        // (đo realme 15/11: dưới hàng nút chỉ còn ≈ 21dp). Các khối khác giữ số đo Trang 5 đã duyệt.
+        val heroH = max(w * 0.5f, min(w * 0.75f, maxHeight * 0.4f) - (if (onWrongDish != null) 48.dp else 0.dp))
         val side = max(w * 0.05f, 16.dp)
         Scaffold(
             containerColor = c.paper,
@@ -161,6 +165,15 @@ fun ResultScreen(
                                 onShowStores,
                                 modifier = Modifier.weight(1f),
                                 shape = BumpTheme.shapes.button,
+                            )
+                        }
+                        if (onWrongDish != null) {
+                            // đo 15/11: chữ hoa mockup 0,044W -> cỡ 0,061W, chữ thường gạch chân, căn giữa ngay dưới hàng nút
+                            com.pbl4.food.v2.ui.components.BumpTextLink(
+                                stringResource(R.string.result_wrong_dish), onWrongDish,
+                                Modifier.align(Alignment.CenterHorizontally),
+                                weight = androidx.compose.ui.text.font.FontWeight.Normal,
+                                textSize = com.pbl4.food.v2.ui.components.BumpScale.sp(0.061f, 18f, 24f),
                             )
                         }
                     }

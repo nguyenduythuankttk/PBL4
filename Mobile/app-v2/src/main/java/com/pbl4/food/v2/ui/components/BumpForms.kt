@@ -133,6 +133,8 @@ fun BumpOutlineButton(
     color: Color = BumpTheme.colors.ink,
     seed: Int = 71,
     weight: androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+    textSize: androidx.compose.ui.unit.TextUnit? = null,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
@@ -143,16 +145,25 @@ fun BumpOutlineButton(
             .background(c.paper)
             .clickable(role = Role.Button, onClick = onClick)
             .handBorder(color, shape, seed = seed)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = buttonText().copy(fontWeight = weight), color = color, maxLines = 1)
+        val style = buttonText().copy(fontWeight = weight)
+        Text(text, style = if (textSize != null) style.copy(fontSize = textSize, lineHeight = textSize * 1.2f) else style, color = color, maxLines = 1)
     }
 }
 
 /** Liên kết chữ gạch chân (Đăng ký / Đăng nhập), vùng chạm 48dp. */
 @Composable
-fun BumpTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BumpTextLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = BumpTheme.colors.ink,
+    weight: androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+    /** null = thang hàng 0,075W; link phụ nhỏ (Trang 5 "Không phải món này?") truyền cỡ nhỏ hơn */
+    textSize: androidx.compose.ui.unit.TextUnit? = null,
+) {
     Box(
         modifier
             .height(48.dp)
@@ -162,8 +173,8 @@ fun BumpTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     ) {
         Text(
             text,
-            style = scaled(BumpScale.row(), androidx.compose.ui.text.font.FontWeight.Bold).copy(textDecoration = TextDecoration.Underline),
-            color = BumpTheme.colors.ink,
+            style = scaled(textSize ?: BumpScale.row(), weight).copy(textDecoration = TextDecoration.Underline),
+            color = color,
         )
     }
 }
@@ -211,6 +222,8 @@ fun BumpDialog(
     onConfirm: () -> Unit = {},
     dismissText: String? = null,
     destructive: Boolean = false,
+    /** Cỡ chữ các nút mặc định (null = thang nút 0,072W). Hộp thoại Cài đặt truyền [dialogTextSize]. */
+    buttonTextSize: androidx.compose.ui.unit.TextUnit? = null,
     illustration: (@Composable () -> Unit)? = null,
     buttons: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
     content: @Composable () -> Unit = {},
@@ -237,10 +250,10 @@ fun BumpDialog(
                 buttons != null -> buttons()
                 else -> {
                     if (confirmText != null) {
-                        if (destructive) BumpDangerButton(confirmText, onConfirm, Modifier.fillMaxWidth())
-                        else BumpButton(confirmText, onConfirm, Modifier.fillMaxWidth())
+                        if (destructive) BumpDangerButton(confirmText, onConfirm, Modifier.fillMaxWidth(), textSize = buttonTextSize)
+                        else BumpButton(confirmText, onConfirm, Modifier.fillMaxWidth(), textSize = buttonTextSize)
                     }
-                    if (dismissText != null) BumpOutlineButton(dismissText, onDismiss, Modifier.fillMaxWidth())
+                    if (dismissText != null) BumpOutlineButton(dismissText, onDismiss, Modifier.fillMaxWidth(), textSize = buttonTextSize)
                 }
             }
         }
@@ -255,9 +268,26 @@ fun dialogTitle(): TextStyle = scaled(BumpScale.sp(0.11f, 32f, 44f), androidx.co
 @Composable
 fun dialogBody(): TextStyle = scaled(BumpScale.row(), androidx.compose.ui.text.font.FontWeight.Normal)
 
+/**
+ * Cỡ chữ to của các hộp thoại Cài đặt (mockup bump-man-thieu-4/5: chữ hoa của câu và nút cao 0,071W; thang 0,075W chỉ
+ * ra 0,054W trên realme, thấp hơn 24%). Đo 15/11: chữ hoa ≈ 0,716 cỡ chữ -> 0,099W (30–40sp).
+ */
+@Composable
+fun dialogTextSize(): androidx.compose.ui.unit.TextUnit = BumpScale.sp(0.099f, 30f, 40f)
+
+/** Câu trong hộp thoại Cài đặt, cỡ [dialogTextSize] Regular (hộp "Có phải quán này?" vẫn dùng [dialogBody] như mockup). */
+@Composable
+fun dialogBodyLarge(): TextStyle = scaled(dialogTextSize(), androidx.compose.ui.text.font.FontWeight.Normal)
+
 /** Nút việc khó hoàn tác (Tạo lại khóa): nền đỏ gạch, chữ kem, viền mực. */
 @Composable
-fun BumpDangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, seed: Int = 73) {
+fun BumpDangerButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    seed: Int = 73,
+    textSize: androidx.compose.ui.unit.TextUnit? = null,
+) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
     Box(
@@ -271,7 +301,12 @@ fun BumpDangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = buttonText(), color = c.paper, maxLines = 1)
+        Text(
+            text,
+            style = if (textSize != null) buttonText().copy(fontSize = textSize, lineHeight = textSize * 1.2f) else buttonText(),
+            color = c.paper,
+            maxLines = 1,
+        )
     }
 }
 

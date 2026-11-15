@@ -45,6 +45,8 @@ fun BumpButton(
     trailingText: String? = null,
     /** Đang gửi: vòng xoay mực nhỏ thay cho chữ (mockup bump-man-thieu-3 "Đăng nhập lỗi") */
     loading: Boolean = false,
+    /** Lề trong 2 bên (mặc định 16dp). Nút hẹp cạnh nhau (hộp "Có phải quán này?") dùng lề nhỏ để chữ to vừa nút. */
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
@@ -56,7 +58,7 @@ fun BumpButton(
             .paperGrain(c.ink, seed = seed)
             .clickable(role = Role.Button, enabled = !loading, onClick = onClick)
             .handBorder(c.ink, shape, seed = seed)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
     if (loading) {

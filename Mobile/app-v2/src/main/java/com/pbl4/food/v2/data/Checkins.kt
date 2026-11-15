@@ -2,7 +2,6 @@ package com.pbl4.food.v2.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -109,7 +108,7 @@ class FakeCheckinRepo(private val now: () -> Long = System::currentTimeMillis) :
             .put("checkin_id", nextId++)
             .put("store_id", store.id)
             .put("first_time", first)
-            .put("created_at", Instant.ofEpochMilli(now()).toString())
+            .put("created_at", formatServerTime(now()))
         if (first) {
             done += store to JSONObject()
                 .put("store_id", store.id).put("store_name", store.name)
@@ -123,6 +122,11 @@ class FakeCheckinRepo(private val now: () -> Long = System::currentTimeMillis) :
 
     /** Tên quán giả (quán 12, 13 có thể chưa có ở server thật) */
     fun storeName(id: Long): String? = stores.firstOrNull { it.id == id }?.name
+
+    /** Tọa độ quán giả và vị trí giả của điện thoại (màn "Bạn đang ở xa quán" tính khoảng cách, nút "Chỉ đường"). */
+    fun storeLocation(id: Long): Pair<Double, Double>? = stores.firstOrNull { it.id == id }?.let { it.lat to it.lng }
+
+    fun phoneLocation(): Pair<Double, Double> = phoneLat to phoneLng
 
     override suspend fun nearby(latitude: Double?, longitude: Double?, foodId: Long, radiusM: Int): List<NearbyStoreHit> {
         val arr = JSONArray()

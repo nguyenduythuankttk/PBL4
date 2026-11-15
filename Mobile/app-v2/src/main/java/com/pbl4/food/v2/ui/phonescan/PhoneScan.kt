@@ -55,9 +55,44 @@ import com.pbl4.food.v2.ui.components.EmptyState
 import com.pbl4.food.v2.ui.components.ColorIcon
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.BumpScale
-import com.pbl4.food.v2.ui.scan.ScanScreen
-import com.pbl4.food.v2.ui.scan.ScanUiState
+import com.pbl4.food.v2.ui.checkin.LocationAskScreen
+import com.pbl4.food.v2.ui.components.BumpButton
+import com.pbl4.food.v2.ui.components.BumpHeader
+import com.pbl4.food.v2.ui.components.BumpOutlineButton
+import com.pbl4.food.v2.ui.components.FoodSticker
+import com.pbl4.food.v2.ui.components.HeaderAction
+import com.pbl4.food.v2.ui.components.ScanOverlay
+import com.pbl4.food.v2.ui.components.handBorder
+import com.pbl4.food.v2.ui.components.paperGrain
+import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.theme.BumpTheme
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.pbl4.food.v2.ui.scan.CameraChip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -82,6 +117,8 @@ data class PhoneScanUiState(
     val topConfidence: Float = 0f,
     val threshold: Float = 0.6f,
     val secondsLeft: Int? = null,
+    /** `timeout_s` của phiên (đồng hồ đếm ngược vẽ cung theo secondsLeft / timeoutS) */
+    val timeoutS: Int = 8,
     val errorRes: Int? = null,
     /** Đã chốt: lượt quét lưu ở server (`source: "Phone"`) */
     val scan: Scan? = null,
@@ -114,7 +151,7 @@ class PhoneScanViewModel : ViewModel() {
             } catch (e: Exception) {
                 _state.value = PhoneScanUiState(errorRes = ErrorMessages.of(e)); return@launch
             }
-            _state.update { it.copy(confirmFrames = session.confirmFrames, threshold = session.threshold, secondsLeft = session.timeoutS) }
+            _state.update { it.copy(confirmFrames = session.confirmFrames, threshold = session.threshold, secondsLeft = session.timeoutS, timeoutS = session.timeoutS) }
             val started = System.currentTimeMillis()
             val period = 1000L / session.fps.coerceIn(1, 10)
             while (isActive) {
@@ -184,9 +221,10 @@ class PhoneScanViewModel : ViewModel() {
 }
 
 /**
- * Màn "Quét món" bằng camera điện thoại: bố cục Trang 4 (khung ngắm, 5 ô xác nhận, thẻ camera, nút dừng) với hình camera
- * thật (CameraX). Bấm thẻ camera -> [onUseKiosk] (camera ESP32, Trang 4). Từ chối quyền camera -> màn giải thích + nút
- * mở Cài đặt, không crash. Chốt món -> [onResult]; hết giờ -> [onNotRecognized] (Trang 7).
+ * Màn "Quét món" bằng camera điện thoại (mockup bump-man-moi-1.png). Link "Dùng máy quét" -> [onUseKiosk] (camera ESP32,
+ * Trang 4). Từ chối quyền camera -> màn giải thích + nút mở Cài đặt, không crash. Chốt món -> [onResult]; hết giờ ->
+ * [onNotRecognized] (Trang 7). Bản API thật cần vị trí cho hộp "Có phải quán X?": chưa có quyền thì hiện màn
+ * "Cho SAN biết bạn đang ở đâu?" trước khi xin.
  */
 @Composable
 fun PhoneScanRoute(
@@ -203,10 +241,22 @@ fun PhoneScanRoute(
     var granted by remember { mutableStateOf(hasCamera(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
-    LaunchedEffect(Unit) {
+    // vị trí cho hộp "Có phải quán X?": chỉ bản API thật (bản giả coi như đứng tại quán 12). Chưa có quyền -> màn giải thích
+    // "Cho SAN biết bạn đang ở đâu?" (mockup bump-man-moi-2) trước, rồi mới xin quyền hệ thống; xong mới xin quyền camera.
+    var locationAsked by rememberSaveable { mutableStateOf(false) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationAsked = true }
+    val needLocationAsk = !AppGraph.fakeApi && !locationAsked && !LocationReader.hasPermission(context)
+    LaunchedEffect(needLocationAsk) {
+        if (needLocationAsk) return@LaunchedEffect
         if (!granted && !asked) ask.launch(Manifest.permission.CAMERA)
-        // vị trí cho hộp "Có phải quán X?" (đọc 1 lần; bản giả không cần)
         if (!AppGraph.fakeApi) LocationReader.current(context)?.let { vm.setLocation(it.latitude, it.longitude) }
+    }
+    if (needLocationAsk) {
+        LocationAskScreen(
+            onAllow = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+            onLater = { locationAsked = true },
+        )
+        return
     }
     LaunchedEffect(s.finished) { if (s.finished) s.scan?.let(onResult) }
     LaunchedEffect(s.status) {
@@ -223,25 +273,29 @@ fun PhoneScanRoute(
     PhoneScanScreen(
         s,
         onBack = onBack,
-        onTab = onTab,
         onUseKiosk = onUseKiosk,
         onToggle = { capture -> if (s.status == SessionStatus.Scanning) vm.stop() else vm.start(capture) },
         onStartAuto = { capture -> vm.start(capture) },
     )
-    if (s.ask.isNotEmpty()) StoreAskDialog(s.ask, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) })
+    if (s.ask.isNotEmpty()) StoreAskDialog(s.ask, s.scan?.results?.firstOrNull()?.name, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) })
     s.momentStore?.let { CheckinMoment(it, onDone = vm::momentDone) }
 }
 
+/**
+ * Mockup `bump-man-moi-1.png` màn 1 (đo 15/11, W = bề ngang màn): không thanh tab; khung ngắm 0,87W (4 góc vàng, ảnh
+ * camera thật); 5 chấm tròn 0,072W + đồng hồ đếm ngược 0,16W; câu "Giữ máy yên trên món ăn"; nút ngang kem "Dừng" 0,85W.
+ * Thêm link chữ "Dùng máy quét" (camera ESP32, Trang 4) vì mockup bỏ thẻ camera mà vẫn cần lối vào Trang 4.
+ */
 @Composable
 fun PhoneScanScreen(
     state: PhoneScanUiState,
     onBack: () -> Unit,
-    onTab: (BumpTab) -> Unit,
     onUseKiosk: () -> Unit,
     onToggle: (suspend () -> ByteArray?) -> Unit,
     onStartAuto: (suspend () -> ByteArray?) -> Unit = {},
     showCamera: Boolean = true,
 ) {
+    val c = BumpTheme.colors
     var capture by remember { mutableStateOf<(suspend () -> ByteArray?)?>(null) }
     var started by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(capture) {
@@ -249,26 +303,104 @@ fun PhoneScanScreen(
         val cap = capture
         if (cap != null && !started) { started = true; onStartAuto(cap) }
     }
-    val countdown = state.secondsLeft?.takeIf { state.status == SessionStatus.Scanning }?.let { stringResource(R.string.phone_scan_left, it) }
-    ScanScreen(
-        ScanUiState(
-            cameraName = stringResource(R.string.phone_scan_camera),
-            cameraOnline = true,
-            topLabel = state.topName?.takeIf { state.topConfidence >= state.threshold },
-            topConfidence = state.topConfidence,
-            confirmedFrames = state.streak,
-            totalFrames = state.confirmFrames,
-            scanning = state.status == SessionStatus.Scanning,
-        ),
-        onBack = onBack,
-        onNotifications = {},
-        onToggleScan = { capture?.let(onToggle) },
-        onPickCamera = onUseKiosk,
-        onSelectTab = onTab,
-        cameraImage = if (showCamera) ({ PhoneCamera(Modifier.fillMaxSize()) { capture = it } }) else null,
-        statusText = state.errorRes?.let { stringResource(it) } ?: countdown,
-        title = stringResource(R.string.phone_scan_title),
-    )
+    val scanning = state.status == SessionStatus.Scanning
+    Scaffold(
+        containerColor = c.indigo,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            BumpHeader(
+                title = stringResource(R.string.phone_scan_title),
+                start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
+                end = listOf(HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), {})),
+            )
+        },
+    ) { inner ->
+        BoxWithConstraints(Modifier.padding(inner).fillMaxSize().paperGrain(c.paper, alpha = 0.06f, seed = 131)) {
+            val w = maxWidth
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .navigationBarsPadding()
+                    .padding(vertical = w * 0.06f),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val frame = w * 0.87f
+                // Spec 1.19 (15/11 10:52): lối vào Trang 4 (ESP32) = thẻ camera kiểu "Camera 4 ●" của Trang 4, ngay dưới header
+                Row(Modifier.width(frame)) {
+                    CameraChip(stringResource(R.string.phone_scan_camera), online = true, onClick = onUseKiosk)
+                }
+                val cameraDescription = stringResource(R.string.cd_camera_view)
+                ScanOverlay(Modifier.size(frame).semantics { contentDescription = cameraDescription }) {
+                    if (showCamera) {
+                        PhoneCamera(Modifier.fillMaxSize()) { capture = it }
+                    } else {
+                        // màn debug tĩnh: nền xanh rêu + sticker món đang nhận diện (không bật camera)
+                        Box(Modifier.fillMaxSize().background(c.moss), contentAlignment = Alignment.Center) {
+                            state.topName?.let { FoodSticker(it, size = frame * 0.7f) }
+                        }
+                    }
+                }
+                Row(Modifier.width(frame), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    // đo 15/11: chấm mockup 0,065–0,072W (phần vàng), bước 0,12W
+                    RoundDots(state.streak.coerceIn(0, state.confirmFrames), state.confirmFrames, w * 0.078f, w * 0.042f)
+                    // đo 15/11: mặt đồng hồ mockup 0,155W = 0,869 bề ngang ảnh -> ảnh 0,18W
+                    Countdown(state.secondsLeft.takeIf { scanning }, state.timeoutS, w * 0.18f)
+                }
+                Text(
+                    state.errorRes?.let { stringResource(it) } ?: stringResource(R.string.phone_scan_hold),
+                    style = scaled(BumpScale.field(), FontWeight.Normal),
+                    color = c.paper,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = w * 0.08f),
+                )
+                if (scanning) BumpOutlineButton(stringResource(R.string.phone_scan_stop), { capture?.let(onToggle) }, Modifier.width(w * 0.85f))
+                else BumpButton(stringResource(R.string.phone_scan_again), { capture?.let(onToggle) }, Modifier.width(w * 0.85f))
+            }
+        }
+    }
+}
+
+/** 5 chấm tròn (mockup): đã đạt = vàng nghệ đặc viền mực, chưa = vòng kem rỗng. */
+@Composable
+private fun RoundDots(done: Int, total: Int, size: Dp, gap: Dp) {
+    val c = BumpTheme.colors
+    val description = stringResource(R.string.cd_confirmed_frames, done, total)
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        repeat(total) { i ->
+            Box(
+                Modifier
+                    .size(size)
+                    .then(if (i < done) Modifier.background(c.turmeric, CircleShape) else Modifier)
+                    .handBorder(if (i < done) c.ink else c.paper, CircleShape, seed = 171 + i, width = 2.dp, cornerJitter = 0.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Đồng hồ đếm ngược (mockup "5 s", spec 1.19): ảnh `ic_stopwatch_blank` (ic_stopwatch lượt C đã xoá kim, lòng kem,
+ * núm vàng nghệ) + số giây ở giữa mặt. [size] = bề ngang ảnh (168×192). Lòng mặt (trong vòng trong) chiếm
+ * x 0,143–0,845, y 0,250–0,875 của ảnh (đo bằng tools/cat_15-11/stopwatch_blank.py) -> chữ căn giữa vùng đó.
+ */
+@Composable
+private fun Countdown(secondsLeft: Int?, total: Int, size: Dp) {
+    val c = BumpTheme.colors
+    val left = secondsLeft ?: total
+    val description = stringResource(R.string.phone_scan_left, left)
+    val height = size * (192f / 168f)
+    Box(Modifier.size(size, height).semantics { contentDescription = description }) {
+        Image(painterResource(BumpIcons.StopwatchBlank), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().padding(start = size * 0.143f, top = height * 0.25f, end = size * 0.155f, bottom = height * 0.125f),
+            contentAlignment = Alignment.Center,
+        ) {
+            // đo 15/11: chữ "5 s" mockup cao 0,047W -> cỡ 0,066W (chữ số hẹp cao ≈ 0,72 cỡ chữ)
+            Text(stringResource(R.string.phone_scan_seconds, left), style = scaled(BumpScale.sp(0.066f, 20f, 28f), FontWeight.Bold), color = c.ink, maxLines = 1)
+        }
+    }
 }
 
 /** Hình camera sau của điện thoại (CameraX: Preview + ImageCapture), báo hàm chụp 1 khung JPEG qua [onReady]. */

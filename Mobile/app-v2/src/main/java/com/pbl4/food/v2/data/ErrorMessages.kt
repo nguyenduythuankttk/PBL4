@@ -21,6 +21,9 @@ object ErrorMessages {
         "device not found" to R.string.error_not_found,
         "store not found" to R.string.error_not_found,
         "email already in use" to R.string.error_email_in_use,
+        "phone already in use" to R.string.error_phone_in_use,
+        "email or phone already in use" to R.string.error_phone_in_use,
+        "image upload is not configured" to R.string.error_upload_unavailable,
         "invalid or expired otp" to R.string.error_otp_invalid,
         "otp requested too recently" to R.string.error_otp_too_soon,
         "password must be at most 72 bytes" to R.string.error_password_too_long,
@@ -30,6 +33,10 @@ object ErrorMessages {
         "invalid qr token" to R.string.error_qr_invalid,
         "scan session not found" to R.string.error_scan_session,
         "scan session finished" to R.string.error_scan_session,
+        // HOP-DONG-API-DAY-DU mục 3.2 (15/11): thiếu trường khi check-in
+        "location required" to R.string.error_location_required,
+        "qr_token required" to R.string.error_qr_invalid,
+        "scan_id required" to R.string.error_checkin_scan_missing,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

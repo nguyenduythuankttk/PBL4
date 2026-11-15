@@ -20,6 +20,10 @@ data class Scan(
     val threshold: Float,
     val framesConfirmed: Int?,
     val createdAtMillis: Long?,
+    /** "Device" (ESP32) / "Phone" (quét điện thoại) / "Upload"...; null = server cũ chưa trả */
+    val source: String? = null,
+    /** Món người dùng báo là đúng (POST /scans/:id/confirm), null = chưa báo */
+    val confirmedFoodId: Long? = null,
 )
 
 /** Món ăn (GET /foods/:id). API hiện chưa có thành phần, dị ứng, bản dịch (Cần backend). */
@@ -52,6 +56,8 @@ internal fun parseScan(o: JSONObject): Scan {
         threshold = o.optDouble("threshold", 0.6).toFloat(),
         framesConfirmed = if (o.isNull("frames_confirmed") || !o.has("frames_confirmed")) null else o.optInt("frames_confirmed"),
         createdAtMillis = o.stringOrNull("created_at")?.let { parseServerTime(it) },
+        source = o.stringOrNull("source")?.takeIf { it.isNotBlank() },
+        confirmedFoodId = if (o.isNull("confirmed_food_id") || !o.has("confirmed_food_id")) null else o.optLong("confirmed_food_id"),
     )
 }
 
@@ -83,6 +89,13 @@ fun parseServerTime(text: String): Long? = runCatching {
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         .parse(normalized)?.time
 }.getOrNull()
+
+/**
+ * Giờ [millis] dạng RFC 3339 UTC như server Go trả ("2026-11-15T10:58:09Z"), cho dữ liệu giả. Không dùng java.time.Instant
+ * (cần API 26, app chạy từ API 24: lint NewApi 15/11).
+ */
+fun formatServerTime(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(millis))
 
 /**
  * Quán (GET /stores, /stores/:id). [openTime], [closeTime] dạng "HH:mm" (pkg/clock của Go); [isOpen] server tính theo giờ

@@ -4,6 +4,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import com.pbl4.food.v2.ui.components.dialogBody
+import com.pbl4.food.v2.ui.components.dialogBodyLarge
+import com.pbl4.food.v2.ui.components.dialogTextSize
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -264,8 +267,8 @@ fun LanguageDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> U
         buttons = {
             listOf("vi", "en", "ja").forEach { code ->
                 val name = languageName(code)
-                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth(), trailingText = "✓")
-                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth(), weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold)
+                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth(), trailingText = "✓", textSize = dialogTextSize())
+                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth(), weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold, textSize = dialogTextSize())
             }
         },
     )
@@ -281,8 +284,9 @@ fun NewEmailDialog(busy: Boolean, errorRes: Int?, onSend: (String) -> Unit, onDi
         confirmText = stringResource(R.string.settings_send_code),
         onConfirm = { if (!busy) onSend(email) },
         dismissText = stringResource(R.string.common_cancel),
+        buttonTextSize = dialogTextSize(),
     ) {
-        Text(stringResource(R.string.settings_email_hint), style = dialogBody(), color = BumpTheme.colors.ink, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.settings_email_hint), style = dialogBodyLarge(), color = BumpTheme.colors.ink, textAlign = TextAlign.Center)
         BumpTextField(
             email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.settings_new_email),
             icon = BumpIcons.Mail, iconFill = MailCream, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -308,6 +312,7 @@ fun ChangePasswordDialog(errorRes: Int?, onSave: (String, String) -> Unit, onDis
         confirmText = stringResource(R.string.settings_save),
         onConfirm = { mismatch = next != repeat; if (!mismatch) onSave(current, next) },
         dismissText = stringResource(R.string.common_cancel),
+        buttonTextSize = dialogTextSize(),
     ) {
         val fields = listOf(
             Triple(current, R.string.settings_password_current) { v: String -> current = v },
@@ -342,6 +347,7 @@ fun RotateKeyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         confirmText = stringResource(R.string.settings_rotate_confirm),
         onConfirm = onConfirm,
         dismissText = stringResource(R.string.common_cancel),
+        buttonTextSize = dialogTextSize(),
         destructive = true,
         illustration = {
             Box(Modifier.size(w * 0.41f, w * 0.31f)) {
@@ -355,7 +361,7 @@ fun RotateKeyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             }
         },
     ) {
-        Text(stringResource(R.string.settings_rotate_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.settings_rotate_body), style = dialogBodyLarge(), color = c.ink, textAlign = TextAlign.Center)
     }
 }
 
@@ -372,6 +378,7 @@ fun NewKeyDialog(key: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
         confirmText = stringResource(R.string.settings_copy),
         onConfirm = onCopy,
         dismissText = stringResource(R.string.common_done),
+        buttonTextSize = dialogTextSize(),
     ) {
         Text(stringResource(R.string.settings_new_key_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
         SelectionContainer {
@@ -394,7 +401,7 @@ fun NewKeyDialog(key: String, onCopy: () -> Unit, onDismiss: () -> Unit) {
 /**
  * Đăng xuất: tranh vẫy tay, "Bạn sẽ cần đăng nhập lại.", nút viền đỏ gạch "Đăng xuất" ở trên, nút chính "Ở lại" ở dưới
  * (mockup bump-man-thieu-5.png: nút an toàn nổi bật hơn).
- * TODO(asset): tranh bàn tay vẫy chào vàng nắng (illus_hand_wave, chưa có) — tạm dùng ic_hand_phone lòng vàng nắng.
+ * Minh họa = `illus_hand_wave` (lượt E, bàn tay vàng nắng + 2 nét vẫy).
  */
 @Composable
 fun LogoutDialog(onLogout: () -> Unit, onDismiss: () -> Unit) {
@@ -403,13 +410,14 @@ fun LogoutDialog(onLogout: () -> Unit, onDismiss: () -> Unit) {
     BumpDialog(
         title = stringResource(R.string.settings_logout_confirm),
         onDismiss = onDismiss,
-        illustration = { ColorIcon(BumpIcons.HandPhone, w * 0.28f, fill = c.sun) }, // mockup bàn tay 0,28W
+        // mockup bàn tay 0,28W × 0,28W; tay lượt E thon hơn -> khớp chiều cao (rộng còn thiếu, xem khung-con-thieu.md)
+        illustration = { Image(painterResource(R.drawable.illus_hand_wave), null, Modifier.height(w * 0.30f)) },
         buttons = {
-            BumpOutlineButton(stringResource(R.string.settings_logout), onLogout, Modifier.fillMaxWidth(), color = c.brick)
-            BumpButton(stringResource(R.string.settings_stay), onDismiss, Modifier.fillMaxWidth())
+            BumpOutlineButton(stringResource(R.string.settings_logout), onLogout, Modifier.fillMaxWidth(), color = c.brick, textSize = dialogTextSize())
+            BumpButton(stringResource(R.string.settings_stay), onDismiss, Modifier.fillMaxWidth(), textSize = dialogTextSize())
         },
     ) {
-        Text(stringResource(R.string.settings_logout_body), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.settings_logout_body), style = dialogBodyLarge(), color = c.ink, textAlign = TextAlign.Center)
     }
 }
 

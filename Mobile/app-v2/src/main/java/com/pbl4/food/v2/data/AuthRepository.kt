@@ -1,11 +1,16 @@
 package com.pbl4.food.v2.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Đăng nhập email + mật khẩu (POST /auth/login), lưu token mã hóa, tự gia hạn (POST /auth/refresh) khi gặp 401.
@@ -57,6 +62,50 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
         val old = tokens.value
         clear()
         if (old != null) runCatching { http.call("POST", "/auth/logout", JSONObject().put("refresh_token", old.refresh)) }
+    }
+
+    /** Xoá phiên trên máy, KHÔNG gọi server (vd vừa xoá tài khoản: refresh token đã vô hiệu cùng tài khoản). */
+    fun forgetSession() = clear()
+
+    /**
+     * Gửi 1 ảnh JPEG dạng multipart (trường "image", như app cũ và web) tới API cần đăng nhập: POST /uploads (trả {url}),
+     * PUT /users/me/avatar (trả hồ sơ). 401 thì gọi nhẹ GET /users/me để [authed] tự gia hạn token rồi thử lại 1 lần.
+     */
+    suspend fun authedUpload(method: String, path: String, jpeg: ByteArray): JSONObject {
+        val token = tokens.value?.access ?: throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
+        return try {
+            multipartJpeg(method, path, jpeg, token)
+        } catch (e: ApiException) {
+            if (e.status != 401) throw e
+            authed("GET", "/users/me")
+            multipartJpeg(method, path, jpeg, tokens.value?.access ?: throw e)
+        }
+    }
+
+    private suspend fun multipartJpeg(method: String, path: String, jpeg: ByteArray, token: String): JSONObject = withContext(Dispatchers.IO) {
+        val boundary = "bump" + System.currentTimeMillis()
+        val conn = URL("${AppGraph.apiUrl}/api/v1$path").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 30_000
+            conn.doOutput = true
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            conn.outputStream.use { out ->
+                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"image\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
+                out.write(jpeg)
+                out.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val code = conn.responseCode
+            val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code >= 400) throw ApiException(code, runCatching { JSONObject(text).optString("error") }.getOrDefault(""))
+            JSONObject(text)
+        } catch (e: IOException) {
+            throw ApiException(0, HttpClient.NETWORK)
+        } finally {
+            conn.disconnect()
+        }
     }
 
     /** Gọi API cần đăng nhập; 401 thì gia hạn 1 lần rồi thử lại. */

@@ -26,4 +26,13 @@
     <string name="cd_stat_tried">Đã thử %1$d món</string>
     <string name="cd_stat_stores">%1$d quán yêu thích</string>
     <string name="cd_stat_posts">%1$d bài đã đăng</string>
+    <!-- 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) -->
+    <string name="profile_edit_title">Sửa hồ sơ</string>
+    <string name="profile_phone_hint">0901 234 567</string>
+    <string name="profile_delete">Xoá tài khoản</string>
+    <string name="profile_delete_title">Xoá tài khoản?</string>
+    <string name="profile_delete_body">Bạn sẽ bị đăng xuất và không thể dùng lại tài khoản này.</string>
+    <string name="profile_delete_confirm">Xoá</string>
+    <string name="account_deleted">Đã xoá tài khoản.</string>
+    <string name="cd_change_avatar">Đổi ảnh đại diện</string>
 </resources>

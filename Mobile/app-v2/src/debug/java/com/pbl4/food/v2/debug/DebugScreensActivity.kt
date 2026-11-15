@@ -154,7 +154,6 @@ class DebugScreensActivity : ComponentActivity() {
                             onBack = { screen = "scan" },
                             onNotifications = {},
                             onRescan = { screen = "scan" },
-                            onFixDish = {},
                             hasNewNotification = true,
                         )
                     }
@@ -195,9 +194,38 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     // Trang 9: tim / ruy băng chỉ đổi icon tại chỗ; bấm sticker món -> Trang 6
-                    "store-card", "store-card-long" -> {
+                    // 4b: Sửa hồ sơ + hộp Xoá tài khoản
+                    "profile-edit", "dlg-delete-account" -> {
+                        com.pbl4.food.v2.ui.profile.ProfileEditScreen(
+                            com.pbl4.food.v2.ui.profile.PreviewProfileEdit, onBack = { screen = "profile" }, onName = {}, onPhone = {},
+                            onPickAvatar = {}, onSave = {}, onDelete = { screen = "dlg-delete-account" },
+                        )
+                        if (screen == "dlg-delete-account") com.pbl4.food.v2.ui.profile.DeleteAccountDialog(false, onConfirm = {}, onDismiss = { screen = "profile-edit" })
+                    }
+                    // 4a: Trang 5 có link "Không phải món này?" + hộp chọn 3 món đoán tiếp theo
+                    "wrong-dish", "wrong-dish-link" -> {
+                        var pick by androidx.compose.runtime.remember { mutableStateOf<Long?>(2L) }
+                        val st = com.pbl4.food.v2.ui.result.ResultUiState(
+                            1, listOf(
+                                com.pbl4.food.v2.ui.components.Candidate("Bún bò Huế", 0.87f, 1), com.pbl4.food.v2.ui.components.Candidate("Bún mắm", 0.07f, 2),
+                                com.pbl4.food.v2.ui.components.Candidate("Bún riêu", 0.03f, 3), com.pbl4.food.v2.ui.components.Candidate("Phở", 0.02f, 4),
+                                com.pbl4.food.v2.ui.components.Candidate("Mì Quảng", 0.01f, 5),
+                            ),
+                        )
+                        com.pbl4.food.v2.ui.result.ResultScreen(st, onBack = {}, onDetails = {}, onShowStores = {}, onNotifications = {}, onSelectTab = debugTab, onWrongDish = { screen = "wrong-dish" })
+                        if (screen == "wrong-dish") com.pbl4.food.v2.ui.result.WrongDishDialog(
+                            st.results.drop(1).take(3), pick, sending = false, errorRes = null,
+                            onSelect = { pick = it }, onSubmit = { screen = "wrong-dish-link" }, onDismiss = { screen = "wrong-dish-link" },
+                        )
+                    }
+                    "store-card", "store-card-long", "store-card-soldout" -> {
                         BackHandler { screen = "stores" }
-                        val base = if (screen == "store-card-long") PreviewStoreCardLong else PreviewStoreCard
+                        val base = when (screen) {
+                            "store-card-long" -> PreviewStoreCardLong
+                            // 4d: món giữa hết mọi size -> sticker mờ + "Tạm hết"
+                            "store-card-soldout" -> PreviewStoreCard.copy(dishes = PreviewStoreCard.dishes.mapIndexed { i, d -> d.copy(available = i != 1) })
+                            else -> PreviewStoreCard
+                        }
                         StoreCardScreen(
                             base.copy(isFavorite = favorite || base.isFavorite, isCollected = collected || base.isCollected),
                             onBack = { screen = "stores" },
@@ -235,6 +263,7 @@ class DebugScreensActivity : ComponentActivity() {
                     "profile" -> ProfileScreen(
                         PreviewProfile.copy(tab = profileTab), onMenu = { screen = "settings" }, onSettings = { screen = "settings" }, onTab = { profileTab = it },
                         onPost = { screen = "post" }, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
+                        onEditProfile = { screen = "profile-edit" },
                     )
                     "community" -> CommunityScreen(PreviewFeed, false, null, onMenu = { screen = "settings" }, onCreate = {}, onOpen = { screen = "post" }, onReact = { _, _ -> }, onSelectTab = debugTab)
                     "post" -> {
@@ -254,6 +283,8 @@ class DebugScreensActivity : ComponentActivity() {
                         onPost = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
                     )
                     "search-none" -> SearchScreen(SearchUiState("phở cuốn chiên", searched = true), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
+                    // 4d: ô tìm trống + chip "Gần đây"
+                    "search-recent" -> SearchScreen(SearchUiState("", recent = listOf("bún bò", "phở", "mì quảng", "bánh xèo", "cao lầu")), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
                     "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = {})
                     "login-error" -> LoginScreen(
                         LoginUiState(busy = true, errorRes = com.pbl4.food.v2.R.string.error_invalid_login), "", { _, _ -> },
@@ -290,23 +321,34 @@ class DebugScreensActivity : ComponentActivity() {
                                 status = if (screen == "phone-mid") com.pbl4.food.v2.data.SessionStatus.Scanning else com.pbl4.food.v2.data.SessionStatus.Confirmed,
                                 streak = if (screen == "phone-mid") 3 else 5, topName = "Mì Quảng", topConfidence = if (screen == "phone-mid") 0.86f else 0.93f, secondsLeft = 6,
                             ),
-                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
+                            onBack = { screen = "home" }, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
                         )
+                        // dữ liệu như mockup bump-man-moi-1 (màn 2: bún bò, 1 quán; màn 3: 3 quán)
                         if (screen != "phone-mid") com.pbl4.food.v2.ui.checkin.StoreAskDialog(
                             if (screen == "phone-ask") listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35))
-                            else listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35), com.pbl4.food.v2.data.NearbyStoreHit(14, "Mì Quảng bà Mua", 80)),
+                            else listOf(
+                                com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35),
+                                com.pbl4.food.v2.data.NearbyStoreHit(14, "Bún bò O Xuân", 60),
+                                com.pbl4.food.v2.data.NearbyStoreHit(13, "Quán Huế Xưa", 90),
+                            ),
+                            "Bún bò Huế",
                             onPick = { screen = "checkin-moment" }, onDismiss = { screen = "result" },
                         )
                     }
                     "checkin-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" }, autoCloseMs = 0)
                     "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {})
-                    "qr-checkin", "qr-far" -> QrScreen(
-                        QrUiState(resultName = "Bún bò mụ Rơi", noteRes = if (screen == "qr-checkin") com.pbl4.food.v2.R.string.checkin_already else com.pbl4.food.v2.R.string.error_too_far),
-                        onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" },
+                    // mockup bump-man-moi-2: "Đã check-in rồi" (Trang 9 + dấu ĐÃ ĐẾN + thông báo), "Quá xa quán", "Xin quyền vị trí"
+                    "qr-checkin" -> StoreCardScreen(
+                        PreviewStoreCard.copy(visited = true, notice = androidx.compose.ui.res.stringResource(com.pbl4.food.v2.R.string.checkin_already)),
+                        onBack = { screen = "stores" }, onToggleFavorite = {}, onDirections = {}, onToggleCollect = {}, onDish = { screen = "detail" },
                     )
+                    "qr-far" -> com.pbl4.food.v2.ui.checkin.TooFarScreen(1200, onBack = { screen = "qr" }, onDirections = {}, onLater = { screen = "qr" })
+                    "location-ask" -> com.pbl4.food.v2.ui.checkin.LocationAskScreen(onAllow = { screen = "qr" }, onLater = { screen = "qr" })
                     "qr-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" })
                     // QR thật (máy quét Google + QrViewModel + FakeCheckinRepo), không cần đăng nhập/server: quét san://store/12?t=k3J9xP
-                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(onBack = { screen = "search" }, onStore = { screen = "store-card" }, onCamera = { screen = "scan" })
+                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(
+                        onBack = { screen = "search" }, onStore = { _, already -> screen = if (already) "qr-checkin" else "store-card" }, onCamera = { screen = "scan" },
+                    )
                     else -> ResultScreen(
                         PreviewResult,
                         onBack = {},

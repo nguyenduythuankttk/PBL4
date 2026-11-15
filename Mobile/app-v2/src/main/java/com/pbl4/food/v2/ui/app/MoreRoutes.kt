@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +63,8 @@ import com.pbl4.food.v2.ui.profile.ProfileUiState
 import com.pbl4.food.v2.ui.profile.SavedItem
 import com.pbl4.food.v2.ui.qr.QrScreen
 import com.pbl4.food.v2.ui.qr.QrTarget
+import com.pbl4.food.v2.ui.qr.parseQr
+import android.Manifest
 import com.pbl4.food.v2.ui.regions.RegionsScreen
 import com.pbl4.food.v2.ui.search.SearchFood
 import com.pbl4.food.v2.ui.search.SearchScreen
@@ -162,6 +165,7 @@ fun ProfileRoute(
     onPost: (String) -> Unit,
     onFood: (Long) -> Unit,
     onStore: (Long) -> Unit,
+    onEditProfile: () -> Unit = {},
 ) {
     val vm: ProfileViewModel = viewModel()
     LaunchedEffect(Unit) { vm.load() }
@@ -190,7 +194,7 @@ fun ProfileRoute(
             ProfileScreen(
                 ui, onMenu = onMenu, onSettings = onSettings, onTab = vm::setTab,
                 onPost = { onPost(it.id) }, onFood = onFood, onStore = onStore,
-                onScan = { it.foodId?.let(onFood) }, onSelectTab = onTab,
+                onScan = { it.foodId?.let(onFood) }, onSelectTab = onTab, onEditProfile = onEditProfile,
             )
         }
     }
@@ -231,17 +235,64 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
     )
 }
 
-/** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ 1600px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn kích thước). */
-private suspend fun readJpeg(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+// ======================= 4b Sửa hồ sơ (mockup bump-man-g-1 / g-2) =======================
+
+@Composable
+fun ProfileEditRoute(onBack: () -> Unit) {
+    val vm: ProfileEditViewModel = viewModel()
+    LaunchedEffect(Unit) { vm.load() }
+    val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { readJpeg(context, uri, maxSide = 1024)?.let(vm::uploadAvatar) }
+    }
+    LaunchedEffect(s.messageRes) {
+        val res = s.messageRes ?: return@LaunchedEffect
+        toast(context, res)
+        vm.consumeMessage()
+        if (res == R.string.profile_saved) onBack()
+    }
+    LaunchedEffect(s.errorRes) { s.errorRes?.let { toast(context, it) } }
+    val title = stringResource(R.string.profile_edit_title)
+    val focus = LocalFocusManager.current
+    if (s.loading) {
+        StatusScreen(title, null, loading = true, onBack = onBack)
+        return
+    }
+    BackHandler(enabled = asking) { asking = false }
+    com.pbl4.food.v2.ui.profile.ProfileEditScreen(
+        com.pbl4.food.v2.ui.profile.ProfileEditUiState(s.name, s.phone, s.avatarUrl, s.saving, s.uploading, s.nameError, s.phoneError),
+        onBack = onBack,
+        onName = vm::setName,
+        onPhone = vm::setPhone,
+        onPickAvatar = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onSave = { focus.clearFocus(); vm.save() },
+        // bỏ focus trước khi mở hộp: không thì đóng hộp xong ô đang nhập lấy lại focus và bàn phím tự bật lên
+        onDelete = { focus.clearFocus(); asking = true },
+    )
+    if (asking) {
+        com.pbl4.food.v2.ui.profile.DeleteAccountDialog(
+            deleting = s.deleting,
+            // xoá xong phiên mất -> app tự về màn chào (BumpAppRoot thấy session = null)
+            onConfirm = { vm.deleteAccount { toast(context, R.string.account_deleted) } },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+/** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ [maxSide] px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn 5MB). */
+private suspend fun readJpeg(context: Context, uri: Uri, maxSide: Int = 1600): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val bmp = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return@runCatching null
-        val scale = 1600f / maxOf(bmp.width, bmp.height)
+        val scale = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
         val sized = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
         ByteArrayOutputStream().also { sized.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }.getOrNull()
@@ -338,7 +389,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
 fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> Unit, onStore: (Long) -> Unit, onScanQr: () -> Unit) {
     val vm: SearchViewModel = viewModel()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.locate(context) }
+    LaunchedEffect(Unit) { vm.locate(context); vm.loadRecent() }
     val s by vm.state.collectAsStateWithLifecycle()
     val mFormat = stringResource(R.string.stores_distance_m)
     val kmFormat = stringResource(R.string.stores_distance_km)
@@ -354,15 +405,18 @@ fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> 
             loading = s.loading,
             errorRes = s.errorRes,
             searched = s.searched,
+            recent = s.recent,
         ),
         onBack = onBack,
         onQuery = vm::setQuery,
         onToggleFoods = vm::toggleFoods,
         onToggleStores = vm::toggleStores,
-        onFood = { onFood(it.id) },
-        onStore = { onStore(it.id) },
+        // bấm kết quả mới ghi từ khoá vào lịch sử (chip "Gần đây")
+        onFood = { vm.remember(); onFood(it.id) },
+        onStore = { vm.remember(); onStore(it.id) },
         onScanQr = onScanQr,
         onSelectTab = onTab,
+        onClearRecent = vm::clearRecent,
     )
 }
 
@@ -370,23 +424,39 @@ private fun roundTo10(m: Int) = ((m + 5) / 10) * 10
 
 // ======================= Trang 17 Quét mã =======================
 
+/**
+ * Trang 17 + các nhánh check-in QR (spec 1.18, mockup bump-man-moi-2): lần đầu -> khoảnh khắc rồi Trang 9; đã check-in
+ * -> Trang 9 có dấu "ĐÃ ĐẾN" + thông báo ([onStore] cờ thứ 2 = true); ở xa -> màn "Bạn đang ở xa quán".
+ * Bản API thật chưa có quyền vị trí: màn "Cho SAN biết bạn đang ở đâu?" trước khi xin (bản giả không cần vị trí).
+ */
 @Composable
-fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
+fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var locationAsked by rememberSaveable { mutableStateOf(false) }
+    var pendingRaw by rememberSaveable { mutableStateOf<String?>(null) }
+    val submit: (String) -> Unit = { raw ->
+        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
+        scope.launch {
+            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
+            vm.onScanned(raw, loc?.latitude, loc?.longitude)
+        }
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        locationAsked = true
+        pendingRaw?.let { pendingRaw = null; submit(it) }
+    }
     val startScan: () -> Unit = {
             // Google code scanner (người dùng chốt 13/11): không cần quyền camera, giao diện quét của Google
             val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
             GmsBarcodeScanning.getClient(context, options).startScan()
                 .addOnSuccessListener { code ->
                     code.rawValue?.let { raw ->
-                        // check-in cần vị trí (server kiểm ≤ 100 m); bản giả không cần
-                        scope.launch {
-                            val loc = if (AppGraph.fakeApi) null else com.pbl4.food.v2.data.LocationReader.current(context)
-                            vm.onScanned(raw, loc?.latitude, loc?.longitude)
-                        }
+                        val needAsk = !AppGraph.fakeApi && !locationAsked && parseQr(raw) is QrTarget.StoreCheckin &&
+                            !com.pbl4.food.v2.data.LocationReader.hasPermission(context)
+                        if (needAsk) pendingRaw = raw else submit(raw)
                     }
                 }
                 .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
@@ -395,24 +465,44 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long) -> Unit, onCamera: () -> Unit) {
     // vào màn là mở máy quét ngay (mockup không có nút "Quét"); xoay màn không mở lại
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (!opened) { opened = true; startScan() } }
-    QrScreen(
-        s,
-        onBack = onBack,
-        onScan = startScan,
-        onOpenResult = {
-            when (val t = vm.target) {
-                is QrTarget.Store -> onStore(t.id)
-                is QrTarget.StoreCheckin -> onStore(t.id)
-                is QrTarget.DeviceJoin -> onCamera()
-                null -> Unit
-            }
-        },
-    )
+    LaunchedEffect(s.alreadyStore) { s.alreadyStore?.let { vm.consumeAlready(); onStore(it, true) } }
+
+    val far = s.tooFar
+    when {
+        pendingRaw != null -> com.pbl4.food.v2.ui.checkin.LocationAskScreen(
+            onAllow = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+            onLater = { locationAsked = true; pendingRaw?.let { pendingRaw = null; submit(it) } },
+        )
+        far != null -> {
+            BackHandler(onBack = vm::tooFarDone)
+            com.pbl4.food.v2.ui.checkin.TooFarScreen(
+                far.distanceM,
+                onBack = vm::tooFarDone,
+                onDirections = {
+                    if (far.latitude != null && far.longitude != null) openDirections(context, far.latitude, far.longitude, far.name)
+                },
+                onLater = vm::tooFarDone,
+            )
+        }
+        else -> QrScreen(
+            s,
+            onBack = onBack,
+            onScan = startScan,
+            onOpenResult = {
+                when (val t = vm.target) {
+                    is QrTarget.Store -> onStore(t.id, false)
+                    is QrTarget.StoreCheckin -> onStore(t.id, false)
+                    is QrTarget.DeviceJoin -> onCamera()
+                    null -> Unit
+                }
+            },
+        )
+    }
     // check-in lần đầu: khoảnh khắc đóng dấu, xong mở luôn Trang 9 (spec 1.18)
     s.momentStore?.let { name ->
         com.pbl4.food.v2.ui.checkin.CheckinMoment(name, onDone = {
             vm.momentDone()
-            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id) }
+            (vm.target as? QrTarget.StoreCheckin)?.let { onStore(it.id, false) }
         })
     }
 }

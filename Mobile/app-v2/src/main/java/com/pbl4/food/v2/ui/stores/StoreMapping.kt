@@ -59,7 +59,9 @@ internal fun buildStoreCard(store: Store, menu: List<MenuItem>, isFavorite: Bool
         rating = store.rating,
         ratingCount = store.ratingCount,
         imageUrl = store.imageUrls.firstOrNull(),
-        dishes = menu.sortedByDescending { it.isAvailable }.distinctBy { it.foodId }.take(3).map { StoreDish(it.foodId, it.foodName) },
+        // menu có 1 dòng / size: món còn ít nhất 1 size đang bán thì coi là còn
+        dishes = menu.sortedByDescending { it.isAvailable }.distinctBy { it.foodId }.take(3)
+            .map { d -> StoreDish(d.foodId, d.foodName, available = menu.any { it.foodId == d.foodId && it.isAvailable }) },
         isFavorite = isFavorite,
         isCollected = isCollected,
     )

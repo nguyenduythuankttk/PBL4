@@ -67,11 +67,13 @@ sealed interface Route {
     /** Trang 8. [foodId] khác null: chỉ quán có món này (từ "Tìm quán" / "Quán gần"). */
     data class Stores(val foodId: Long?, val foodName: String?) : Route
     /** Trang 9 */
-    data class StoreCard(val storeId: Long) : Route
+    data class StoreCard(val storeId: Long, val alreadyCheckedIn: Boolean = false) : Route
     /** Trang 10 (tab la bàn) */
     data object Regions : Route
     /** Trang 11 (tab người) */
     data object Profile : Route
+    /** Sửa hồ sơ (4b, mockup bump-man-g-1 màn phải) */
+    data object ProfileEdit : Route
     /** Trang 12 (tab chat) */
     data object Community : Route
     data class PostDetail(val postId: String) : Route
@@ -142,6 +144,17 @@ fun BumpAppRoot() {
 
         is Route.Result -> {
             val scan = route.scan
+            // 4a báo sai món: không đóng dấu, không hỏi quán (spec 1.19)
+            val fixVm: WrongDishViewModel = viewModel(key = "wrong-dish-${scan.id}")
+            val fix by fixVm.state.collectAsStateWithLifecycle()
+            var asking by rememberSaveable(scan.id) { mutableStateOf(false) }
+            val context = LocalContext.current
+            LaunchedEffect(fix.done) {
+                if (fix.done && asking) {
+                    toast(context, R.string.wrong_dish_thanks)
+                    asking = false
+                }
+            }
             ResultScreen(
                 ResultUiState(scan.id, scan.results),
                 onBack = ::pop,
@@ -149,7 +162,14 @@ fun BumpAppRoot() {
                 onShowStores = { scan.results.firstOrNull()?.let { push(Route.Stores(it.foodId, it.name)) } },
                 onNotifications = {},
                 onSelectTab = onTab,
+                onWrongDish = { fixVm.open(scan); asking = true },
             )
+            if (asking) {
+                com.pbl4.food.v2.ui.result.WrongDishDialog(
+                    fix.guesses, fix.selected, fix.sending, fix.errorRes,
+                    onSelect = fixVm::select, onSubmit = fixVm::submit, onDismiss = { asking = false },
+                )
+            }
         }
 
         is Route.Unknown -> {
@@ -159,7 +179,6 @@ fun BumpAppRoot() {
                 onBack = ::pop,
                 onNotifications = {},
                 onRescan = ::pop, // về Trang 4, chờ lần chốt tiếp theo
-                onFixDish = {}, // hộp chọn đúng món: chờ mockup (spec 1.13)
             )
         }
 
@@ -177,7 +196,7 @@ fun BumpAppRoot() {
             onStore = { push(Route.StoreCard(it)) },
         )
 
-        is Route.StoreCard -> StoreCardRoute(route.storeId, onBack = ::pop, onDish = { push(Route.Detail(it)) })
+        is Route.StoreCard -> StoreCardRoute(route.storeId, onBack = ::pop, onDish = { push(Route.Detail(it)) }, alreadyCheckedIn = route.alreadyCheckedIn)
 
         Route.Home -> HomeScreen(
             PreviewHome, // TODO(map): dữ liệu giả, chưa có API quán / check-in / Vietmap
@@ -200,7 +219,10 @@ fun BumpAppRoot() {
             onPost = { push(Route.PostDetail(it)) },
             onFood = { push(Route.Detail(it)) },
             onStore = { push(Route.StoreCard(it)) },
+            onEditProfile = { push(Route.ProfileEdit) },
         )
+
+        Route.ProfileEdit -> ProfileEditRoute(onBack = ::pop)
 
         Route.Community -> CommunityRoute(onMenu = openMenu, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
 
@@ -216,7 +238,7 @@ fun BumpAppRoot() {
             onScanQr = { push(Route.Qr) },
         )
 
-        Route.Qr -> QrRoute(onBack = ::pop, onStore = { push(Route.StoreCard(it)) }, onCamera = { push(Route.Scan) })
+        Route.Qr -> QrRoute(onBack = ::pop, onStore = { id, already -> push(Route.StoreCard(id, already)) }, onCamera = { push(Route.Scan) })
 
         // Cần backend: chưa có API thông báo -> danh sách rỗng (màn trống)
         Route.Notifications -> NotificationsScreen(NotificationsUiState(), onMenu = openMenu, onOpen = {}, onSelectTab = onTab)
@@ -361,18 +383,23 @@ private fun StoresRoute(route: Route.Stores, onBack: () -> Unit, onTab: (BumpTab
  * "Chỉ đường": mở ứng dụng bản đồ trên máy (geo:), máy không có thì mở Google Maps trên trình duyệt.
  */
 @Composable
-private fun StoreCardRoute(storeId: Long, onBack: () -> Unit, onDish: (Long) -> Unit) {
+private fun StoreCardRoute(storeId: Long, onBack: () -> Unit, onDish: (Long) -> Unit, alreadyCheckedIn: Boolean = false) {
     val vm: StoreCardViewModel = viewModel(key = "store-$storeId")
     LaunchedEffect(storeId) { vm.load(storeId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var collected by rememberSaveable(storeId) { mutableStateOf(false) }
+    // vừa quét QR quán đã check-in trước đó (mockup bump-man-moi-2 màn 2): dấu "ĐÃ ĐẾN" + thông báo đáy ≈ 4 giây
+    var showNotice by rememberSaveable(storeId) { mutableStateOf(alreadyCheckedIn) }
+    LaunchedEffect(showNotice) { if (showNotice) { kotlinx.coroutines.delay(4_000); showNotice = false } }
+    val notice = stringResource(R.string.checkin_already)
     val hoursFormat = stringResource(R.string.store_hours)
     val title = stringResource(R.string.stores_title)
     val store = state.store
     when {
         store != null -> StoreCardScreen(
-            buildStoreCard(store, state.menu, state.isFavorite, collected) { open, close -> String.format(hoursFormat, open, close) },
+            buildStoreCard(store, state.menu, state.isFavorite, collected) { open, close -> String.format(hoursFormat, open, close) }
+                .copy(visited = state.visited || alreadyCheckedIn, notice = notice.takeIf { showNotice }),
             onBack = onBack,
             onToggleFavorite = vm::toggleFavorite,
             onDirections = { openDirections(context, store) },
@@ -384,12 +411,15 @@ private fun StoreCardRoute(storeId: Long, onBack: () -> Unit, onDish: (Long) -> 
     }
 }
 
-private fun openDirections(context: Context, store: Store) {
-    val geo = Uri.parse("geo:${store.latitude},${store.longitude}?q=${store.latitude},${store.longitude}(${Uri.encode(store.name)})")
+private fun openDirections(context: Context, store: Store) = openDirections(context, store.latitude, store.longitude, store.name)
+
+/** Mở ứng dụng bản đồ trên máy (geo:), không có thì Google Maps trên trình duyệt. Dùng cả ở màn "Bạn đang ở xa quán". */
+internal fun openDirections(context: Context, latitude: Double, longitude: Double, name: String) {
+    val geo = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(name)})")
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, geo))
     } catch (_: ActivityNotFoundException) {
-        val web = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${store.latitude},${store.longitude}")
+        val web = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude")
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, web)) }
     }
 }

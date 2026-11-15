@@ -3,7 +3,8 @@ package com.pbl4.food.v2.ui.common
 import androidx.compose.ui.text.font.FontWeight
 import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.components.EmptyState
-import com.pbl4.food.v2.ui.components.ColorIcon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
 import com.pbl4.food.v2.ui.components.BumpScale
 import androidx.compose.foundation.layout.Box
 import com.pbl4.food.v2.ui.components.BumpIcons
@@ -41,7 +42,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
  * PROMPT-GEMINI-MAN-THIEU.md): header 3 khối như màn gốc (☰ nếu có [onMenu], không thì ←), thanh dưới nếu có [selectedTab].
  * - [loading] = true: nền giấy kem, vòng xoay vàng nghệ + "Đang tải…".
  * - Lỗi: nền chàm, minh họa (khi có [onRetry]: lỗi tải / mạng), câu chữ kem 0,075W, nút "Thử lại" rộng 0,82W.
- * TODO(asset): tranh phích cắm bị rút + vệt sơn đỏ gạch (illus_plug_unplugged, chưa có) — tạm ic_warning lòng đỏ gạch nét kem.
+ * Minh họa lỗi = `illus_plug_unplugged` (lượt E: phích buồn + ổ cắm, không vệt sơn đỏ theo ý người dùng 14/11 21:14).
  */
 @Composable
 fun StatusScreen(
@@ -93,10 +94,22 @@ fun StatusScreen(
                     text = message.orEmpty(),
                     textColor = c.paper,
                     picture = if (onRetry != null) {
-                        { ColorIcon(BumpIcons.Warning, w * 0.36f, fill = c.brick, stroke = c.paper) }
+                        {
+                            // ảnh nodpi: chỉ đặt width thì cao bị giữ ở cỡ gốc (441 px) -> phải có aspectRatio mới phóng đủ rộng
+                            val plug = androidx.compose.ui.res.painterResource(R.drawable.illus_plug_unplugged)
+                            androidx.compose.foundation.Image(
+                                plug, contentDescription = null,
+                                // mockup (phích + vệt sơn) 0,90W; hình mới không vệt sơn
+                                modifier = Modifier.width(w * 0.9f).aspectRatio(plug.intrinsicSize.width / plug.intrinsicSize.height),
+                            )
+                        }
                     } else null,
                     buttonText = onRetry?.let { stringResource(R.string.common_retry) },
                     onButton = { onRetry?.invoke() },
+                    // đo 15/11 (mockup bump-man-thieu-3 "Lỗi kết nối"): chữ hoa câu 0,071W, nút "Thử lại" 0,067W;
+                    // thang 0,075W / 0,072W ra 0,054W / 0,051W (−24%) -> cỡ 0,099W / 0,094W
+                    textSize = if (onRetry != null) BumpScale.sp(0.099f, 30f, 40f) else null,
+                    buttonTextSize = if (onRetry != null) BumpScale.sp(0.094f, 30f, 38f) else null,
                 )
             }
         }

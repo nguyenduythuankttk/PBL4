@@ -32,6 +32,7 @@ import com.pbl4.food.v2.data.AppGraph
 import com.pbl4.food.v2.data.ErrorMessages
 import com.pbl4.food.v2.ui.auth.AuthScaffold
 import com.pbl4.food.v2.ui.auth.ErrorLine
+import com.pbl4.food.v2.ui.auth.looksLikeEmail
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpLogo
 import com.pbl4.food.v2.ui.components.BumpOutlineButton
@@ -54,6 +55,10 @@ class LoginViewModel : ViewModel() {
         if (_state.value.busy) return
         if (email.isBlank() || password.isBlank()) {
             _state.value = LoginUiState(errorRes = R.string.login_missing)
+            return
+        }
+        if (!looksLikeEmail(email)) {
+            _state.value = LoginUiState(errorRes = R.string.register_email_invalid)
             return
         }
         _state.value = LoginUiState(busy = true)

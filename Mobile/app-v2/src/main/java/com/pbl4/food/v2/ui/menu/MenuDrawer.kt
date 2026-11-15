@@ -62,7 +62,7 @@ enum class MenuItem(val label: Int) {
  * Menu ☰ (mockup bump-man-thieu-1.png màn giữa): ngăn kéo trượt từ trái rộng 0,8W, nền giấy kem viền mực; phần màn
  * còn lại phủ lớp chàm mờ, bấm vào để đóng. Đầu ngăn kéo: logo S + chữ "SAN" đậm. 6 dòng icon + chữ; dòng đang mở
  * nền vàng nắng viền mực. Vẽ đè lên màn hiện tại ([open] = false thì không chiếm chỗ).
- * TODO(asset): icon "Giới thiệu" (chữ i trong tròn vàng nghệ, ic_info, chưa có) — tạm ic_bulb lòng vàng nghệ.
+ * Icon "Giới thiệu" = `ic_info` (lượt E, chữ i trong tròn vàng nghệ).
  */
 @Composable
 fun MenuDrawer(open: Boolean, selected: MenuItem?, onPick: (MenuItem) -> Unit, onDismiss: () -> Unit) {
@@ -128,7 +128,9 @@ private fun MenuRow(item: MenuItem, selected: Boolean, w: Dp, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(w * 0.05f),
     ) {
         Box(Modifier.size(w * 0.13f), contentAlignment = Alignment.Center) { MenuIcon(item, w * 0.13f) }
-        Text(stringResource(item.label), style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink)
+        // đo 15/11: chữ hoa mockup 0,074W, thang hàng 0,075W ra 0,054W (−27%). Cỡ 0,103W làm "Cộng đồng" xuống dòng
+        // (cần ≈ 0,425W, lòng hàng còn 0,43W) -> 0,098W (chữ hoa 0,070W, −5%), 1 dòng
+        Text(stringResource(item.label), style = scaled(BumpScale.sp(0.098f, 30f, 40f), FontWeight.SemiBold), color = c.ink, maxLines = 1)
     }
 }
 
@@ -146,7 +148,10 @@ private fun MenuIcon(item: MenuItem, size: Dp) {
         MenuItem.Profile -> ColorIcon(BumpIcons.Person, size, fill = c.turmeric)
         MenuItem.Community -> ColorIcon(BumpIcons.ChatDouble, size, fill = c.turmeric)
         MenuItem.Settings -> ColorIcon(BumpIcons.Settings, size, fill = c.turmeric)
-        MenuItem.About -> ColorIcon(BumpIcons.Bulb, size, fill = c.turmeric)
+        // icon i vẽ tay (lượt E, ảnh màu sẵn, không tô lại); ảnh cắt sát nên thu 0,9 cho cùng cỡ nhìn với icon khác
+        MenuItem.About -> androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(size * 0.9f),
+        )
     }
 }
 
