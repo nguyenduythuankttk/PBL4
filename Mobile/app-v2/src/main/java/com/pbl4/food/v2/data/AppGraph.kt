@@ -25,6 +25,8 @@ object AppGraph {
     lateinit var favorites: FavoriteRepository
         private set
     lateinit var posts: PostRepository
+    lateinit var scanFeedback: ScanFeedbackRepository
+    lateinit var searchHistory: SearchHistoryRepository
         private set
     lateinit var settings: AppSettings
         private set
@@ -53,6 +55,8 @@ object AppGraph {
         catalog = FoodCatalog(http)
         favorites = FavoriteRepository(auth)
         posts = PostRepository(http, auth)
+        scanFeedback = ScanFeedbackRepository(auth, fakePhone = fakeApi)
+        searchHistory = SearchHistoryRepository(auth)
         settings = AppSettings(context)
         scanSessions = if (fakeApi) FakeScanSessionRepo() else ApiScanSessionRepo(auth)
         checkins = if (fakeApi) FakeCheckinRepo() else ApiCheckinRepo(auth)

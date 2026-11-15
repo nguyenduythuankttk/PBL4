@@ -94,4 +94,16 @@ class StoreMappingTest {
         assertNull(card.imageUrl)
         assertTrue(card.isFavorite)
     }
+
+    @Test
+    fun storeCardMarksSoldOutOnlyWhenEverySizeIsOut() {
+        val menu = listOf(
+            MenuItem(1, "Bún bò", false),
+            MenuItem(1, "Bún bò", true), // còn cỡ khác -> vẫn bán
+            MenuItem(2, "Bánh bèo", false),
+            MenuItem(2, "Bánh bèo", false), // hết mọi cỡ -> "Tạm hết"
+        )
+        val card = buildStoreCard(store(9, 16.0, 108.0, 4f), menu, isFavorite = false, isCollected = false) { a, b -> "$a – $b" }
+        assertEquals(listOf(1L to true, 2L to false), card.dishes.map { it.foodId to it.available })
+    }
 }

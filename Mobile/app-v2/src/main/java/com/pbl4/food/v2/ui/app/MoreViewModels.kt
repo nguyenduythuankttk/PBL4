@@ -131,7 +131,14 @@ class ProfileViewModel : ViewModel() {
 
 // ======================= Trang 12 Cộng đồng =======================
 
-data class FeedLoad(val loading: Boolean = true, val errorRes: Int? = null, val posts: List<Post> = emptyList(), val posting: Boolean = false)
+/** [myId] = mã người đang đăng nhập (null = khách): bài có `userId == myId` mới có nút ⋯ (lượt G). */
+data class FeedLoad(
+    val loading: Boolean = true,
+    val errorRes: Int? = null,
+    val posts: List<Post> = emptyList(),
+    val posting: Boolean = false,
+    val myId: String? = null,
+)
 
 class CommunityViewModel : ViewModel() {
     private val _state = MutableStateFlow(FeedLoad())
@@ -142,7 +149,7 @@ class CommunityViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val posts = AppGraph.posts.feed()
-                _state.update { it.copy(loading = false, posts = posts) }
+                _state.update { it.copy(loading = false, posts = posts, myId = AppGraph.auth.currentUserId()) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
             }
@@ -165,6 +172,19 @@ class CommunityViewModel : ViewModel() {
 
     fun replace(post: Post) = _state.update { s -> s.copy(posts = s.posts.map { if (it.id == post.id) post else it }) }
 
+    /** Xoá bài của mình (sau hộp "Xoá bài?"). Xong bỏ khỏi danh sách; [onDone] null = thành công, khác = câu lỗi. */
+    fun deletePost(postId: String, onDone: (Int?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                AppGraph.posts.deletePost(postId)
+                _state.update { s -> s.copy(posts = s.posts.filterNot { it.id == postId }) }
+                onDone(null)
+            } catch (e: Exception) {
+                onDone(ErrorMessages.of(e))
+            }
+        }
+    }
+
     /** Đăng bài: tải ảnh lên (POST /uploads) rồi tạo bài; xong đọc lại bảng tin. */
     fun create(jpeg: ByteArray, caption: String, onDone: (Int?) -> Unit) {
         if (_state.value.posting) return
@@ -184,12 +204,16 @@ class CommunityViewModel : ViewModel() {
     }
 }
 
+/** [myId]: bài / bình luận có `userId == myId` mới có nút ⋯. [deleted] = vừa xoá bài (giao diện quay lại bảng tin). */
 data class PostDetailLoad(
     val post: Post? = null,
     val comments: List<Comment> = emptyList(),
     val loading: Boolean = true,
     val sending: Boolean = false,
     val errorRes: Int? = null,
+    val myId: String? = null,
+    val messageRes: Int? = null,
+    val deleted: Boolean = false,
 )
 
 class PostDetailViewModel : ViewModel() {
@@ -205,7 +229,7 @@ class PostDetailViewModel : ViewModel() {
             try {
                 val post = async { AppGraph.posts.get(postId) }
                 val comments = AppGraph.posts.comments(postId)
-                _state.value = PostDetailLoad(post = post.await(), comments = comments, loading = false)
+                _state.value = PostDetailLoad(post = post.await(), comments = comments, loading = false, myId = AppGraph.auth.currentUserId())
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
             }
@@ -239,6 +263,52 @@ class PostDetailViewModel : ViewModel() {
             }
         }
     }
+
+    /** Xoá bài đang xem (sau hộp "Xoá bài?"). Server chưa có API sửa bài: bài chỉ có "Xoá". */
+    fun deletePost() {
+        val post = _state.value.post ?: return
+        viewModelScope.launch {
+            try {
+                AppGraph.posts.deletePost(post.id)
+                _state.update { it.copy(deleted = true, messageRes = R.string.post_deleted) }
+            } catch (e: Exception) {
+                _state.update { it.copy(errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    /** Sửa bình luận của mình; xong đọc lại danh sách bình luận. */
+    fun editComment(commentId: String, text: String) {
+        val post = _state.value.post ?: return
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            try {
+                AppGraph.posts.updateComment(post.id, commentId, text)
+                val comments = AppGraph.posts.comments(post.id)
+                _state.update { it.copy(comments = comments, errorRes = null) }
+            } catch (e: Exception) {
+                _state.update { it.copy(errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    /** Xoá bình luận của mình (sau hộp xác nhận), bỏ khỏi danh sách + giảm số bình luận. */
+    fun deleteComment(commentId: String) {
+        val post = _state.value.post ?: return
+        viewModelScope.launch {
+            try {
+                AppGraph.posts.deleteComment(post.id, commentId)
+                _state.update { s ->
+                    val left = s.comments.filterNot { it.id == commentId }
+                    s.copy(comments = left, post = s.post?.copy(commentCount = left.size), messageRes = R.string.comment_deleted)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun consumeMessage() = _state.update { it.copy(messageRes = null) }
 }
 
 // ======================= Trang 15 Cài đặt =======================
@@ -289,6 +359,8 @@ data class SearchLoad(
     val loading: Boolean = false,
     val errorRes: Int? = null,
     val searched: Boolean = false,
+    /** Chip "Gần đây" (≤ 5 từ khoá khác nhau, mới nhất trước); khách = rỗng */
+    val recent: List<String> = emptyList(),
 )
 
 class SearchViewModel : ViewModel() {
@@ -329,6 +401,36 @@ class SearchViewModel : ViewModel() {
                 _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
             }
         }
+    }
+
+    /** Đọc chip "Gần đây" (lỗi mạng thì giữ danh sách cũ). */
+    fun loadRecent() {
+        viewModelScope.launch {
+            runCatching { AppGraph.searchHistory.recent() }.onSuccess { r -> _state.update { it.copy(recent = r) } }
+        }
+    }
+
+    /**
+     * Ghi từ khoá đang gõ vào lịch sử. Tìm ngay khi gõ (không có nút Tìm) nên chỉ ghi khi người dùng BẤM 1 kết quả,
+     * tránh lưu cả "b", "bú", "bún".
+     */
+    fun remember() {
+        val q = _state.value.query.trim()
+        if (q.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { AppGraph.searchHistory.record(q) }
+            loadRecent()
+        }
+    }
+
+    fun removeRecent(keyword: String) {
+        _state.update { s -> s.copy(recent = s.recent.filterNot { it.equals(keyword, ignoreCase = true) }) }
+        viewModelScope.launch { runCatching { AppGraph.searchHistory.remove(keyword) } }
+    }
+
+    fun clearRecent() {
+        _state.update { it.copy(recent = emptyList()) }
+        viewModelScope.launch { runCatching { AppGraph.searchHistory.clear() } }
     }
 
     /** Lọc loại trừ: bấm "món" = chỉ hiện món; bấm lại = hiện cả hai (tương tự "quán"). */

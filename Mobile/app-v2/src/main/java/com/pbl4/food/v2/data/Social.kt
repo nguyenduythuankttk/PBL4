@@ -1,12 +1,7 @@
 package com.pbl4.food.v2.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** Món rút gọn (GET /foods): đủ để đổi food_id <-> mã món (label) và hiện tên. */
 data class FoodBrief(val id: Long, val name: String, val label: String)
@@ -26,7 +21,8 @@ data class Post(
     val createdAtMillis: Long?,
 )
 
-data class Comment(val id: String, val author: String, val avatarUrl: String?, val content: String)
+/** Bình luận (GET /posts/:id/comments). [userId] để biết bình luận của mình (nút ⋯ Sửa / Xoá, lượt G). */
+data class Comment(val id: String, val author: String, val avatarUrl: String?, val content: String, val userId: String = "")
 
 internal fun parseFoodBrief(o: JSONObject) = FoodBrief(o.getLong("food_id"), o.optString("name"), o.optString("label"))
 
@@ -53,6 +49,7 @@ internal fun parseComment(o: JSONObject): Comment {
     val author = o.optJSONObject("author")
     return Comment(
         id = o.optString("comment_id"),
+        userId = o.optString("user_id"),
         author = author?.optString("username")?.takeIf { it.isNotBlank() } ?: "?",
         avatarUrl = author?.stringOrNull("avatar_url")?.takeIf { it.isNotBlank() },
         content = o.stringOrNull("content").orEmpty(),
@@ -146,41 +143,24 @@ class PostRepository(private val http: HttpClient, private val auth: AuthReposit
     }
 
     /** Tải 1 ảnh JPEG lên (POST /uploads, multipart, trường "image") -> URL ảnh. Hết hạn token thì gia hạn 1 lần. */
-    suspend fun upload(jpeg: ByteArray): String {
-        val token = auth.session.value?.access ?: throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
-        return try {
-            uploadOnce(jpeg, token)
-        } catch (e: ApiException) {
-            if (e.status != 401) throw e
-            auth.authed("GET", "/users/me") // gọi nhẹ 1 API để AuthRepository tự gia hạn token
-            uploadOnce(jpeg, auth.session.value?.access ?: throw e)
-        }
+    suspend fun upload(jpeg: ByteArray): String = auth.authedUpload("POST", "/uploads", jpeg).getString("url")
+
+    /**
+     * Xoá bài của mình (DELETE /posts/:id; server cho chủ bài hoặc admin, bài người khác -> 404 "post not found").
+     * Server CHƯA có API sửa bài (không có PATCH /posts/:id) -> nút ⋯ trên bài chỉ có "Xoá".
+     */
+    suspend fun deletePost(id: String) {
+        auth.authed("DELETE", "/posts/$id")
     }
 
-    private suspend fun uploadOnce(jpeg: ByteArray, token: String): String = withContext(Dispatchers.IO) {
-        val boundary = "bump" + System.currentTimeMillis()
-        val conn = URL("${AppGraph.apiUrl}/api/v1/uploads").openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "POST"
-            conn.connectTimeout = 8_000
-            conn.readTimeout = 30_000
-            conn.doOutput = true
-            conn.setRequestProperty("Authorization", "Bearer $token")
-            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            conn.outputStream.use { out ->
-                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"image\"; filename=\"post.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
-                out.write(jpeg)
-                out.write("\r\n--$boundary--\r\n".toByteArray())
-            }
-            val code = conn.responseCode
-            val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code >= 400) throw ApiException(code, runCatching { JSONObject(text).optString("error") }.getOrDefault(""))
-            JSONObject(text).getString("url")
-        } catch (e: IOException) {
-            throw ApiException(0, HttpClient.NETWORK)
-        } finally {
-            conn.disconnect()
-        }
+    /** Sửa bình luận của mình (PUT /posts/:post_id/comments/:comment_id, nội dung ≤ 1000 ký tự). */
+    suspend fun updateComment(postId: String, commentId: String, content: String) {
+        auth.authed("PUT", "/posts/$postId/comments/$commentId", JSONObject().put("content", content.trim()))
+    }
+
+    /** Xoá bình luận của mình (DELETE /posts/:post_id/comments/:comment_id). */
+    suspend fun deleteComment(postId: String, commentId: String) {
+        auth.authed("DELETE", "/posts/$postId/comments/$commentId")
     }
 }
 
