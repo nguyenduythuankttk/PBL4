@@ -190,7 +190,7 @@ private fun ResultTag(text: String, modifier: Modifier = Modifier) {
 
 /** Thẻ camera: nền đỏ gạch, icon máy ảnh, tên camera, chấm trạng thái (xanh rêu = đang kết nối, kem rỗng = mất). */
 @Composable
-private fun CameraChip(name: String, online: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CameraChip(name: String, online: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val shape = RoundedCornerShape(12.dp)
     val description = stringResource(if (online) R.string.cd_camera_online else R.string.cd_camera_offline, name)

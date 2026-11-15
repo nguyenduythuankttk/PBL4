@@ -128,7 +128,9 @@ private fun MenuRow(item: MenuItem, selected: Boolean, w: Dp, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(w * 0.05f),
     ) {
         Box(Modifier.size(w * 0.13f), contentAlignment = Alignment.Center) { MenuIcon(item, w * 0.13f) }
-        Text(stringResource(item.label), style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink)
+        // đo 15/11: chữ hoa mockup 0,074W, thang hàng 0,075W ra 0,054W (−27%). Cỡ 0,103W làm "Cộng đồng" xuống dòng
+        // (cần ≈ 0,425W, lòng hàng còn 0,43W) -> 0,098W (chữ hoa 0,070W, −5%), 1 dòng
+        Text(stringResource(item.label), style = scaled(BumpScale.sp(0.098f, 30f, 40f), FontWeight.SemiBold), color = c.ink, maxLines = 1)
     }
 }
 

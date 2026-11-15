@@ -154,7 +154,6 @@ class DebugScreensActivity : ComponentActivity() {
                             onBack = { screen = "scan" },
                             onNotifications = {},
                             onRescan = { screen = "scan" },
-                            onFixDish = {},
                             hasNewNotification = true,
                         )
                     }
@@ -290,23 +289,34 @@ class DebugScreensActivity : ComponentActivity() {
                                 status = if (screen == "phone-mid") com.pbl4.food.v2.data.SessionStatus.Scanning else com.pbl4.food.v2.data.SessionStatus.Confirmed,
                                 streak = if (screen == "phone-mid") 3 else 5, topName = "Mì Quảng", topConfidence = if (screen == "phone-mid") 0.86f else 0.93f, secondsLeft = 6,
                             ),
-                            onBack = { screen = "home" }, onTab = debugTab, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
+                            onBack = { screen = "home" }, onUseKiosk = { screen = "scan" }, onToggle = {}, showCamera = false,
                         )
+                        // dữ liệu như mockup bump-man-moi-1 (màn 2: bún bò, 1 quán; màn 3: 3 quán)
                         if (screen != "phone-mid") com.pbl4.food.v2.ui.checkin.StoreAskDialog(
                             if (screen == "phone-ask") listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35))
-                            else listOf(com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35), com.pbl4.food.v2.data.NearbyStoreHit(14, "Mì Quảng bà Mua", 80)),
+                            else listOf(
+                                com.pbl4.food.v2.data.NearbyStoreHit(12, "Bún bò mụ Rơi", 35),
+                                com.pbl4.food.v2.data.NearbyStoreHit(14, "Bún bò O Xuân", 60),
+                                com.pbl4.food.v2.data.NearbyStoreHit(13, "Quán Huế Xưa", 90),
+                            ),
+                            "Bún bò Huế",
                             onPick = { screen = "checkin-moment" }, onDismiss = { screen = "result" },
                         )
                     }
                     "checkin-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" }, autoCloseMs = 0)
                     "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {})
-                    "qr-checkin", "qr-far" -> QrScreen(
-                        QrUiState(resultName = "Bún bò mụ Rơi", noteRes = if (screen == "qr-checkin") com.pbl4.food.v2.R.string.checkin_already else com.pbl4.food.v2.R.string.error_too_far),
-                        onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" },
+                    // mockup bump-man-moi-2: "Đã check-in rồi" (Trang 9 + dấu ĐÃ ĐẾN + thông báo), "Quá xa quán", "Xin quyền vị trí"
+                    "qr-checkin" -> StoreCardScreen(
+                        PreviewStoreCard.copy(visited = true, notice = androidx.compose.ui.res.stringResource(com.pbl4.food.v2.R.string.checkin_already)),
+                        onBack = { screen = "stores" }, onToggleFavorite = {}, onDirections = {}, onToggleCollect = {}, onDish = { screen = "detail" },
                     )
+                    "qr-far" -> com.pbl4.food.v2.ui.checkin.TooFarScreen(1200, onBack = { screen = "qr" }, onDirections = {}, onLater = { screen = "qr" })
+                    "location-ask" -> com.pbl4.food.v2.ui.checkin.LocationAskScreen(onAllow = { screen = "qr" }, onLater = { screen = "qr" })
                     "qr-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" })
                     // QR thật (máy quét Google + QrViewModel + FakeCheckinRepo), không cần đăng nhập/server: quét san://store/12?t=k3J9xP
-                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(onBack = { screen = "search" }, onStore = { screen = "store-card" }, onCamera = { screen = "scan" })
+                    "qr-live" -> com.pbl4.food.v2.ui.app.QrRoute(
+                        onBack = { screen = "search" }, onStore = { _, already -> screen = if (already) "qr-checkin" else "store-card" }, onCamera = { screen = "scan" },
+                    )
                     else -> ResultScreen(
                         PreviewResult,
                         onBack = {},

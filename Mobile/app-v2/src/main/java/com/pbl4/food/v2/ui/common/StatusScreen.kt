@@ -106,6 +106,10 @@ fun StatusScreen(
                     } else null,
                     buttonText = onRetry?.let { stringResource(R.string.common_retry) },
                     onButton = { onRetry?.invoke() },
+                    // đo 15/11 (mockup bump-man-thieu-3 "Lỗi kết nối"): chữ hoa câu 0,071W, nút "Thử lại" 0,067W;
+                    // thang 0,075W / 0,072W ra 0,054W / 0,051W (−24%) -> cỡ 0,099W / 0,094W
+                    textSize = if (onRetry != null) BumpScale.sp(0.099f, 30f, 40f) else null,
+                    buttonTextSize = if (onRetry != null) BumpScale.sp(0.094f, 30f, 38f) else null,
                 )
             }
         }

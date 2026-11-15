@@ -89,7 +89,15 @@ data class QrUiState(
     val noteRes: Int? = null,
     /** Check-in lần đầu thành công -> khoảnh khắc đóng dấu rồi mở Trang 9 */
     val momentStore: String? = null,
+    /** Quán đã check-in từ trước (`first_time: false`) -> mở thẳng Trang 9 có dấu "ĐÃ ĐẾN" + thông báo */
+    val alreadyStore: Long? = null,
+    /** Server từ chối `too far from store` -> màn "Bạn đang ở xa quán" */
+    val tooFar: TooFarInfo? = null,
 )
+
+/** Dữ liệu màn "Bạn đang ở xa quán": khoảng cách (null = không biết vị trí) + tọa độ quán cho nút "Chỉ đường". */
+@Immutable
+data class TooFarInfo(val storeId: Long, val name: String, val distanceM: Int?, val latitude: Double?, val longitude: Double?)
 
 /**
  * Trang 17 — Quét mã (mockup bump-dot-E.png, khung giữa). Quét bằng Google code scanner (người dùng chốt 13/11): màn quét

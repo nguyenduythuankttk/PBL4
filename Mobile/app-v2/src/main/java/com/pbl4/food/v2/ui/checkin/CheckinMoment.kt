@@ -41,12 +41,28 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.NearbyStoreHit
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpDialog
+import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.BumpOutlineButton
 import com.pbl4.food.v2.ui.components.BumpScale
-import com.pbl4.food.v2.ui.components.StallPicture
+import com.pbl4.food.v2.ui.components.BumpTextLink
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.FoodSticker
 import com.pbl4.food.v2.ui.components.dialogBody
+import com.pbl4.food.v2.ui.components.handBorder
+import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.theme.BumpFonts
 import com.pbl4.food.v2.ui.theme.BumpTheme
@@ -118,31 +134,96 @@ fun CheckinMoment(storeName: String, onDone: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
- * Hộp "Có phải quán X?" (spec 1.18: quét món tại quán -> quán gần nhất trong 100 m có bán món đó). 1 quán: tên + khoảng
- * cách, nút "Đúng, check-in" và "Không phải". Nhiều quán: mỗi quán 1 nút để chọn, cuối cùng "Không phải".
+ * Hộp "Có phải quán X?" (spec 1.18: quét món tại quán -> quán gần nhất trong 100 m có bán món đó).
+ * - 1 quán (mockup bump-man-moi-1 màn 2): sticker món [foodName] đè mép trên thẻ, "Có phải bạn đang ở / <Tên quán>? /
+ *   📍 cách N m", 2 nút cạnh nhau "Không phải" | "Đúng rồi".
+ * - Nhiều quán (màn 3 "Chọn quán"): "Bạn đang ở quán nào?", tối đa 3 dòng "📍 tên · N m" (gần nhất chọn sẵn, nền vàng
+ *   nắng), link "Không phải quán nào", nút "Xác nhận".
  */
 @Composable
-fun StoreAskDialog(stores: List<NearbyStoreHit>, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
+fun StoreAskDialog(stores: List<NearbyStoreHit>, foodName: String?, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
+    if (stores.size == 1) StoreAskOne(stores[0], foodName, onPick, onDismiss) else StoreAskMany(stores.take(3), onPick, onDismiss)
+}
+
+@Composable
+private fun StoreAskOne(store: NearbyStoreHit, foodName: String?, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
     val c = BumpTheme.colors
     val w = BumpScale.w().dp
-    val one = stores.size == 1
-    BumpDialog(
-        title = stringResource(if (one) R.string.checkin_ask_one else R.string.checkin_ask_many),
-        onDismiss = onDismiss,
-        illustration = { StallPicture(Modifier.size(w * 0.3f), 0) },
-        buttons = {
-            if (one) {
-                BumpButton(stringResource(R.string.checkin_yes), { onPick(stores[0]) }, Modifier.fillMaxWidth())
-            } else {
-                stores.take(3).forEach { s -> BumpOutlineButton(s.name, { onPick(s) }, Modifier.fillMaxWidth()) }
+    val shape = BumpTheme.shapes.card
+    val sticker = w * 0.36f
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.width(w * 0.84f), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .padding(top = sticker * 0.55f)
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(c.paper)
+                    .paperGrain(c.ink, seed = 82)
+                    .handBorder(c.ink, shape, seed = 81, width = 3.dp)
+                    .padding(start = w * 0.04f, end = w * 0.04f, top = sticker * 0.5f, bottom = w * 0.05f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(w * 0.015f),
+            ) {
+                Text(stringResource(R.string.checkin_ask_one), style = dialogBody(), color = c.ink, textAlign = TextAlign.Center)
+                Text(
+                    stringResource(R.string.checkin_ask_store, store.name), style = scaled(BumpScale.sp(0.095f, 28f, 38f), FontWeight.Bold),
+                    color = c.ink, textAlign = TextAlign.Center,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ColorIcon(BumpIcons.Pin, w * 0.075f, fill = c.brick)
+                    Text(stringResource(R.string.checkin_distance, store.distanceM), style = dialogBody(), color = c.ink)
+                }
+                // 2 nút cạnh nhau (mỗi nút ≈ 0,34W) -> chữ nút nhỏ hơn nút thường cho vừa "Không phải"
+                // đo 15/11: chữ hoa mockup 0,054W (cỡ 0,075W). "Không phải" ở 0,075W rộng hơn lòng nút -> 0,07W + lề trong 4dp
+                val small = BumpScale.sp(0.07f, 22f, 28f)
+                Row(Modifier.padding(top = w * 0.03f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(w * 0.04f)) {
+                    BumpOutlineButton(stringResource(R.string.checkin_no), onDismiss, Modifier.weight(1f), textSize = small, horizontalPadding = 4.dp)
+                    BumpButton(stringResource(R.string.checkin_yes), { onPick(store) }, Modifier.weight(1f), textSize = small, horizontalPadding = 4.dp)
+                }
             }
-            BumpOutlineButton(stringResource(R.string.checkin_no), onDismiss, Modifier.fillMaxWidth())
+            FoodSticker(foodName.orEmpty(), size = sticker)
+        }
+    }
+}
+
+@Composable
+private fun StoreAskMany(stores: List<NearbyStoreHit>, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
+    val c = BumpTheme.colors
+    val w = BumpScale.w().dp
+    var picked by remember { mutableIntStateOf(0) } // gần nhất chọn sẵn (server sắp gần -> xa)
+    BumpDialog(
+        title = stringResource(R.string.checkin_ask_many),
+        onDismiss = onDismiss,
+        buttons = {
+            BumpTextLink(stringResource(R.string.checkin_none), onDismiss, weight = FontWeight.Normal)
+            BumpButton(stringResource(R.string.checkin_confirm), { onPick(stores[picked]) }, Modifier.fillMaxWidth())
         },
     ) {
-        if (one) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stores[0].name, style = scaled(BumpScale.row(), FontWeight.Bold), color = c.ink, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.checkin_distance, stores[0].distanceM), style = dialogBody(), color = c.ink)
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(w * 0.035f)) {
+            stores.forEachIndexed { i, s ->
+                val shape = BumpTheme.shapes.button
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = BumpScale.buttonHeight())
+                        .clip(shape)
+                        .background(if (i == picked) c.turmeric else c.paper)
+                        .selectable(selected = i == picked, role = Role.RadioButton) { picked = i }
+                        .handBorder(c.ink, shape, seed = 191 + i)
+                        .padding(horizontal = w * 0.02f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(w * 0.02f),
+                ) {
+                    ColorIcon(BumpIcons.Pin, w * 0.065f, fill = c.brick)
+                    Text(
+                        stringResource(R.string.checkin_store_row, s.name, s.distanceM),
+                        // đo 15/11: chữ hoa mockup 0,054W (cỡ 0,075W). 0,068W còn −10,8% -> lề dòng 0,02W + cỡ 0,07W (−7%),
+                        // "tên · khoảng cách" vẫn vừa 1 dòng
+                        style = scaled(BumpScale.sp(0.07f, 22f, 28f), FontWeight.Normal), color = c.ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

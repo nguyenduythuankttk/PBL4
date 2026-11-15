@@ -148,10 +148,15 @@ private fun CaptionField(value: String, onChange: (String) -> Unit, w: Dp) {
 @Composable
 private fun InfoRow(label: Int, value: String, w: Dp, picture: @Composable () -> Unit) {
     val c = BumpTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(w * 0.03f)) {
-        Text(stringResource(label), style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(w * 0.02f)) {
+        // đo 15/11: chữ hoa mockup 0,070W (cỡ 0,098W). Ở 0,09W "Bún bò mụ Rơi" mất chữ "Rơi" -> 0,088W + khe 0,02W
+        // (chữ hoa 0,063W, −10,5%: Roboto Condensed rộng hơn chữ Gemini vẽ); tên dài hơn nữa thì "…"
+        Text(stringResource(label), style = scaled(BumpScale.sp(0.088f, 28f, 36f), FontWeight.SemiBold), color = c.ink)
         picture()
-        Text(value, style = scaled(BumpScale.row(), FontWeight.Normal), color = c.ink, maxLines = 1)
+        Text(
+            value, style = scaled(BumpScale.sp(0.088f, 28f, 36f), FontWeight.Normal), color = c.ink,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
