@@ -164,6 +164,8 @@ fun ProfileScreen(
     onScan: (ScanItem) -> Unit,
     onSelectTab: (BumpTab) -> Unit,
     modifier: Modifier = Modifier,
+    /** Chạm ảnh đại diện (có bút chì nhỏ) -> Sửa hồ sơ (spec 1.19 Q6) */
+    onEditProfile: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -194,7 +196,24 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val size = (w * 0.24f).coerceIn(72.dp, 120.dp)
-                    Avatar(state.name, size, image = state.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+                    val editDescription = stringResource(R.string.profile_edit_title)
+                    Box(
+                        Modifier
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onEditProfile)
+                            .semantics { contentDescription = editDescription },
+                    ) {
+                        Avatar(state.name, size, image = state.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+                        // bút chì nhỏ (tự suy theo spec 1.19 Q6, cùng kiểu huy hiệu máy ảnh ở màn Sửa hồ sơ): tròn vàng nghệ viền mực
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(size * 0.34f)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(c.turmeric)
+                                .handBorder(c.ink, androidx.compose.foundation.shape.CircleShape, seed = 426, width = 2.dp, cornerJitter = 0.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { ColorIcon(BumpIcons.Pencil, size * 0.22f, fill = c.paper) }
+                    }
                     Text(state.name, style = BumpTheme.typography.title, color = c.paper, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 StatsRow(state, w * 0.25f)
