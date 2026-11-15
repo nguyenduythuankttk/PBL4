@@ -58,7 +58,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
  * [photo] null = chưa có ảnh -> hiện sticker [foodLabel] trong tem.
  * API đăng bài hiện chỉ nhận ảnh + chú thích (Cần backend: gắn món / quán) -> app thật truyền [foodName] = null,
  * [storeName] = null và 2 hàng đó ẩn.
- * Khung tem: mockup là tem VÀNG NGANG; ảnh K1 chỉ có tem vàng dọc và tem đỏ ngang -> tạm tem đỏ ngang (TODO(asset) ở StampFrame.kt).
+ * Khung tem: tem VÀNG NGANG như mockup (frame_stamp_v xoay 90°, StampFrame chọn theo màu turmeric + horizontal).
  */
 @Composable
 fun CreatePostScreen(

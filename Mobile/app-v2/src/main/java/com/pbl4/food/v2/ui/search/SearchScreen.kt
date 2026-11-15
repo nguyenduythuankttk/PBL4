@@ -182,20 +182,16 @@ private fun Message(text: String) {
 /**
  * Tìm không thấy (mockup bump-man-thieu-2.png màn phải): kính lúp vàng nghệ có dấu "?" trong mặt kính, câu
  * "Không tìm thấy món hay quán", dòng "Thử:" + 3 thẻ gợi ý viền mực (bấm = tìm từ đó).
- * TODO(asset): tranh kính lúp có dấu hỏi (illus_search_none, chưa có) — tạm ghép ic_search lòng kem + question_mark_m.
+ * Kính lúp = `illus_search_none` (lượt E, đã cắt phần phích dính + xóa ✦).
  */
 @Composable
 private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit) {
     val c = BumpTheme.colors
     Column(Modifier.fillMaxWidth().padding(top = w * 0.12f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(w * 0.5f)) {
-            com.pbl4.food.v2.ui.components.ColorIcon(BumpIcons.Search, w * 0.5f, fill = c.paper)
-            // dấu hỏi đặt vào giữa mặt kính (mặt kính lệch trái-trên trong ảnh kính lúp)
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.question_mark_m), contentDescription = null,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.145f, top = w * 0.095f).size(w * 0.16f),
-            )
-        }
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.illus_search_none), contentDescription = null,
+            modifier = Modifier.size(w * 0.59f), // đo 15/11: phần nhìn thấy = 0,862 × cỡ đặt -> 0,59W ≈ mockup 0,506W
+        )
         Text(
             stringResource(R.string.search_none),
             style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink,
