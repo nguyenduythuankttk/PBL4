@@ -33,6 +33,10 @@ object ErrorMessages {
         "invalid qr token" to R.string.error_qr_invalid,
         "scan session not found" to R.string.error_scan_session,
         "scan session finished" to R.string.error_scan_session,
+        // HOP-DONG-API-DAY-DU mục 3.2 (15/11): thiếu trường khi check-in
+        "location required" to R.string.error_location_required,
+        "qr_token required" to R.string.error_qr_invalid,
+        "scan_id required" to R.string.error_checkin_scan_missing,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

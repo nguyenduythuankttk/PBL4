@@ -91,6 +91,13 @@ fun parseServerTime(text: String): Long? = runCatching {
 }.getOrNull()
 
 /**
+ * Giờ [millis] dạng RFC 3339 UTC như server Go trả ("2026-11-15T10:58:09Z"), cho dữ liệu giả. Không dùng java.time.Instant
+ * (cần API 26, app chạy từ API 24: lint NewApi 15/11).
+ */
+fun formatServerTime(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(millis))
+
+/**
  * Quán (GET /stores, /stores/:id). [openTime], [closeTime] dạng "HH:mm" (pkg/clock của Go); [isOpen] server tính theo giờ
  * server. API CHƯA có miền của quán (màu tem) và chưa lọc được theo món.
  */

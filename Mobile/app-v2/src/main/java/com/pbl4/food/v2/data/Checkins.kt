@@ -2,7 +2,6 @@ package com.pbl4.food.v2.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -109,7 +108,7 @@ class FakeCheckinRepo(private val now: () -> Long = System::currentTimeMillis) :
             .put("checkin_id", nextId++)
             .put("store_id", store.id)
             .put("first_time", first)
-            .put("created_at", Instant.ofEpochMilli(now()).toString())
+            .put("created_at", formatServerTime(now()))
         if (first) {
             done += store to JSONObject()
                 .put("store_id", store.id).put("store_name", store.name)
