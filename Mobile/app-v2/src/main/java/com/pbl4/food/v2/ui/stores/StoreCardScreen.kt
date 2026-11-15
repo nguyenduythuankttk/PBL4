@@ -72,7 +72,8 @@ import kotlin.math.roundToInt
 
 /** Một món của quán (GET /stores/:id/menu): bấm sticker mở Trang 6. */
 @Immutable
-data class StoreDish(val foodId: Long, val name: String)
+/** Món ở Trang 9. [available] = false: mọi size đều hết (`is_available`) -> sticker mờ + nhãn "Tạm hết" (Claude chat duyệt 15/11). */
+data class StoreDish(val foodId: Long, val name: String, val available: Boolean = true)
 
 /**
  * Dữ liệu Trang 9. [openHours] đã định dạng sẵn ("6h – 22h"). [imageUrl] null = quán chưa có ảnh, khung tem dùng tranh

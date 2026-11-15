@@ -340,7 +340,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
 fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> Unit, onStore: (Long) -> Unit, onScanQr: () -> Unit) {
     val vm: SearchViewModel = viewModel()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.locate(context) }
+    LaunchedEffect(Unit) { vm.locate(context); vm.loadRecent() }
     val s by vm.state.collectAsStateWithLifecycle()
     val mFormat = stringResource(R.string.stores_distance_m)
     val kmFormat = stringResource(R.string.stores_distance_km)
@@ -361,8 +361,9 @@ fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> 
         onQuery = vm::setQuery,
         onToggleFoods = vm::toggleFoods,
         onToggleStores = vm::toggleStores,
-        onFood = { onFood(it.id) },
-        onStore = { onStore(it.id) },
+        // bấm kết quả mới ghi từ khoá vào lịch sử (chip "Gần đây": giao diện làm ở bước sau)
+        onFood = { vm.remember(); onFood(it.id) },
+        onStore = { vm.remember(); onStore(it.id) },
         onScanQr = onScanQr,
         onSelectTab = onTab,
     )

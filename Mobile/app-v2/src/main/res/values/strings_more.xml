@@ -44,4 +44,10 @@
     <string name="location_body">Để check-in quán và tô vệt hành trình trên bản đồ. SAN chỉ dùng vị trí khi bạn quét.</string>
     <string name="location_allow">Cho phép</string>
     <string name="location_later">Không phải bây giờ</string>
+    <!-- Lượt G (phần dữ liệu 15/11, chữ chốt lại theo mockup bump-man-g-1/2) -->
+    <string name="profile_saved">Đã lưu hồ sơ.</string>
+    <string name="profile_phone_invalid">Số điện thoại chưa hợp lệ, ví dụ 0901234567.</string>
+    <string name="profile_phone_cannot_clear">Chưa xoá được số điện thoại, nhập số mới hoặc giữ số cũ.</string>
+    <string name="post_deleted">Đã xoá bài.</string>
+    <string name="comment_deleted">Đã xoá bình luận.</string>
 </resources>
