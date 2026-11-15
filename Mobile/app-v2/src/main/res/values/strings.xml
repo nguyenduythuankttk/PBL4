@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tiếng Việt: bản gốc, chính xác nhất. values-en / values-ja là bản dịch.
+     Thêm chuỗi mới: thêm đủ ở cả 3 file (bản EN/JA tạm giống VI, ghi TODO(dịch)). -->
+<resources>
+    <string name="app_name" translatable="false">SAN</string>
+
+    <!-- Tên ngôn ngữ: luôn viết bằng chính ngôn ngữ đó (spec 1.5 LanguageChips) -->
+    <string name="lang_vi" translatable="false">Tiếng Việt</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="lang_ja" translatable="false">日本語</string>
+
+    <!-- Mô tả cho trình đọc màn hình: icon không chữ (spec 1.6) -->
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_menu">Mở menu</string>
+    <string name="cd_nav_home">Trang chủ</string>
+    <string name="cd_nav_explore">Khám phá</string>
+    <string name="cd_nav_chat">Trò chuyện</string>
+    <string name="cd_nav_notifications">Thông báo</string>
+    <string name="cd_nav_profile">Hồ sơ</string>
+
+    <!-- Màn xem thử theme (tạm, chỉ để kiểm tra giai đoạn 1; thay bằng màn Gallery bản debug ở giai đoạn 2) -->
+    <string name="showcase_title">Bảng màu và chữ</string>
+    <string name="showcase_colors">Màu</string>
+    <string name="showcase_type">Chữ</string>
+    <string name="showcase_shapes">Bo góc</string>
+    <string name="showcase_shape_card">Thẻ</string>
+    <string name="showcase_shape_button">Nút</string>
+    <string name="showcase_shape_small">Ô nhỏ</string>
+    <!-- Chuỗi thử font (spec 1.3), không dịch -->
+    <string name="showcase_sample_vi" translatable="false">Bún bò Huế · Đặc sản · ắ ẵ ặ ỗ ữ ỳ</string>
+    <string name="showcase_sample_ja" translatable="false">ブンボーフエ</string>
+</resources>

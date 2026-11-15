@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Quét món bằng camera điện thoại (luồng phụ, HOP-DONG-API mục 2). Máy không có camera vẫn cài được. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- Android 17+: gọi server trong mạng LAN (laptop chạy Go) cần quyền này, xin lúc chạy (BumpAppRoot) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Trang 8: tính khoảng cách tới quán, đọc 1 lần khi mở màn (không chạy nền). Xin lúc chạy; từ chối thì xếp theo đánh giá -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- localeConfig: Android 13+ cho chọn ngôn ngữ riêng cho app trong Cài đặt hệ thống (VI / EN / JA).
+         Nút chọn ngôn ngữ trong app làm ở màn Cài đặt (giai đoạn sau).
+         Cho phép http:// (backend demo chạy trong LAN) chỉ ở bản debug: src/debug/AndroidManifest.xml -->
+    <application
+        android:name=".BumpApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Bump">
+        <!-- Khóa màn hình dọc (spec 1.10) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

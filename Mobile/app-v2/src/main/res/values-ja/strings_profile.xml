@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 11 Hồ sơ và thời gian tương đối, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %%. -->
+<resources>
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_tab_posts">Bài đã đăng</string>
+    <string name="profile_tab_book">Sách khám phá</string>
+    <string name="profile_tab_scans">Lịch sử quét</string>
+    <string name="profile_tab_footprints">Dấu chân</string>
+    <string name="profile_tab_saved">Đã lưu</string>
+    <string name="profile_tab_reposts">Đăng lại</string>
+    <string name="profile_posts_empty">Chưa đăng bài nào.</string>
+    <string name="profile_scans_empty">Chưa quét món nào.</string>
+    <string name="profile_saved_empty">Chưa lưu món hay quán nào.</string>
+    <string name="profile_footprints_empty">Check-in ở quán, dấu chân sẽ hiện ở đây.</string>
+    <string name="profile_reposts_empty">Chưa đăng lại bài nào.</string>
+    <string name="profile_postcards_empty">Check-in ở quán để nhận bưu thiếp.</string>
+    <string name="profile_scan_unknown">Chưa rõ món</string>
+    <!-- Phần trăm trong vòng nhỏ: "87%" -->
+    <string name="profile_percent">%1$d%%</string>
+    <string name="time_just_now">Vừa xong</string>
+    <string name="time_minutes">%1$d phút</string>
+    <string name="time_hours">%1$d giờ</string>
+    <string name="time_yesterday">Hôm qua</string>
+    <string name="time_days">%1$d ngày</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_stat_tried">Đã thử %1$d món</string>
+    <string name="cd_stat_stores">%1$d quán yêu thích</string>
+    <string name="cd_stat_posts">%1$d bài đã đăng</string>
+    <!-- 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) -->
+    <string name="profile_edit_title">Sửa hồ sơ</string>
+    <string name="profile_phone_hint">0901 234 567</string>
+    <string name="profile_delete">Xoá tài khoản</string>
+    <string name="profile_delete_title">Xoá tài khoản?</string>
+    <string name="profile_delete_body">Bạn sẽ bị đăng xuất và không thể dùng lại tài khoản này.</string>
+    <string name="profile_delete_confirm">Xoá</string>
+    <string name="account_deleted">Đã xoá tài khoản.</string>
+    <string name="cd_change_avatar">Đổi ảnh đại diện</string>
+</resources>

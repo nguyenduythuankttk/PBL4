@@ -1,0 +1,91 @@
+# PBL4 — Hệ thống hỗ trợ khám phá ẩm thực địa phương
+
+ESP32-CAM quay liên tục → AI nhận diện món ăn Việt (30 món, ResNet-50 fine-tune) → backend Go lưu kết quả → web quản trị và app Android hiển thị.
+
+## Kiến trúc
+
+```
+ESP32-CAM ──:81/stream──► AI demo_web.py (:8002) ── chốt món (≥ 0,6 trong 5 khung) ──► POST /devices/recognitions
+   │                         │ /video, /api/result                                        │
+   │                         ▼                                                            ▼
+   │                    Web admin /live                                        Backend Go (:8080) ── MySQL (người dùng, món, quán, scan, thiết bị)
+   │                                                                               │      └─ MongoDB (đánh giá, bài đăng)
+   └─ nút chụp / GET /scan ── 1 ảnh ──► POST /devices/scans ──► Go gọi AI server.py (:8001)   └─ R2 hoặc UPLOAD_DIR (ảnh)
+                                                                                   ▼
+                                                                   App Android (GET /scans), Web admin (:8000)
+```
+
+| Thư mục | Nội dung | Công nghệ |
+|---|---|---|
+| `AI/ai-service/` | Nhận diện món: đọc stream, chạy model ONNX, logic chốt nhiều khung, gửi kết quả sang Go | Python, onnxruntime, OpenCV |
+| `Server/` | API chính `/api/v1`: tài khoản (JWT, OTP email, Google/Facebook), món, quán, menu, thiết bị, scan, đánh giá, bài đăng | Go, Gin, GORM, MySQL, MongoDB |
+| `Web/` | Trang quản trị (món, quán, thiết bị, camera nhận diện) | HTML/JS, Vite, Tailwind |
+| `Mobile/` | App cho du khách | Android, Kotlin, Jetpack Compose |
+| `Firmware/esp32-cam/` | Firmware ESP32-CAM: phát stream, báo IP lên server, nút chụp dự phòng | Arduino (ESP32) |
+| `scripts/` | Script khởi động demo trên Windows | PowerShell |
+
+Hai luồng nhận diện:
+- **Luồng chính (stream):** AI xem video liên tục, chỉ công nhận món khi cùng 1 món đạt ngưỡng 0,6 trong 5 lần đoán liên tiếp, rồi gửi đúng kết quả đó sang Go (Go không đoán lại).
+- **Luồng dự phòng (chụp 1 ảnh):** nút GPIO13 hoặc `GET http://<IP ESP32>/scan`, và ảnh tải lên từ app. Go gửi ảnh sang `server.py` để đoán.
+
+Cả hai luồng đều qua ngưỡng `AI_MIN_CONFIDENCE`: dưới ngưỡng thì scan trả `"recognized": false` (không nhận diện được / không phải món ăn).
+
+## Cần cài
+
+| Công cụ | Phiên bản | Dùng cho |
+|---|---|---|
+| Go | theo `Server/go.mod` (1.26.5) | Server; test cần CGO (gcc) vì dùng SQLite |
+| Python | 3.10 trở lên | AI service (`pip install -r AI/ai-service/requirements.txt`) |
+| Node.js | 20.19+ hoặc 22.12+ | Web admin |
+| MySQL 8 + MongoDB | — | Database của Server |
+| Arduino IDE + gói **esp32 by Espressif** | — | Nạp firmware |
+| Android Studio | — | App |
+
+**Model `food30.onnx` (~94 MB) không có trên GitHub** (quá nặng): xin nhóm trưởng rồi đặt vào `AI/ai-service/model/food30.onnx`.
+
+## Cấu hình (không commit file nào dưới đây)
+
+| File | Tạo từ | Điền gì |
+|---|---|---|
+| `Server/.env` | `Server/.env.example` | MySQL, MongoDB, `JWT_SECERT`, tài khoản admin, R2 hoặc `UPLOAD_DIR`, `AI_MIN_CONFIDENCE` |
+| `Web/.env` | `Web/.env.example` | `VITE_API_URL`, `VITE_AI_URL` |
+| `Firmware/esp32-cam/secrets.h` | `Firmware/esp32-cam/secrets.example.h` | WiFi, `SERVER_URL` (IP LAN của laptop), `DEVICE_KEY` |
+| `Mobile/local.properties` | — | `API_URL=http://<IP LAN laptop>:8080`, key Vietmap |
+
+**Device key bị lộ** (lỡ commit, gửi nhầm): web admin → Thiết bị → **Tạo lại key** (`POST /api/v1/devices/:id/rotate-key`). Key cũ hết hiệu lực ngay; dán key mới vào `secrets.h` rồi nạp lại firmware.
+
+## Chạy demo
+
+1. Bật MySQL và MongoDB.
+2. Kiểm tra mọi thứ (không bật gì): `.\scripts\start-demo.ps1 -CheckOnly -EspIp <IP ESP32>`
+   Script in IP LAN đúng của laptop (bỏ qua card mạng ảo VMware/Hyper-V) để điền vào `secrets.h` và `local.properties`.
+3. Bật tất cả: `$env:PBL4_DEVICE_KEY = "<device key>"` rồi `.\scripts\start-demo.ps1 -EspIp <IP ESP32>`
+   Mỗi dịch vụ mở 1 cửa sổ "PBL4 ...". Thêm `-WithPredict` nếu cần luồng chụp tay / upload từ app, `-Webcam` để thử bằng webcam laptop.
+4. Lần đầu với DB mới: nhập đủ 30 món với đúng mã label: `cd AI\ai-service; python seed_foods.py --email <ADMIN_EMAIL>`
+
+Chạy tay từng phần:
+
+| Phần | Lệnh | Kiểm tra |
+|---|---|---|
+| Server | `cd Server; go run ./cmd/api` | `http://localhost:8080/health` |
+| AI stream | `cd AI\ai-service; python demo_web.py --source http://<IP>:81/stream --open` | `http://127.0.0.1:8002` |
+| AI cho Go (chụp tay) | `cd AI\ai-service; python server.py --host 127.0.0.1` | `http://localhost:8001/health` |
+| Web admin | `cd Web; npm install; npm run dev` | `http://localhost:8000` |
+| Thử model 1 ảnh | `cd AI\ai-service; python main.py --image <ảnh>` | in top-5 |
+
+## Test
+
+| Phần | Lệnh |
+|---|---|
+| Server | `cd Server; go test ./...` |
+| AI | `cd AI\ai-service; python test_server.py; python test_reporter.py` |
+| Web | `cd Web; npm run lint; npm run build` |
+| App | `cd Mobile; .\gradlew test` |
+
+GitHub Actions (`.github/workflows/ci.yml`) chạy test Server, AI, Web cho mỗi Pull Request.
+
+## Quy ước làm việc
+
+- Mỗi việc 1 branch từ `main` → commit → push → mở Pull Request → merge. Không `git push --force` lên `main`.
+- Không commit: `.env`, `secrets.h`, `local.properties`, model `*.onnx`/`*.pth`, file `*.zip`.
+- Mã món (label) là chữ thường không dấu nối `_`, ví dụ `bun_bo_hue`; phải khớp cột Label của món trên web admin. Danh sách 30 mã: `cd AI\ai-service; python labels_map.py`.

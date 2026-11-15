@@ -1,11 +1,10 @@
 import QRCode from 'qrcode'
-import { Check, Copy, Cpu, KeyRound, LocateFixed, MapPin, Pencil, QrCode, Save, Search } from 'lucide'
+import { Check, Copy, Cpu, LocateFixed, MapPin, Pencil, QrCode, Save, Search } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import {
   alertBox,
   btn,
-  confirmDialog,
   coordinateError,
   currentPosition,
   emptyState,
@@ -82,7 +81,6 @@ function draw(data, q) {
           ${mapLink(d.latitude, d.longitude, d.name)}
           ${d.owner_id === claims.sub && h`<button type="button" class="${btn('secondary', 'sm')}" data-share="${i}" aria-label="Chia sẻ ${d.name}">${icon(QrCode)}Chia sẻ</button>`}
           <button type="button" class="${btn('secondary', 'sm')}" data-edit="${i}" aria-label="Cập nhật ${d.name}">${icon(Pencil)}Cập nhật</button>
-          <button type="button" class="${btn('ghost', 'icon-sm')}" data-rotate="${i}" aria-label="Tạo lại khoá kết nối của ${d.name}" title="Tạo lại khoá kết nối (khi khoá bị lộ)">${icon(KeyRound)}</button>
         </div>
       </li>`,
     )}</ul>
@@ -91,20 +89,6 @@ function draw(data, q) {
   // server chỉ cho chủ thiết bị tạo QR chia sẻ (thiết bị do chính admin này đăng ký)
   list.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => shareDialog(data.items[Number(b.dataset.share)])))
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => deviceDialog(data.items[Number(b.dataset.edit)])))
-  list.querySelectorAll('[data-rotate]').forEach((b) => b.addEventListener('click', () => rotateKey(data.items[Number(b.dataset.rotate)])))
-}
-
-/** Khoá bị lộ (vd lỡ commit lên GitHub): tạo khoá mới, khoá cũ hết hiệu lực ngay. Thiết bị, thành viên và lịch sử giữ nguyên. */
-function rotateKey(device) {
-  confirmDialog({
-    title: 'Tạo lại khoá kết nối?',
-    body: h`<p>Khoá cũ của <strong class="text-fg">${device.name}</strong> hết hiệu lực ngay: ESP và AI đang dùng khoá cũ sẽ bị từ chối cho tới khi nạp khoá mới.</p>`,
-    confirmLabel: 'Tạo khoá mới',
-    onConfirm: async () => {
-      const res = await api(`/admin/devices/${device.device_id}/rotate-key`, { method: 'POST' })
-      showKey(openModal({ title: '' }), res, true)
-    },
-  })
 }
 
 /** Thêm (device không có) hoặc cập nhật thiết bị; thêm xong hiện khoá kết nối đúng một lần */
@@ -196,16 +180,14 @@ function deviceDialog(device) {
   })
 }
 
-function showKey(m, created, rotated = false) {
+function showKey(m, created) {
   m.lock(true) // phải bấm nút xác nhận đã lưu khoá mới đóng được
-  render(m.dialog.querySelector('[data-title]'), rotated ? 'Đã tạo khoá mới' : 'Đã thêm thiết bị ESP')
+  render(m.dialog.querySelector('[data-title]'), 'Đã thêm thiết bị ESP')
   render(m.dialog.querySelector('[data-description]'), `${created.name} · #${created.device_id}`)
   render(
     m.body,
     h`<div class="space-y-4 pb-2">
-      ${rotated
-        ? alertBox('Khoá cũ đã hết hiệu lực. Dán khoá mới vào secrets.h của ESP và biến PBL4_DEVICE_KEY khi chạy demo_web.py, rồi khởi động lại cả hai. Khoá chỉ hiển thị một lần.', 'success', 'Khoá mới')
-        : alertBox('Lưu khoá kết nối trước khi đóng. Khoá chỉ hiển thị một lần, dùng cho ESP (secrets.h) và AI (PBL4_DEVICE_KEY).', 'success', 'Thiết bị đã được đăng ký')}
+      ${alertBox('Lưu khoá kết nối trước khi đóng. Khoá chỉ hiển thị một lần và dùng để cấu hình ESP gửi ảnh.', 'success', 'Thiết bị đã được đăng ký')}
       <div data-copy-error></div>
       ${field('device-key', 'device_key', 'Khoá kết nối (device key)', false, h`<input id="device-key" readonly class="input font-mono" value="${created.device_key}">`, 'Giữ khoá riêng tư; ESP gửi khoá trong header X-Device-Key.')}
       <div class="flex flex-wrap gap-2"><button type="button" class="${btn()}" data-copy>${icon(Copy)}Sao chép khoá</button>${mapLink(created.latitude, created.longitude, created.name)}</div>

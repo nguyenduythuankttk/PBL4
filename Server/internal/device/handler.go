@@ -154,6 +154,24 @@ func (h *Handler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// POST /devices/:id/rotate-key  (chủ thiết bị) → device key mới, key cũ hết hiệu lực. Key chỉ hiện 1 lần.
+func (h *Handler) RotateKey(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.RotateKey(id, userID)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // POST /devices/:id/share  (chủ thiết bị) → tạo QR
 func (h *Handler) Share(c *gin.Context) {
 	userID, ok := currentUser(c)

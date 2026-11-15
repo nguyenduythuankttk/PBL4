@@ -2,12 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
-	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +13,7 @@ import (
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/auth"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/checkin"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/favorite"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
@@ -61,8 +57,11 @@ func main() {
 		log.Printf("Da xoa %d dong menu tro toi quan/mon khong con ton tai", n)
 	}
 
+	// bảng users đi trước và đi riêng: lần đầu thêm cột email_verified_at cần đánh dấu tài khoản đang có
+	if err := user.Migrate(db); err != nil {
+		log.Fatalf("Migrate bang users loi: %v", err)
+	}
 	if err := db.AutoMigrate(
-		&user.User{},
 		&auth.RefreshToken{}, &auth.OAuthAccount{},
 		&store.Store{}, &store.StoreImage{},
 		&food.Food{}, &food.FoodImage{}, &food.Size{}, &food.FoodVariant{},
@@ -84,16 +83,12 @@ func main() {
 		&store.Suggestion{},
 		&device.Device{}, &device.DeviceMember{},
 		&scan.Scan{}, &scan.ScanResult{},
+		&checkin.Checkin{},
 	); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}
 	if err := review.Migrate(context.Background(), db, mdb); err != nil {
 		log.Fatalf("Chuyen danh gia sang MongoDB loi: %v", err)
-	}
-	if n, err := review.Reconcile(context.Background(), db, mdb); err != nil {
-		log.Printf("Don dep danh gia loi: %v", err) // không chặn server: chỉ là dọn rác + sửa điểm, lần khởi động sau chạy lại
-	} else if n > 0 {
-		log.Printf("Da xoa %d danh gia cua quan/mon khong con ton tai", n)
 	}
 	if err := post.Migrate(context.Background(), mdb); err != nil {
 		log.Fatalf("Tao index bai dang loi: %v", err)
@@ -106,21 +101,7 @@ func main() {
 	r.Use(middleware.CORS(cfg.AdminWebURLs))
 	routes.Register(r, db, mdb, cfg)
 
-	// Ctrl+C / docker stop (SIGTERM): ngừng nhận request mới, đợi request đang chạy xong (tối đa 10 giây) rồi mới thoát
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: r}
-	go func() {
-		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-			log.Fatal(err)
-		}
-	}()
-	log.Printf("Server chay o cong %s", cfg.Port)
-	<-ctx.Done()
-	stop() // bấm Ctrl+C lần nữa thì thoát ngay, không đợi
-	log.Println("Dang tat server, doi request dang chay xong...")
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Printf("Qua 10 giay, tat luon: %v", err)
+	if err := r.Run(":" + cfg.Port); err != nil {
+		log.Fatal(err)
 	}
 }

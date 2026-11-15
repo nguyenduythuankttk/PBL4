@@ -92,14 +92,8 @@ data class Comment(
 )
 data class SearchEntry(val id: Long, val keyword: String, val createdAt: String)
 data class ScanGuess(val foodId: Long, val foodName: String, val confidence: Double)
-/**
- * confirmedFoodId: món người dùng chốt là đúng (có thể không nằm trong results nếu AI đoán sai), web admin tính độ chính xác AI từ đây.
- * recognized: món đầu đạt ngưỡng tin cậy của server (AI_MIN_CONFIDENCE); false = "không nhận diện được".
- */
-data class ScanItem(
-    val id: Long, val imageUrl: String, val fromCamera: Boolean, val createdAt: String, val results: List<ScanGuess>, val confirmedFoodId: Long?,
-    val recognized: Boolean,
-)
+/** confirmedFoodId: món người dùng chốt là đúng (có thể không nằm trong results nếu AI đoán sai) */
+data class ScanItem(val id: Long, val imageUrl: String, val fromCamera: Boolean, val createdAt: String, val results: List<ScanGuess>, val confirmedFoodId: Long?)
 
 /** Camera ESP32 mình sở hữu (role = owner) hoặc đã quét QR tham gia (member) */
 data class Device(val id: Long, val name: String, val role: String, val lanIp: String?, val lastSeenAt: String?)

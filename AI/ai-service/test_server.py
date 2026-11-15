@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 import cv2
 import numpy as np
 
+import config
 import server
 
 
@@ -46,5 +47,17 @@ if __name__ == "__main__":
     assert code == 200 and out["predictions"][0] == {"label": "bun_bo_hue", "confidence": 0.9}, out
     assert post(url, "image/jpeg", jpg)[0] == 200
     assert post(url, "image/jpeg", b"not an image")[0] == 400
+
+    # camera: 1 khung/lần vào /frames/<device_id>; chốt đúng 1 lần sau CONFIRM_FRAMES khung liền cùng món; mỗi camera đếm riêng
+    frames = f"http://127.0.0.1:{httpd.server_port}/frames/7"
+    outs = [post(frames, "image/jpeg", jpg)[1] for _ in range(config.CONFIRM_FRAMES + 1)]
+    assert outs[0]["status"] == "confirming" and outs[0]["streak"] == 1 and not outs[0]["just_confirmed"], outs[0]
+    done = outs[config.CONFIRM_FRAMES - 1]
+    assert done["just_confirmed"] and done["status"] == "confirmed", done
+    assert done["result"][0] == {"label": "bun_bo_hue", "confidence": 0.9} and len(done["result"]) == 2, done
+    assert outs[-1]["status"] == "confirmed" and not outs[-1]["just_confirmed"] and "result" not in outs[-1], outs[-1]
+    assert post(f"http://127.0.0.1:{httpd.server_port}/frames/8", "image/jpeg", jpg)[1]["streak"] == 1
+    assert post(f"http://127.0.0.1:{httpd.server_port}/frames/", "image/jpeg", jpg)[0] == 404
+    assert post(frames, "image/jpeg", b"not an image")[0] == 400
     httpd.shutdown()
     print("ok")

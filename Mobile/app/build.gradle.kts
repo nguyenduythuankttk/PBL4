@@ -1,4 +1,3 @@
-import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -27,11 +26,6 @@ android {
         // (hoặc ./gradlew installDebug -PapiUrl=...)
         val apiUrl = (project.findProperty("apiUrl") as String?) ?: local.getProperty("API_URL") ?: "http://10.0.2.2:8080"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
-        // AI đọc camera (python demo_web.py): mặc định cùng máy với backend, cổng 8002, giống VITE_AI_URL của web.
-        // Khác máy: AI_URL=http://<IP>:8002 trong local.properties (hoặc -PaiUrl=...). Cắm cáp: adb reverse tcp:8002 tcp:8002
-        val aiUrl = (project.findProperty("aiUrl") as String?) ?: local.getProperty("AI_URL")
-            ?: URI(apiUrl).let { "${it.scheme}://${it.host}:8002" }
-        buildConfigField("String", "AI_URL", "\"$aiUrl\"")
         buildConfigField("String", "VIETMAP_API_KEY", "\"${local.getProperty("VIETMAP_API_KEY", "")}\"")
         buildConfigField("String", "VIETMAP_SERVICES_KEY", "\"${local.getProperty("VIETMAP_SERVICES_KEY", "")}\"")
     }

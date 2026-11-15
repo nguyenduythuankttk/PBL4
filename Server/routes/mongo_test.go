@@ -24,6 +24,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
 // Đánh giá + bài đăng (bình luận, trả lời lồng nhiều cấp, react) trên MongoDB thật, phần MySQL thay bằng SQLite (cần CGO):
@@ -31,7 +32,10 @@ import (
 //	docker run -d -p 27017:27017 mongo:7
 //	PBL4_TEST_MONGO_URI=mongodb://localhost:27017 go test ./routes -run TestMongo -v
 func TestMongoReviewsAndPosts(t *testing.T) {
-	mdb := testMongo(t)
+	uri := os.Getenv("PBL4_TEST_MONGO_URI")
+	if uri == "" {
+		t.Skip("đặt PBL4_TEST_MONGO_URI để chạy")
+	}
 	ctx := context.Background()
 	must := func(err error) {
 		t.Helper()
@@ -39,8 +43,12 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	must(err)
+	mdb := client.Database("pbl4_test_" + uuid.NewString()[:8])
+	t.Cleanup(func() { mdb.Drop(ctx); client.Disconnect(ctx) })
 
-	db := testDB(t)
+	db := testdb.Open(t)
 	must(db.AutoMigrate(&user.User{}, &store.Store{}, &food.Food{}))
 	alice, bob := user.User{UserName: "alice", Email: "a@x.vn"}, user.User{UserName: "bob", Email: "b@x.vn"}
 	must(db.Create(&alice).Error)
@@ -252,80 +260,4 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	n, err = mdb.Collection("post_comments").CountDocuments(ctx, bson.M{})
 	must(err)
 	check(n == 0, "xoá bài xoá luôn bình luận", n)
-}
-
-// testMongo: database MongoDB tạm trên PBL4_TEST_MONGO_URI, xoá khi test xong; không đặt biến thì bỏ qua test
-func testMongo(t *testing.T) *mongo.Database {
-	t.Helper()
-	uri := os.Getenv("PBL4_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("đặt PBL4_TEST_MONGO_URI để chạy")
-	}
-	client, err := mongo.Connect(options.Client().ApplyURI(uri))
-	if err != nil {
-		t.Fatal(err)
-	}
-	mdb := client.Database("pbl4_test_" + uuid.NewString()[:8])
-	t.Cleanup(func() { mdb.Drop(context.Background()); client.Disconnect(context.Background()) })
-	return mdb
-}
-
-// Xoá quán/món mà xoá đánh giá trong MongoDB lỗi thì còn đánh giá mồ côi; ghi đánh giá xong mà lưu điểm quán lỗi
-// thì điểm quán lệch. review.Reconcile lúc khởi động sửa cả hai, và không đụng gì khi bảng MySQL còn trống.
-func TestMongoReviewReconcile(t *testing.T) {
-	mdb := testMongo(t)
-	ctx := context.Background()
-	db := testDB(t)
-	if err := db.AutoMigrate(&store.Store{}, &food.Food{}); err != nil {
-		t.Fatal(err)
-	}
-	stores, foods := mdb.Collection("review_stores"), mdb.Collection("review_foods")
-	if _, err := stores.InsertMany(ctx, []any{
-		bson.M{"store_id": 1, "user_id": "a", "score": 4},
-		bson.M{"store_id": 1, "user_id": "b", "score": 1},
-		bson.M{"store_id": 2, "user_id": "a", "score": 5}, // quán 2 đã xoá
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := foods.InsertMany(ctx, []any{
-		bson.M{"food_id": 1, "user_id": "a", "score": 3},
-		bson.M{"food_id": 9, "user_id": "a", "score": 3}, // món 9 đã xoá
-	}); err != nil {
-		t.Fatal(err)
-	}
-	count := func(c *mongo.Collection) int64 {
-		n, err := c.CountDocuments(ctx, bson.M{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-
-	// MySQL trống (DB mới hoặc trỏ nhầm DB): không xoá đánh giá nào
-	if n, err := review.Reconcile(ctx, db, mdb); err != nil || n != 0 || count(stores) != 3 || count(foods) != 2 {
-		t.Fatalf("empty MySQL: deleted %d (%v), left %d store + %d food reviews", n, err, count(stores), count(foods))
-	}
-
-	// quán 1 điểm lệch (lần lưu điểm lỗi), quán 3 còn điểm dù không còn đánh giá nào
-	for _, v := range []any{
-		&store.Store{StoreID: 1, Name: "Q1", Address: "x", Rating: 5, RatingCount: 7},
-		&store.Store{StoreID: 3, Name: "Q3", Address: "x", Rating: 4, RatingCount: 1},
-		&food.Food{FoodID: 1, Name: "Phở", Label: "pho"},
-	} {
-		if err := db.Create(v).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n, err := review.Reconcile(ctx, db, mdb); err != nil || n != 2 || count(stores) != 2 || count(foods) != 1 {
-		t.Fatalf("deleted %d (%v), left %d store + %d food reviews, want 2 deleted, 2 + 1 left", n, err, count(stores), count(foods))
-	}
-	for id, want := range map[uint][2]float64{1: {2.5, 2}, 3: {0, 0}} {
-		var s store.Store
-		if err := db.First(&s, id).Error; err != nil {
-			t.Fatal(err)
-		}
-		if s.Rating != want[0] || float64(s.RatingCount) != want[1] {
-			t.Errorf("store %d: rating %v (%d), want %v (%v)", id, s.Rating, s.RatingCount, want[0], want[1])
-		}
-	}
 }

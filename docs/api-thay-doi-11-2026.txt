@@ -1,0 +1,123 @@
+THAY ĐỔI API CHO FRONTEND (WEB ADMIN + APP ANDROID)
+Branch fix/review-batch-1, ngày 12/11/2026. Gốc API: http://<server>:8080/api/v1
+
+Tóm tắt việc frontend cần làm:
+  [BẮT BUỘC] Màn đổi email (web hồ sơ admin, app tài khoản): đổi email trực tiếp không còn được, phải thêm bước nhập OTP (mục 2).
+  [NÊN LÀM]  Màn kết quả nhận diện: đọc "recognized" thay vì hiện thẳng món hạng 1 (mục 1).
+  [NÊN LÀM]  Thêm các chuỗi lỗi mới vào bảng dịch (mục 5): Web/js/shared/api.js KNOWN_ERRORS, Mobile Api.kt messages.
+  [TUỲ]      Nút "Tạo lại key" ở trang/màn thiết bị (mục 3).
+
+Mọi field mới đều là field THÊM VÀO: code frontend cũ không đọc field mới vẫn chạy (trừ mục 2).
+
+
+====================================================================================================
+1. KẾT QUẢ NHẬN DIỆN (SCAN): THÊM recognized, threshold, frames_confirmed
+====================================================================================================
+Áp dụng cho: GET /scans, GET /scans/:id, POST /scans, POST /scans/:id/confirm, POST /devices/scans
+
+  {
+    "scan_id": 12,
+    "source": "ESP32",                 // giữ nguyên "ESP32" | "Upload"
+    "results": [                       // giữ nguyên: vẫn đủ top-5, KỂ CẢ khi dưới ngưỡng
+      {"rank": 1, "food_id": 3, "food_name": "Mì Quảng", "confidence": 0.93},
+      {"rank": 2, "food_id": 7, "food_name": "Cao lầu",  "confidence": 0.04}
+    ],
+    "recognized": true,                // MỚI: món hạng 1 đạt ngưỡng
+    "threshold": 0.6,                  // MỚI: ngưỡng đang dùng (biến AI_MIN_CONFIDENCE trong Server/.env)
+    "frames_confirmed": 5,             // MỚI: số khung liên tiếp AI đã thấy cùng món trước khi chốt.
+                                       //      null = ảnh chụp 1 lần (nút chụp, upload từ app)
+    ... các field cũ giữ nguyên ...
+  }
+
+Quy tắc hiển thị:
+  - recognized = false  -> hiện "Không nhận diện được / không phải món ăn". KHÔNG hiện results[0] như món đã nhận diện.
+                           (có thể cho xem top-5 ở phần "chi tiết")
+  - recognized = true   -> hiện results[0].food_name + confidence như trước.
+  - results rỗng        -> recognized luôn false (AI trả mã món mà bảng foods chưa có: xem log Server).
+  - Vẽ vạch ngưỡng thì dùng "threshold", đừng ghi cứng 0.6.
+  - frames_confirmed khác null -> có thể ghi "Đã xác nhận qua 5 khung hình" (bằng chứng cho yêu cầu stream liên tục).
+
+Lưu ý: recognized được tính lúc trả về, không lưu DB. Đổi AI_MIN_CONFIDENCE thì scan cũ cũng được đánh giá lại.
+
+
+====================================================================================================
+2. ĐỔI EMAIL PHẢI QUA OTP (THAY ĐỔI BẮT BUỘC)
+====================================================================================================
+Lý do: trước đây PATCH /users/me đổi email thẳng, không chứng minh email là của mình. Kẻ xấu đổi email
+của mình thành email nạn nhân, nạn nhân đăng nhập Google bị gắn vào tài khoản của kẻ xấu.
+
+2.1 PATCH /users/me  (giữ nguyên cách gọi)
+  - Gửi email TRÙNG email hiện tại (app/web đang gửi lại cả hồ sơ khi lưu): bỏ qua, như cũ.
+  - Gửi email KHÁC email hiện tại: 400 {"error": "email change requires verification"}, KHÔNG field nào được lưu.
+  - Email khác đó đã thuộc tài khoản khác: vẫn 409 {"error": "email already in use"} như cũ.
+  => Màn sửa hồ sơ: nếu người dùng sửa ô email thì chuyển sang luồng 2.2, các field còn lại gửi PATCH như cũ
+     (không kèm email mới).
+
+2.2 Luồng đổi email mới (cần đăng nhập, header Authorization: Bearer <token>)
+  Bước 1: POST /users/me/email/otp     {"email": "moi@gmail.com"}
+          204                     -> mã 6 số đã gửi tới email MỚI (chưa cấu hình SMTP thì mã in ra log Server)
+          409 email already in use
+          429 otp requested too recently   (mỗi email chỉ xin lại sau 1 phút)
+          400 lỗi định dạng email
+
+  Bước 2: POST /users/me/email         {"email": "moi@gmail.com", "otp": "123456"}
+          200 hồ sơ mới (giống GET /users/me): {"username", "email", "email_verified": true, "phone", "avatar_url", "role"}
+          400 invalid or expired otp  (sai mã, hết hạn 10 phút, sai quá 5 lần, mã của email khác, mã xin để đăng ký)
+          409 email already in use    (tài khoản khác vừa lấy email đó)
+
+  Gửi chính email đang dùng cũng được: nhập đúng mã thì tài khoản thành "email_verified": true.
+
+2.3 GET /users/me thêm field "email_verified" (true/false)
+  false = tài khoản cũ chưa chứng minh email. Gợi ý: hiện nút "Xác thực email" (gọi luồng 2.2 với email hiện tại).
+
+2.4 Đăng nhập Google/Facebook
+  Email Google trùng 1 tài khoản CHƯA xác thực email: không gắn nữa, chuyển hướng với error=email_taken
+  (app đã có câu dịch: "Email này đã gắn với tài khoản khác..."). Tài khoản đã xác thực: như cũ.
+  Tài khoản có sẵn trong DB lúc nâng cấp được coi là đã xác thực (không ai bị ảnh hưởng).
+
+
+====================================================================================================
+3. TẠO LẠI DEVICE KEY (KHI KEY BỊ LỘ)
+====================================================================================================
+  POST /devices/:id/rotate-key          chủ thiết bị (JWT)  -> 403 nếu là thành viên, 404 nếu người ngoài
+  POST /admin/devices/:id/rotate-key    admin
+
+  200 giống lúc tạo thiết bị: {"device_id", "name", ..., "role", "lan_ip": null, "device_key": "<48 ký tự>"}
+  - Key cũ hết hiệu lực NGAY. device_key chỉ trả 1 lần: hiện cho người dùng chép, cảnh báo không hiện lại được.
+  - lan_ip bị xoá (có thể do người giữ key cũ báo lên); ESP32 nạp key mới sẽ báo lại trong 60 giây.
+  - Thành viên, lịch sử scan, vị trí giữ nguyên.
+  - Nên hỏi xác nhận trước khi gọi: camera đang chạy sẽ mất kết nối tới khi nạp key mới.
+
+
+====================================================================================================
+4. API CHO AI SERVICE (FRONTEND KHÔNG GỌI)
+====================================================================================================
+  POST /devices/recognitions   header X-Device-Key, multipart/form-data:
+    image             ảnh khung hình lúc chốt (JPEG/PNG/WebP, tối đa 5MB)
+    predictions       chuỗi JSON [{"label":"mi_quang","confidence":0.93}, ...]  (1-10 phần tử, confidence 0..1)
+    frames_confirmed  số nguyên >= 1
+    lat, lng          tuỳ chọn
+  201 scan như mục 1. Go lưu đúng các con số này, không gọi lại AI.
+  AI/ai-service/reporter.py là nơi gọi API này.
+
+
+====================================================================================================
+5. CHUỖI LỖI MỚI CẦN THÊM VÀO BẢNG DỊCH
+====================================================================================================
+  "email change requires verification"   -> "Đổi email cần xác thực bằng mã gửi tới email mới."
+  "invalid or expired otp"               -> (app đã có) "Mã xác thực sai hoặc đã hết hạn, gửi lại mã mới nhé."
+  "otp requested too recently"           -> (app đã có) "Vừa gửi mã rồi, đợi 1 phút rồi gửi lại nhé."
+  "predictions must be a JSON array of 1 to 10 {label, confidence 0..1}"   -> chỉ AI service gặp, không cần dịch
+
+  Web admin (Web/js/shared/api.js) CHƯA có 3 câu đầu: trang hồ sơ admin đang cho sửa email nên sẽ gặp.
+
+
+====================================================================================================
+6. ĐỀ XUẤT CHƯA LÀM: NỘI DUNG MÓN 3 NGÔN NGỮ (VI / EN / JA)  -- CẦN NHÓM CHỐT TRƯỚC KHI LÀM
+====================================================================================================
+  Đề xuất để frontend thiết kế màn trước, backend làm sau:
+    GET /foods?lang=en   GET /foods/:id?lang=ja
+      thiếu bản dịch ngôn ngữ đó thì trả tiếng Việt; thêm field "lang" cho biết đang là ngôn ngữ nào
+    Món có thêm: "ingredients" (thành phần), "allergens" (dị ứng: ["peanut","shrimp",...] mã cố định để app hiện biểu tượng)
+    Admin: PUT /admin/foods/:id/translations/:lang {"name","description","ingredients"}
+  Chưa có trong code. Tên field, danh sách mã dị ứng cần thống nhất trong buổi họp nhóm.

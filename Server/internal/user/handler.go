@@ -2,7 +2,6 @@ package user
 
 import (
 	"errors"
-	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -26,16 +25,14 @@ func respondError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
-	case errors.Is(err, ErrEmailLocked):
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrPhoneTaken):
+	case errors.Is(err, ErrEmailTaken), errors.Is(err, ErrPhoneTaken):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey): // tài khoản khác lấy mất ngay sau bước kiểm tra
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
+	case errors.Is(err, ErrEmailNeedsOTP):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
-		// không trả err.Error() cho client: lỗi DB lộ tên bảng, cột
-		log.Printf("user: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 	}
 }
 

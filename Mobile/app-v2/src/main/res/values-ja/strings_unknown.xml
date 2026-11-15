@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 7, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %2$d, %%. -->
+<resources>
+    <string name="unknown_title">Chưa rõ</string>
+    <string name="unknown_tip_closer">Lại gần</string>
+    <string name="unknown_tip_light">Thêm đèn</string>
+    <string name="unknown_tip_whole_plate">Cả đĩa</string>
+    <string name="unknown_rescan">Quét lại</string>
+    <string name="cd_fix_dish">Chọn đúng món</string>
+    <string name="cd_unknown_illustration">Chưa nhận ra món</string>
+    <string name="cd_confidence_bar">Độ tin cậy %1$d%%, cần ít nhất %2$d%%</string>
+</resources>

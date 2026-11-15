@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi các màn thêm theo bump-man-thieu-1..5 (Thông báo, Menu, Quên mật khẩu). TODO(dịch): bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). -->
+<resources>
+    <string name="notifications_title">Thông báo</string>
+    <string name="notifications_empty">Chưa có thông báo nào.</string>
+    <string name="cd_notification_unread">Chưa đọc</string>
+    <string name="menu_map">Bản đồ</string>
+    <string name="menu_regions">Ba miền</string>
+    <string name="menu_profile">Hồ sơ</string>
+    <string name="menu_community">Cộng đồng</string>
+    <string name="menu_settings">Cài đặt</string>
+    <string name="menu_about">Giới thiệu</string>
+    <string name="forgot_title">Quên mật khẩu</string>
+    <string name="forgot_body">Nhập email để nhận mã</string>
+    <string name="forgot_back_login">Quay lại đăng nhập</string>
+    <string name="phone_scan_title">Quét món</string>
+    <string name="phone_scan_left">Còn %1$d giây</string>
+    <string name="phone_scan_seconds">%1$d s</string>
+    <string name="phone_scan_hold">Giữ máy yên trên món ăn</string>
+    <string name="phone_scan_stop">Dừng</string>
+    <string name="phone_scan_again">Quét lại</string>
+    <string name="phone_scan_camera">Camera điện thoại</string>
+    <string name="phone_scan_denied">Cần quyền camera để quét món bằng điện thoại. Bật quyền camera cho SAN trong Cài đặt.</string>
+    <string name="phone_scan_open_settings">Mở Cài đặt</string>
+    <string name="checkin_ask_one">Có phải bạn đang ở</string>
+    <string name="checkin_ask_store">%1$s?</string>
+    <string name="checkin_ask_many">Bạn đang ở quán nào?</string>
+    <string name="checkin_yes">Đúng rồi</string>
+    <string name="checkin_no">Không phải</string>
+    <string name="checkin_none">Không phải quán nào</string>
+    <string name="checkin_confirm">Xác nhận</string>
+    <string name="checkin_distance">cách %1$d m</string>
+    <string name="checkin_store_row">%1$s · %2$d m</string>
+    <string name="checkin_already">Bạn đã check-in quán này từ trước</string>
+    <string name="checkin_done">Đã check-in %1$s</string>
+    <string name="checkin_visited">ĐÃ ĐẾN</string>
+    <string name="checkin_title">Check-in</string>
+    <string name="too_far_title">Bạn đang ở xa quán</string>
+    <string name="too_far_body">Hãy đến gần quán (trong 100 m) rồi quét lại mã QR.</string>
+    <string name="too_far_later">Để sau</string>
+    <string name="distance_m">%1$d m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="location_title">Cho SAN biết bạn đang ở đâu?</string>
+    <string name="location_body">Để check-in quán và tô vệt hành trình trên bản đồ. SAN chỉ dùng vị trí khi bạn quét.</string>
+    <string name="location_allow">Cho phép</string>
+    <string name="location_later">Không phải bây giờ</string>
+    <!-- Lượt G (phần dữ liệu 15/11, chữ chốt lại theo mockup bump-man-g-1/2) -->
+    <string name="profile_saved">Đã lưu hồ sơ.</string>
+    <string name="profile_phone_invalid">Số điện thoại chưa hợp lệ, ví dụ 0901234567.</string>
+    <string name="profile_phone_cannot_clear">Chưa xoá được số điện thoại, nhập số mới hoặc giữ số cũ.</string>
+    <string name="post_deleted">Đã xoá bài.</string>
+    <string name="comment_deleted">Đã xoá bình luận.</string>
+</resources>

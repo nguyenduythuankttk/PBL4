@@ -85,8 +85,12 @@ type Config struct{
 	R2 R2Config
 	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
-	// top-1 dưới ngưỡng này thì scan trả recognized=false ("không nhận diện được"); cùng số với AI/ai-service/config.py
+	// Ngưỡng tin cậy (0..1): dự đoán cao nhất thấp hơn mức này thì scan coi như "không nhận diện được".
+	// Phải cùng con số với CONF_THRESHOLD trong AI/ai-service/config.py.
 	AIMinConfidence float64
+	// Số khung liên tiếp cùng 1 món đạt ngưỡng thì chốt (phiên quét điện thoại, POST /scan-sessions).
+	// Phải cùng con số với CONFIRM_FRAMES trong AI/ai-service/config.py.
+	AIConfirmFrames int
 	SMTP SMTPConfig
 }
 func getENV(key,defaultValue string) string{
@@ -113,12 +117,6 @@ func getListENV(key, defaultValue string) []string{
 	}
 	return list
 }
-func getFloatENV(key string, defaultValue float64) float64{
-	if v, err := strconv.ParseFloat(os.Getenv(key), 64); err == nil {
-		return v
-	}
-	return defaultValue
-}
 func getDurationENV(key string, defaultValue time.Duration) time.Duration{
 	if value  := os.Getenv(key); value == ""{
 		return defaultValue
@@ -129,6 +127,31 @@ func getDurationENV(key string, defaultValue time.Duration) time.Duration{
 		}
 		return v;
 	}
+}
+// getRatioENV đọc số trong khoảng 0..1. Sai định dạng thì dừng luôn: âm thầm dùng số mặc định
+// sẽ làm ngưỡng nhận diện khác với con số ghi trong .env mà không ai biết.
+func getRatioENV(key string, defaultValue float64) float64{
+	value := os.Getenv(key)
+	if value == ""{
+		return defaultValue
+	}
+	v, err := strconv.ParseFloat(value, 64)
+	if err != nil || !(v >= 0 && v <= 1) { // viết kiểu này để NaN cũng bị loại
+		log.Fatalf("%s phai la so tu 0 den 1, dang la %q", key, value)
+	}
+	return v
+}
+// getPositiveIntENV: sai định dạng thì dừng, như getRatioENV
+func getPositiveIntENV(key string, defaultValue int) int{
+	value := os.Getenv(key)
+	if value == ""{
+		return defaultValue
+	}
+	v, err := strconv.Atoi(value)
+	if err != nil || v < 1 {
+		log.Fatalf("%s phai la so nguyen duong, dang la %q", key, value)
+	}
+	return v
 }
 func Load() *Config{
 	if err := godotenv.Load(); err!=nil {
@@ -186,7 +209,8 @@ func Load() *Config{
 			PublicURL: strings.TrimRight(getENV("UPLOAD_PUBLIC_URL", "http://localhost:8080/uploads"), "/"),
 		},
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
-		AIMinConfidence: getFloatENV("AI_MIN_CONFIDENCE", 0.6),
+		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
+		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),
 		SMTP: SMTPConfig{
 			Host:     getENV("SMTP_HOST", ""),
 			Port:     getENV("SMTP_PORT", "587"),

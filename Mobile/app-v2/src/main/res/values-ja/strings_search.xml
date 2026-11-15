@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 16 Tìm kiếm, Trang 17 Quét mã, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). -->
+<resources>
+    <string name="search_title">Tìm kiếm</string>
+    <string name="search_group_foods">MÓN</string>
+    <string name="search_group_stores">QUÁN</string>
+    <string name="search_none">Không tìm thấy món hay quán</string>
+    <string name="qr_title">Quét mã</string>
+    <string name="qr_scan">Quét</string>
+    <string name="qr_unknown">Mã này không phải của SAN.</string>
+    <string name="qr_scanner_missing">Máy chưa có trình quét của Google Play, thử cập nhật Google Play Services.</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="search_filter_foods">Hiện món</string>
+    <string name="search_filter_stores">Hiện quán</string>
+    <string name="cd_scan_qr">Quét mã QR</string>
+    <string name="search_try">Thử:</string>
+    <string name="search_try_1">Phở</string>
+    <string name="search_try_2">Bún bò Huế</string>
+    <string name="search_try_3">Bánh xèo</string>
+    <string name="search_recent">Gần đây</string>
+    <string name="search_recent_clear">Xoá</string>
+</resources>

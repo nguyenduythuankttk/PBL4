@@ -3,12 +3,9 @@ package routes
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
-	"image"
-	"image/jpeg"
-	"math"
 	"mime/multipart"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -23,145 +20,162 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
-// Luồng camera: demo_web.py chốt món trên 6 khung rồi gửi kết quả sang POST /devices/recognitions.
-// Go lưu đúng con số AI gửi (không gọi AI lần 2: AI_URL trỏ vào cổng đóng, gọi là 502),
-// người dùng xác nhận món đúng, web admin đọc độ chính xác từng món ở GET /admin/scans/accuracy.
-func TestCameraRecognitionStoredAsIsAndAccuracy(t *testing.T) {
-	db := testDB(t)
-	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}, &food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
+// Luồng stream: AI service chốt món qua nhiều khung rồi gửi POST /devices/recognitions (X-Device-Key).
+// Go phải lưu ĐÚNG các con số AI service gửi và không gọi lại AI (AI_URL trong test trỏ vào cổng chết:
+// nếu Go vẫn gọi AI thì request thành 502).
+func TestDeviceRecognitionStoresConfirmedResultWithoutCallingAI(t *testing.T) {
+	db := testdb.Open(t)
+	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{},
+		&food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
 		t.Fatal(err)
 	}
-	admin := &user.User{UserName: "admin", Email: "admin@x.vn", Role: "admin"}
-	plain := &user.User{UserName: "plain", Email: "plain@x.vn"}
-	pho := &food.Food{Name: "Phở", Label: "pho"}
-	bun := &food.Food{Name: "Bún bò Huế", Label: "bun_bo_hue"}
-	for _, v := range []any{admin, plain, pho, bun} {
-		if err := db.Create(v).Error; err != nil {
+	owner := &user.User{UserName: "owner", Email: "owner@x.vn"}
+	if err := db.Create(owner).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []food.Food{{Name: "Mì Quảng", Label: "mi_quang"}, {Name: "Cao lầu", Label: "cao_lau"}} {
+		if err := db.Create(&f).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
-	local, err := storage.NewLocal(t.TempDir(), "http://localhost:8080/uploads")
+	created, err := device.NewService(device.NewRepository(db)).Create(owner.UserID, &device.CreateRequest{Name: "Cam test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	uploadDir := t.TempDir()
+	local, err := storage.NewLocal(uploadDir, "http://img")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: "http://127.0.0.1:1", AIMinConfidence: 0.6}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	api := r.Group("/api/v1")
-	adminAPI := api.Group("/admin", middleware.RequireAuth(cfg), requireActiveUser(db), middleware.RequireRole("admin"))
-	registerDevice(api, adminAPI, db, cfg)
-	registerScan(api, adminAPI, db, cfg, upload.New(local))
+	registerScan(r.Group("/api/v1"), db, cfg, upload.New(local))
 
-	token := func(u *user.User) string {
-		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{Role: u.Role, RegisteredClaims: jwt.RegisteredClaims{
-			Subject: u.UserID.String(), ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-		}}).SignedString([]byte("test"))
+	jpeg := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, bytes.Repeat([]byte{0}, 64)...)
+	// form: field nào để "" thì không gửi
+	post := func(path, key string, image []byte, predictions, frames string) (int, map[string]any) {
+		t.Helper()
+		var body bytes.Buffer
+		w := multipart.NewWriter(&body)
+		if image != nil {
+			part, err := w.CreateFormFile("image", "frame.jpg")
+			if err != nil {
+				t.Fatal(err)
+			}
+			part.Write(image)
+		}
+		if predictions != "" {
+			w.WriteField("predictions", predictions)
+		}
+		if frames != "" {
+			w.WriteField("frames_confirmed", frames)
+		}
+		w.Close()
+		req := httptest.NewRequest("POST", "/api/v1"+path, &body)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		if key != "" {
+			req.Header.Set(device.KeyHeader, key)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		var out map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	savedImages := func() int {
+		t.Helper()
+		files, err := os.ReadDir(uploadDir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return tok
+		return len(files)
 	}
-	call := func(u *user.User, method, path, body string, out any) int {
-		t.Helper()
-		req := httptest.NewRequest(method, "/api/v1"+path, bytes.NewBufferString(body))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+token(u))
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		if out != nil && json.Unmarshal(w.Body.Bytes(), out) != nil {
-			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
-		}
-		return w.Code
+
+	// AI service gửi top-3: món đã chốt, 1 món phụ, và 1 label DB chưa có (bị bỏ qua)
+	const preds = `[{"label":"mi_quang","confidence":0.93},{"label":"mon_la","confidence":0.04},{"label":"cao_lau","confidence":0.02}]`
+	code, got := post("/devices/recognitions", created.DeviceKey, jpeg, preds, "5")
+	if code != 201 {
+		t.Fatalf("recognition: %d %v", code, got)
 	}
-	var frame bytes.Buffer
-	if err := jpeg.Encode(&frame, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil); err != nil {
+	results, _ := got["results"].([]any)
+	if got["recognized"] != true || got["threshold"] != 0.6 || got["frames_confirmed"] != 5.0 ||
+		got["source"] != "ESP32" || got["device_id"] != float64(created.DeviceID) || len(results) != 2 {
+		t.Fatalf("recognition body: %v", got)
+	}
+	top := results[0].(map[string]any)
+	if top["food_name"] != "Mì Quảng" || top["confidence"] != 0.93 || top["rank"] != 1.0 {
+		t.Fatalf("hang 1 = %v, want Mì Quảng 0.93 (dung con so AI service gui)", top)
+	}
+	if savedImages() != 1 {
+		t.Fatalf("so anh da luu = %d, want 1", savedImages())
+	}
+
+	// chủ thiết bị đọc lại qua GET /scans (app, web) thấy đúng scan đó
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{Role: "user", RegisteredClaims: jwt.RegisteredClaims{
+		Subject: owner.UserID.String(), ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+	}}).SignedString([]byte("test"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	recognize := func(key, predictions string) (int, scan.Response) {
-		t.Helper()
-		var body bytes.Buffer
-		mw := multipart.NewWriter(&body)
-		fw, _ := mw.CreateFormFile("image", "frame.jpg")
-		fw.Write(frame.Bytes())
-		mw.WriteField("predictions", predictions)
-		mw.Close()
-		req := httptest.NewRequest("POST", "/api/v1/devices/recognitions", &body)
-		req.Header.Set("Content-Type", mw.FormDataContentType())
-		req.Header.Set("X-Device-Key", key)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		var res scan.Response
-		_ = json.Unmarshal(w.Body.Bytes(), &res)
-		return w.Code, res
+	req := httptest.NewRequest("GET", "/api/v1/scans", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	var list struct {
+		Total int64           `json:"total"`
+		Items []scan.Response `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != 200 {
+		t.Fatalf("GET /scans: %d %s", rec.Code, rec.Body)
+	}
+	if list.Total != 1 || !list.Items[0].Recognized || list.Items[0].FramesConfirmed == nil || *list.Items[0].FramesConfirmed != 5 {
+		t.Fatalf("GET /scans: %s", rec.Body)
 	}
 
-	var created device.CreatedResponse
-	if code := call(admin, "POST", "/admin/devices", `{"name":"Cam","latitude":16.05,"longitude":108.2}`, &created); code != 201 {
-		t.Fatalf("create device: %d", code)
-	}
-	key := created.DeviceKey
-
-	code, s1 := recognize(key, `[{"label":"pho","confidence":0.91},{"label":"bun_bo_hue","confidence":0.05}]`)
-	if code != 201 || len(s1.Results) != 2 || s1.Results[0].FoodName != "Phở" || s1.Results[0].Confidence != 0.91 ||
-		!s1.Recognized || s1.Threshold != 0.6 || s1.Source != scan.ESP32 || s1.DeviceID == nil {
-		t.Fatalf("recognition not stored as sent: %d %+v", code, s1)
-	}
-	if code, _ := recognize(key, `[{"label":"banh_xeo","confidence":0.9},{"label":"pho","confidence":0.1}]`); code != 422 {
-		t.Fatalf("top-1 label missing from foods must be 422 (not stored with pho on top), got %d", code)
-	}
-	for _, bad := range []string{`[]`, `[{"label":"pho","confidence":1.5}]`, `[{"label":"","confidence":0.9}]`, `not json`} {
-		if code, _ := recognize(key, bad); code != 400 {
-			t.Fatalf("predictions %s: got %d, want 400", bad, code)
+	// dữ liệu sai: không lưu scan, không để lại ảnh mồ côi
+	for _, tc := range []struct {
+		name, key     string
+		image         []byte
+		preds, frames string
+		want          int
+	}{
+		{"thieu device key", "", jpeg, preds, "5", 401},
+		{"sai device key", "wrong", jpeg, preds, "5", 401},
+		{"thieu anh", created.DeviceKey, nil, preds, "5", 400},
+		{"thieu predictions", created.DeviceKey, jpeg, "", "5", 400},
+		{"predictions khong phai JSON", created.DeviceKey, jpeg, "mi_quang", "5", 400},
+		{"predictions rong", created.DeviceKey, jpeg, "[]", "5", 400},
+		{"confidence lon hon 1", created.DeviceKey, jpeg, `[{"label":"mi_quang","confidence":1.5}]`, "5", 400},
+		{"confidence am", created.DeviceKey, jpeg, `[{"label":"mi_quang","confidence":-0.1}]`, "5", 400},
+		{"label rong", created.DeviceKey, jpeg, `[{"label":" ","confidence":0.9}]`, "5", 400},
+		{"thieu frames_confirmed", created.DeviceKey, jpeg, preds, "", 400},
+		{"frames_confirmed = 0", created.DeviceKey, jpeg, preds, "0", 400},
+		{"anh khong phai anh", created.DeviceKey, []byte("khong phai anh"), preds, "5", 415},
+	} {
+		if code, got := post("/devices/recognitions", tc.key, tc.image, tc.preds, tc.frames); code != tc.want {
+			t.Errorf("%s: %d %v, want %d", tc.name, code, got, tc.want)
 		}
 	}
-	_, s2 := recognize(key, `[{"label":"pho","confidence":0.7}]`)
-
-	// key lộ: tạo key mới, key cũ hết hiệu lực ngay
-	var rotated device.CreatedResponse
-	if code := call(admin, "POST", fmt.Sprintf("/admin/devices/%d/rotate-key", created.DeviceID), "", &rotated); code != 200 || rotated.DeviceKey == key {
-		t.Fatalf("rotate key: %d %+v", code, rotated)
+	var scans int64
+	if err := db.Model(&scan.Scan{}).Count(&scans).Error; err != nil {
+		t.Fatal(err)
 	}
-	if code, _ := recognize(key, `[{"label":"pho","confidence":0.9}]`); code != 401 {
-		t.Fatalf("old key after rotation: got %d, want 401", code)
-	}
-	if code, _ := recognize(rotated.DeviceKey, `[{"label":"bun_bo_hue","confidence":0.88}]`); code != 201 {
-		t.Fatalf("new key: got %d, want 201", code)
+	if scans != 1 || savedImages() != 1 {
+		t.Fatalf("sau cac request sai: %d scan, %d anh, want 1 va 1", scans, savedImages())
 	}
 
-	// người dùng xác nhận: s1 đúng là phở, s2 AI nói phở nhưng thật ra là bún bò; scan thứ 3 chưa ai xác nhận
-	for _, c := range []struct{ id, food uint }{{s1.ScanID, pho.FoodID}, {s2.ScanID, bun.FoodID}} {
-		if code := call(admin, "POST", fmt.Sprintf("/scans/%d/confirm", c.id), fmt.Sprintf(`{"food_id":%d}`, c.food), nil); code != 200 {
-			t.Fatalf("confirm: %d", code)
-		}
-	}
-
-	var acc scan.AccuracyResponse
-	if code := call(admin, "GET", "/admin/scans/accuracy", "", &acc); code != 200 {
-		t.Fatalf("accuracy: %d", code)
-	}
-	if acc.Total != 3 || acc.Confirmed != 2 || acc.Correct != 1 || len(acc.Dishes) != 2 {
-		t.Fatalf("totals: %+v", acc)
-	}
-	byName := map[string]scan.DishAccuracy{}
-	for _, d := range acc.Dishes {
-		byName[d.FoodName] = d
-	}
-	p, b := byName["Phở"], byName["Bún bò Huế"]
-	if p.Confirmed != 1 || p.Correct != 1 || p.Predicted != 2 || math.Abs(p.AvgConfidence-0.805) > 1e-9 || p.Pending != 0 {
-		t.Fatalf("pho: %+v", p)
-	}
-	if b.Confirmed != 1 || b.Correct != 0 || b.Predicted != 0 || b.Pending != 1 {
-		t.Fatalf("bun bo hue: %+v", b)
-	}
-	if len(acc.Confusions) != 1 || acc.Confusions[0].TruthName != "Bún bò Huế" || acc.Confusions[0].PredName != "Phở" {
-		t.Fatalf("confusions: %+v", acc.Confusions)
-	}
-	if call(admin, "GET", "/admin/scans/accuracy?source=Upload", "", &acc); acc.Total != 0 || len(acc.Dishes) != 0 {
-		t.Fatalf("source filter: %+v", acc)
-	}
-	if code := call(plain, "GET", "/admin/scans/accuracy", "", nil); code != 403 {
-		t.Fatalf("non-admin: got %d, want 403", code)
+	// đường cũ /devices/scans (ảnh chụp 1 lần) vẫn phải gọi AI: AI chết thì 502 và ảnh vừa lưu bị xoá
+	req = httptest.NewRequest("POST", "/api/v1/devices/scans", bytes.NewReader(jpeg))
+	req.Header.Set("Content-Type", "image/jpeg")
+	req.Header.Set(device.KeyHeader, created.DeviceKey)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != 502 || savedImages() != 1 {
+		t.Fatalf("/devices/scans khi AI chet: %d, %d anh, want 502 va 1 anh", rec.Code, savedImages())
 	}
 }

@@ -99,7 +99,7 @@ func sendOTPMail(m config.SMTPConfig, to, code string) error {
 		"Content-Type: text/plain; charset=UTF-8\r\n" +
 		"Content-Transfer-Encoding: 8bit\r\n\r\n" +
 		"Mã xác thực của bạn là " + code + ". Mã có hiệu lực trong 10 phút.\r\n" +
-		"Nếu bạn không đăng ký tài khoản, hãy bỏ qua email này.\r\n"
+		"Nếu bạn không yêu cầu mã này, hãy bỏ qua email này.\r\n" // dùng chung cho đăng ký và đổi email
 	// ponytail: smtp.SendMail không có timeout, SMTP treo thì request treo theo; cần thì tự Dial với deadline.
 	return smtp.SendMail(m.Host+":"+m.Port, smtp.PlainAuth("", m.User, m.Password, m.Host), m.From, []string{to}, []byte(msg))
 }

@@ -1,0 +1,142 @@
+package com.pbl4.food.v2.data
+
+import com.pbl4.food.v2.ui.components.Candidate
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Một lần nhận diện (GET /scans, docs/api-thay-doi-11-2026.txt mục 1). [results] đã xếp theo confidence giảm dần.
+ * [recognized] = món hạng 1 đạt [threshold]; [framesConfirmed] = số khung đã chốt (luồng stream), null = chụp 1 ảnh.
+ */
+data class Scan(
+    val id: Long,
+    val deviceId: Long?,
+    val imageUrl: String?,
+    val results: List<Candidate>,
+    val recognized: Boolean,
+    val threshold: Float,
+    val framesConfirmed: Int?,
+    val createdAtMillis: Long?,
+    /** "Device" (ESP32) / "Phone" (quét điện thoại) / "Upload"...; null = server cũ chưa trả */
+    val source: String? = null,
+    /** Món người dùng báo là đúng (POST /scans/:id/confirm), null = chưa báo */
+    val confirmedFoodId: Long? = null,
+)
+
+/** Món ăn (GET /foods/:id). API hiện chưa có thành phần, dị ứng, bản dịch (Cần backend). */
+data class Food(val id: Long, val name: String, val description: String?, val imageUrls: List<String>)
+
+/** Camera ESP32 (GET /devices). [lastSeenAtMillis] = lần heartbeat gần nhất (ESP gửi mỗi 60 giây). */
+data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?, val isOwner: Boolean = true) {
+    /** Còn kết nối nếu heartbeat trong 150 giây gần đây (2 lần heartbeat + dư). */
+    fun isOnline(nowMillis: Long): Boolean = lastSeenAtMillis != null && nowMillis - lastSeenAtMillis < ONLINE_WINDOW_MS
+
+    companion object {
+        const val ONLINE_WINDOW_MS = 150_000L
+    }
+}
+
+internal fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else optString(key)
+
+internal fun parseScan(o: JSONObject): Scan {
+    val items = o.optJSONArray("results") ?: JSONArray()
+    val results = (0 until items.length()).map { i ->
+        val r = items.getJSONObject(i)
+        Candidate(name = r.optString("food_name"), confidence = r.optDouble("confidence", 0.0).toFloat(), foodId = r.optLong("food_id"))
+    }
+    return Scan(
+        id = o.getLong("scan_id"),
+        deviceId = if (o.isNull("device_id")) null else o.optLong("device_id"),
+        imageUrl = o.stringOrNull("image_url")?.takeIf { it.isNotBlank() },
+        results = results,
+        recognized = o.optBoolean("recognized", false),
+        threshold = o.optDouble("threshold", 0.6).toFloat(),
+        framesConfirmed = if (o.isNull("frames_confirmed") || !o.has("frames_confirmed")) null else o.optInt("frames_confirmed"),
+        createdAtMillis = o.stringOrNull("created_at")?.let { parseServerTime(it) },
+        source = o.stringOrNull("source")?.takeIf { it.isNotBlank() },
+        confirmedFoodId = if (o.isNull("confirmed_food_id") || !o.has("confirmed_food_id")) null else o.optLong("confirmed_food_id"),
+    )
+}
+
+internal fun parseFood(o: JSONObject): Food {
+    val images = o.optJSONArray("images") ?: JSONArray()
+    return Food(
+        id = o.getLong("food_id"),
+        name = o.optString("name"),
+        description = o.stringOrNull("description")?.takeIf { it.isNotBlank() },
+        imageUrls = (0 until images.length()).mapNotNull { images.optString(it).takeIf { s -> s.isNotBlank() } },
+    )
+}
+
+internal fun parseDevice(o: JSONObject) = Device(
+    id = o.getLong("device_id"),
+    name = o.optString("name"),
+    lastSeenAtMillis = o.stringOrNull("last_seen_at")?.let { parseServerTime(it) },
+    isOwner = o.optString("role", "owner") == "owner",
+)
+
+/**
+ * Giờ Go trả về dạng RFC 3339, có thể kèm phần lẻ giây tới 9 chữ số: "2026-11-13T00:12:34.123456+07:00" hoặc "...Z".
+ * Bỏ phần lẻ giây rồi đọc (SimpleDateFormat chạy được từ API 24). Sai định dạng trả null.
+ */
+fun parseServerTime(text: String): Long? = runCatching {
+    val normalized = text.trim()
+        .replace(Regex("""\.\d+"""), "")
+        .replace(Regex("Z$"), "+00:00")
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .parse(normalized)?.time
+}.getOrNull()
+
+/**
+ * Giờ [millis] dạng RFC 3339 UTC như server Go trả ("2026-11-15T10:58:09Z"), cho dữ liệu giả. Không dùng java.time.Instant
+ * (cần API 26, app chạy từ API 24: lint NewApi 15/11).
+ */
+fun formatServerTime(millis: Long): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(millis))
+
+/**
+ * Quán (GET /stores, /stores/:id). [openTime], [closeTime] dạng "HH:mm" (pkg/clock của Go); [isOpen] server tính theo giờ
+ * server. API CHƯA có miền của quán (màu tem) và chưa lọc được theo món.
+ */
+data class Store(
+    val id: Long,
+    val name: String,
+    val address: String,
+    val imageUrls: List<String>,
+    val latitude: Double,
+    val longitude: Double,
+    val openTime: String,
+    val closeTime: String,
+    val isOpen: Boolean,
+    val rating: Float,
+    val ratingCount: Int,
+)
+
+/** Một dòng menu của quán (GET /stores/:id/menu). Cùng 1 món có thể có nhiều dòng theo cỡ (size). */
+data class MenuItem(val foodId: Long, val foodName: String, val isAvailable: Boolean)
+
+internal fun parseStore(o: JSONObject): Store {
+    val images = o.optJSONArray("images") ?: JSONArray()
+    return Store(
+        id = o.getLong("store_id"),
+        name = o.optString("name"),
+        address = o.optString("address"),
+        imageUrls = (0 until images.length()).mapNotNull { images.optString(it).takeIf { s -> s.isNotBlank() } },
+        latitude = o.optDouble("latitude", 0.0),
+        longitude = o.optDouble("longitude", 0.0),
+        openTime = o.optString("open_time"),
+        closeTime = o.optString("close_time"),
+        isOpen = o.optBoolean("is_open", true),
+        rating = o.optDouble("rating", 0.0).toFloat(),
+        ratingCount = o.optInt("rating_count", 0),
+    )
+}
+
+internal fun parseMenuItem(o: JSONObject) = MenuItem(
+    foodId = o.optLong("food_id"),
+    foodName = o.optString("food_name"),
+    isAvailable = o.optBoolean("is_available", true),
+)

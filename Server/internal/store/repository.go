@@ -103,3 +103,7 @@ func (r *Reponsitory) DeleteImage(storeID, imageID uint) error {
 		return tx.Model(&next).Update("is_cover", true).Error
 	})
 }
+
+func (r *Reponsitory) SetQRToken(id uint, token string) error {
+	return r.db.Model(&Store{}).Where("store_id = ?", id).Update("qr_token", token).Error
+}

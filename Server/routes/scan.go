@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
 	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL), cfg.AIMinConfidence)
 	h := scan.NewHandler(svc, images)
 
@@ -23,10 +23,25 @@ func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, 
 	scans.GET("/:id", h.Get)
 	scans.POST("/:id/confirm", h.Confirm)
 
-	// camera ESP32: demo_web.py chốt món trên luồng video rồi gửi kết quả, xác thực bằng X-Device-Key của camera
-	// nên nằm ngoài group /devices (group đó cần JWT)
+	// ESP32: xác thực bằng header X-Device-Key nên nằm ngoài group /devices (group đó cần JWT)
 	devices := device.NewService(device.NewRepository(db))
-	api.POST("/devices/recognitions", device.RequireKey(devices), requireActiveUser(db), h.Recognize)
+	api.POST("/devices/scans", device.RequireKey(devices), requireActiveUser(db), h.UploadFromDevice)
+	// AI service (luồng stream) gửi món đã chốt + khung hình, cũng xác thực bằng X-Device-Key
+	api.POST("/devices/recognitions", device.RequireKey(devices), requireActiveUser(db), h.UploadRecognition)
+	// camera ESP32 (bản mới, WiFi bất kỳ) gửi từng khung JPEG; Go chuyển sang AI, AI chốt theo camera, Go lưu khung đã chốt
+	api.POST("/devices/frames", device.RequireKey(devices), requireActiveUser(db), h.UploadFrame)
 
-	admin.GET("/scans/accuracy", h.Accuracy)
+	// phiên quét (HOP-DONG-API.md mục 2, 3, 5): điện thoại gửi khung, Go chốt bằng logic của decision.py
+	confirmFrames := cfg.AIConfirmFrames
+	if confirmFrames == 0 { // test dựng Config tay, không qua config.Load
+		confirmFrames = 5
+	}
+	sessions := scan.NewSessions(h, devices, confirmFrames)
+	phone := api.Group("/scan-sessions", middleware.RequireAuth(cfg), requireActiveUser(db))
+	phone.POST("", sessions.Open)
+	phone.POST("/:id/frames", sessions.Frame)
+	// máy quét bấm "Quét" rồi hỏi trạng thái; app hỏi trạng thái của máy quét mình xem được
+	api.POST("/devices/scan-start", device.RequireKey(devices), requireActiveUser(db), sessions.DeviceStart)
+	api.GET("/devices/me/latest", device.RequireKey(devices), requireActiveUser(db), sessions.DeviceLatestMe)
+	api.GET("/devices/:id/latest", middleware.RequireAuth(cfg), requireActiveUser(db), sessions.DeviceLatest)
 }

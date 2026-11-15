@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): Trang 6, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$s. -->
+<resources>
+    <string name="detail_find_stores">Tìm quán</string>
+    <string name="detail_allergy">Dị ứng: %1$s</string>
+    <string name="list_separator">", "</string>
+    <string name="detail_allergy_unknown">Chưa có thông tin dị ứng</string>
+    <string name="detail_no_translation">Chưa có bản dịch</string>
+    <string name="cd_save_food">Lưu món</string>
+    <string name="cd_unsave_food">Bỏ lưu món</string>
+    <string name="cd_ingredients">Thành phần: %1$s</string>
+</resources>

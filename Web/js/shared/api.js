@@ -69,9 +69,6 @@ const KNOWN_ERRORS = {
   'cannot read image': 'Không đọc được ảnh hoặc ảnh lớn hơn 5MB.',
   'upload failed': 'Tải ảnh lên thất bại, vui lòng thử lại.',
   'image upload is not configured': 'Máy chủ chưa cấu hình nơi lưu ảnh (Cloudflare R2).',
-  'email cannot be changed': 'Không đổi được email của tài khoản.',
-  'too many requests': 'Thử quá nhiều lần, vui lòng đợi 1 phút rồi thử lại.',
-  'database unavailable': 'API đang chạy nhưng MySQL hoặc MongoDB mất kết nối.',
 }
 
 // Tên field trong struct Go -> nhãn hiển thị

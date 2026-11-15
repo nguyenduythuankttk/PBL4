@@ -1,7 +1,10 @@
-"""Gửi món đã chốt sang backend Go: POST /api/v1/devices/recognitions (header X-Device-Key, multipart).
+"""Gửi món đã chốt sang backend Go: POST /api/v1/devices/recognitions (header X-Device-Key, multipart/form-data).
 
-Gửi ảnh khung vừa chốt + top-5 đã lấy trung bình trên CONFIRM_FRAMES khung (decision.py).
-Go chỉ lưu, KHÔNG gọi lại AI, nên con số lưu DB đúng bằng con số lúc chốt -> web/app đọc qua GET /scans.
+Gửi khung hình lúc chốt + top-5 dự đoán + số khung đã chốt. Go LƯU ĐÚNG các con số này, không gọi lại
+server.py /predict. Bản cũ chỉ gửi ảnh cho Go đoán lại: ảnh đã nén JPEG nên confidence lệch vài %,
+có khi ra món khác (hoặc tụt dưới ngưỡng) so với món vừa chốt trên màn hình.
+Web/app đọc kết quả qua GET /scans.
+
 Chỉ gọi khi DecisionMaker báo just_confirmed (1 lần cho mỗi món), không gửi từng khung.
 Gửi ở luồng nền: Go chậm hoặc mất mạng thì video vẫn chạy bình thường.
 """
@@ -14,7 +17,8 @@ import requests
 import config
 from labels_map import to_dish_code
 
-TIMEOUT_S = 15  # Go chỉ lưu ảnh + ghi DB, không chờ AI
+TIMEOUT_S = 15  # Go chỉ lưu ảnh + ghi DB, không còn chờ AI
+TOPK = 5        # số dự đoán gửi kèm; Go giữ tối đa 5 kết quả cho mỗi scan
 
 
 class Reporter:
@@ -24,29 +28,44 @@ class Reporter:
         if not device_key:
             print("[reporter] chưa đặt PBL4_DEVICE_KEY -> chỉ nhận diện, không gửi sang Go")
 
-    def report(self, frame, result):
-        """frame: khung vừa chốt (BGR); result: Decision.result. Trả về ngay, việc gửi chạy ở luồng nền."""
+    def report(self, frame, top, frames_confirmed):
+        """Gửi khung hình đã chốt (BGR) kèm kết quả. Trả về ngay, việc gửi chạy ở luồng nền.
+
+        top: [(tên lớp gốc, confidence), ...] như Classifier.predict trả về, phần tử đầu là món vừa chốt.
+        frames_confirmed: số lần đoán liên tiếp món đó vượt ngưỡng (Decision.streak).
+        """
         if not self.device_key:
             return
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
         if not ok:
             print("[reporter] không nén được ảnh")
             return
-        predictions = [{"label": to_dish_code(lb), "confidence": round(c, 4)} for lb, c in result]
-        threading.Thread(target=self._send, args=(buf.tobytes(), predictions), daemon=True).start()
+        # label = mã món (khớp foods.label); làm tròn 4 chữ số như demo_web.py hiển thị,
+        # để con số lưu trong DB trùng con số trên màn hình lúc chốt
+        predictions = [{"label": to_dish_code(lb), "confidence": round(c, 4)} for lb, c in top[:TOPK]]
+        threading.Thread(target=self._send, args=(buf.tobytes(), predictions, frames_confirmed), daemon=True).start()
 
-    def _send(self, jpeg, predictions):
+    def _send(self, jpeg, predictions, frames_confirmed):
         try:
             r = requests.post(self.url, timeout=TIMEOUT_S, headers={"X-Device-Key": self.device_key},
                               files={"image": ("frame.jpg", jpeg, "image/jpeg")},
-                              data={"predictions": json.dumps(predictions)})
+                              data={"predictions": json.dumps(predictions), "frames_confirmed": str(frames_confirmed)})
         except requests.RequestException as e:
             print(f"[reporter] không gửi được sang Go: {e}")
             return
+        if r.status_code == 404:
+            print("[reporter] Go trả 404: Server đang chạy bản cũ, chưa có /devices/recognitions -> cập nhật rồi chạy lại Server")
+            return
         if r.status_code != 201:
-            # 422 = label món chưa có trong DB (kiểm tra cột Label của món trên web admin)
             print(f"[reporter] Go trả {r.status_code}: {r.text[:200]}")
             return
         scan = r.json()
-        top = scan["results"][0]
-        print(f"[reporter] đã lưu scan #{scan['scan_id']}: {top['food_name']} {top['confidence']:.1%}")
+        sent = f"{predictions[0]['label']} {predictions[0]['confidence']:.1%}"
+        top = scan["results"][0] if scan.get("results") else None
+        if top is None:
+            saved = "không khớp món nào trong DB (kiểm tra cột Label của món trên web admin)"
+        else:
+            saved = f"{top['food_name']} {top['confidence']:.1%}"
+            if not scan.get("recognized", True):
+                saved += f" nhưng DƯỚI ngưỡng {scan.get('threshold')} của Go (AI_MIN_CONFIDENCE khác CONF_THRESHOLD?)"
+        print(f"[reporter] đã lưu scan #{scan['scan_id']}: {saved}  (lúc chốt: {sent})")

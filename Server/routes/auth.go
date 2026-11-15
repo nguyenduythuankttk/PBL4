@@ -1,8 +1,6 @@
 package routes
 
 import (
-	"time"
-
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -27,11 +25,9 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 
 	a := rg.Group("/auth")
 	{
-		// chống dò mật khẩu / spam email OTP (mật khẩu tối thiểu chỉ 6 ký tự)
-		a.POST("/register/otp", middleware.RateLimit(5, 10*time.Minute, middleware.ByIP), h.SendRegisterOTP)
+		a.POST("/register/otp", h.SendRegisterOTP)
 		a.POST("/register", h.Register)
-		a.POST("/login", middleware.RateLimit(10, time.Minute, middleware.ByIP),
-			middleware.RateLimit(5, time.Minute, middleware.ByEmail), h.Login)
+		a.POST("/login", h.Login)
 		a.POST("/refresh", h.Refresh)
 		a.POST("/logout", h.Logout)
 
@@ -39,4 +35,10 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 		a.GET("/oauth/:provider/callback", h.OAuthCallback)
 		a.POST("/oauth/exchange", h.OAuthExchange)
 	}
+
+	// Đổi email cần OTP gửi tới email mới: handler nằm ở module auth (nơi giữ OTP và gửi mail),
+	// đường dẫn đặt cạnh /users/me cho đúng tài nguyên. PATCH /users/me không đổi được email.
+	email := rg.Group("/users/me/email", middleware.RequireAuth(cfg), requireActiveUser(db))
+	email.POST("/otp", h.SendEmailChangeOTP)
+	email.POST("", h.ChangeEmail)
 }

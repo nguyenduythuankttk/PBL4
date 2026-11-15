@@ -1,0 +1,298 @@
+package scan
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
+)
+
+func top(pairs ...any) []aiclient.Prediction {
+	var out []aiclient.Prediction
+	for i := 0; i < len(pairs); i += 2 {
+		out = append(out, aiclient.Prediction{Label: pairs[i].(string), Confidence: pairs[i+1].(float64)})
+	}
+	return out
+}
+
+// Cùng các ca với AI/ai-service/test_decision.py (bỏ ca reset_frames, xem decider). Đổi quy tắc thì sửa cả 2 bên.
+func TestDeciderMatchesDecisionPy(t *testing.T) {
+	pho, bun, low := top("Pho", 0.9, "Bun", 0.1), top("Bun", 0.8, "Pho", 0.2), top("Pho", 0.4, "Bun", 0.35)
+	feed := func(d *decider, tp []aiclient.Prediction, n int) (streak int, res []aiclient.Prediction) {
+		for i := 0; i < n; i++ {
+			if streak, res = d.update(tp); res != nil && i < n-1 {
+				t.Fatalf("chot som o khung %d", i+1)
+			}
+		}
+		return
+	}
+
+	d := &decider{threshold: 0.6, confirmFrames: 6}
+	if s, res := feed(d, pho, 5); s != 5 || res != nil {
+		t.Fatalf("5 khung: streak %d res %v", s, res)
+	}
+	s, res := d.update(top("Pho", 0.6, "Banh mi", 0.3, "Bun", 0.1)) // khung 6 -> chốt
+	if s != 6 || res == nil || res[0].Label != "Pho" || math.Abs(res[0].Confidence-(0.9*5+0.6)/6) > 1e-9 || len(res) != 3 {
+		t.Fatalf("chot: %d %v", s, res)
+	}
+	if res[2].Label != "Banh mi" || math.Abs(res[2].Confidence-0.3/6) > 1e-9 { // món chỉ có ở 1 khung tính 0 ở 5 khung kia
+		t.Fatalf("trung binh banh mi: %v", res)
+	}
+
+	// 1 khung dưới ngưỡng giữa chừng: đếm lại từ đầu
+	d = &decider{threshold: 0.6, confirmFrames: 6}
+	feed(d, pho, 5)
+	if s, _ := d.update(low); s != 0 {
+		t.Fatalf("duoi nguong: streak %d", s)
+	}
+	if _, res := feed(d, pho, 6); res == nil {
+		t.Fatal("6 khung moi phai chot")
+	}
+
+	// đổi món: món mới đủ 6 khung mới chốt, kết quả chỉ tính khung của món mới
+	d = &decider{threshold: 0.6, confirmFrames: 6}
+	feed(d, pho, 3)
+	_, res = feed(d, bun, 6)
+	if res == nil || res[0].Label != "Bun" || math.Abs(res[0].Confidence-0.8) > 1e-9 || math.Abs(res[1].Confidence-0.2) > 1e-9 {
+		t.Fatalf("doi mon: %v", res)
+	}
+	// AI không trả gì: coi như dưới ngưỡng
+	if s, res := d.update(nil); s != 0 || res != nil {
+		t.Fatalf("rong: %d %v", s, res)
+	}
+}
+
+type sessionEnv struct {
+	t       *testing.T
+	r       *gin.Engine
+	s       *Sessions
+	clock   time.Time
+	reply   atomic.Value // JSON predictions AI giả trả cho khung kế tiếp
+	aiCalls atomic.Int32
+}
+
+func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
+	t.Helper()
+	env := &sessionEnv{t: t, clock: time.Date(2026, 11, 15, 10, 0, 0, 0, time.Local)}
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		env.aiCalls.Add(1)
+		fmt.Fprintf(w, `{"predictions":%s}`, env.reply.Load())
+	}))
+	t.Cleanup(ai.Close)
+	db := newTestDB(t)
+	if err := db.AutoMigrate(&device.Device{}); err != nil {
+		t.Fatal(err)
+	}
+	local, err := storage.NewLocal(t.TempDir(), "http://img")
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices := device.NewService(device.NewRepository(db))
+	svc := NewService(NewRepository(db), food.NewRepository(db), aiclient.New(ai.URL), 0.6)
+	env.s = NewSessions(NewHandler(svc, upload.New(local)), devices, 5)
+	env.s.now = func() time.Time { return env.clock }
+
+	gin.SetMode(gin.TestMode)
+	env.r = gin.New()
+	// user lấy từ header X-User (thay JWT), thiết bị từ X-Device (thay X-Device-Key)
+	env.r.Use(func(c *gin.Context) {
+		if u, err := uuid.Parse(c.GetHeader("X-User")); err == nil {
+			c.Set(middleware.ContextUserID, u)
+		}
+		var id uint
+		fmt.Sscan(c.GetHeader("X-Device"), &id)
+		c.Set(device.ContextDeviceID, id)
+	})
+	env.r.POST("/scan-sessions", env.s.Open)
+	env.r.POST("/scan-sessions/:id/frames", env.s.Frame)
+	env.r.POST("/devices/scan-start", env.s.DeviceStart)
+	env.r.GET("/devices/me/latest", env.s.DeviceLatestMe)
+	env.r.GET("/devices/:id/latest", env.s.DeviceLatest)
+	return env, devices
+}
+
+func (e *sessionEnv) do(method, path string, user uuid.UUID, deviceID uint, body *bytes.Buffer, ctype string) (int, map[string]any) {
+	e.t.Helper()
+	if body == nil {
+		body = &bytes.Buffer{}
+	}
+	req := httptest.NewRequest(method, path, body)
+	req.Header.Set("Content-Type", ctype)
+	req.Header.Set("X-User", user.String())
+	req.Header.Set("X-Device", fmt.Sprint(deviceID))
+	rec := httptest.NewRecorder()
+	e.r.ServeHTTP(rec, req)
+	var out map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out
+}
+
+func (e *sessionEnv) frame(id string, user uuid.UUID, reply string) (int, map[string]any) {
+	e.t.Helper()
+	e.reply.Store(reply)
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	part, _ := w.CreateFormFile("file", "frame.jpg")
+	part.Write(append([]byte{0xFF, 0xD8, 0xFF}, bytes.Repeat([]byte{0}, 32)...))
+	w.Close()
+	return e.do("POST", "/scan-sessions/"+id+"/frames", user, 0, &body, w.FormDataContentType())
+}
+
+func (e *sessionEnv) open(user uuid.UUID) string {
+	e.t.Helper()
+	code, got := e.do("POST", "/scan-sessions", user, 0, nil, "")
+	if code != 201 || got["status"] != "scanning" || got["fps"] != 2.0 || got["confirm_frames"] != 5.0 ||
+		got["threshold"] != 0.6 || got["timeout_s"] != 8.0 || got["expires_at"] == nil {
+		e.t.Fatalf("mo phien: %d %v", code, got)
+	}
+	return got["session_id"].(string)
+}
+
+const (
+	phoHigh = `[{"label":"pho","confidence":0.9},{"label":"bun_bo_hue","confidence":0.05}]`
+	phoLow  = `[{"label":"pho","confidence":0.4},{"label":"bun_bo_hue","confidence":0.3}]`
+)
+
+// HOP-DONG-API.md mục 2: streak tăng 1 -> 5 rồi confirmed + scan (source Phone); khung sau đó 409.
+func TestPhoneSessionConfirms(t *testing.T) {
+	env, _ := newSessionEnv(t)
+	me, other := uuid.New(), uuid.New()
+	id := env.open(me)
+
+	if code, got := env.frame(id, me, phoLow); code != 200 || got["status"] != "scanning" || got["streak"] != 0.0 ||
+		got["top"].(map[string]any)["food_name"] != "Phở" || got["scan"] != nil {
+		t.Fatalf("khung duoi nguong: %d %v", code, got)
+	}
+	for i := 1; i < 5; i++ {
+		env.clock = env.clock.Add(500 * time.Millisecond)
+		if code, got := env.frame(id, me, phoHigh); code != 200 || got["status"] != "scanning" || got["streak"] != float64(i) || got["scan"] != nil {
+			t.Fatalf("khung %d: %d %v", i, code, got)
+		}
+	}
+	code, got := env.frame(id, me, phoHigh)
+	sc, _ := got["scan"].(map[string]any)
+	if code != 200 || got["status"] != "confirmed" || got["streak"] != 5.0 || sc == nil || sc["source"] != "Phone" ||
+		sc["frames_confirmed"] != 5.0 || sc["recognized"] != true || sc["user_id"] != me.String() {
+		t.Fatalf("chot: %d %v", code, got)
+	}
+	if res := sc["results"].([]any); res[0].(map[string]any)["food_name"] != "Phở" || math.Abs(res[0].(map[string]any)["confidence"].(float64)-0.9) > 1e-9 {
+		t.Fatalf("ket qua trung binh: %v", res)
+	}
+	calls := env.aiCalls.Load()
+	if code, got := env.frame(id, me, phoHigh); code != 409 || got["error"] != "scan session finished" || env.aiCalls.Load() != calls {
+		t.Fatalf("sau khi chot: %d %v", code, got)
+	}
+	// phiên của người khác, mã lạ: 404
+	if code, got := env.frame(id, other, phoHigh); code != 404 || got["error"] != "scan session not found" {
+		t.Fatalf("nguoi khac: %d %v", code, got)
+	}
+	if code, _ := env.frame("khong-co", me, phoHigh); code != 404 {
+		t.Fatalf("ma la: %d", code)
+	}
+	var n int64
+	env.s.h.svc.repo.db.Model(&Scan{}).Count(&n)
+	if n != 1 {
+		t.Fatalf("luu %d scan, want 1", n)
+	}
+}
+
+// Quá timeout_s chưa chốt -> not_recognized, không lưu scan; sau expires_at -> 404.
+func TestPhoneSessionTimesOut(t *testing.T) {
+	env, _ := newSessionEnv(t)
+	me := uuid.New()
+	id := env.open(me)
+	start := env.clock
+	for i := 0; i < 3; i++ {
+		env.clock = env.clock.Add(2 * time.Second)
+		if code, got := env.frame(id, me, phoLow); code != 200 || got["status"] != "scanning" {
+			t.Fatalf("khung %d: %d %v", i, code, got)
+		}
+	}
+	env.clock = start.Add(9 * time.Second)
+	calls := env.aiCalls.Load()
+	if code, got := env.frame(id, me, phoHigh); code != 200 || got["status"] != "not_recognized" || got["scan"] != nil || env.aiCalls.Load() != calls {
+		t.Fatalf("het gio: %d %v", code, got)
+	}
+	if code, _ := env.frame(id, me, phoHigh); code != 409 {
+		t.Fatalf("sau not_recognized: %d", code)
+	}
+	env.clock = start.Add(31 * time.Second)
+	if code, _ := env.frame(id, me, phoHigh); code != 404 {
+		t.Fatalf("het han: %d", code)
+	}
+	var n int64
+	env.s.h.svc.repo.db.Model(&Scan{}).Count(&n)
+	if n != 0 {
+		t.Fatalf("luu %d scan, want 0", n)
+	}
+}
+
+// HOP-DONG-API.md mục 3, 5: idle -> bấm Quét -> scanning -> có scan của thiết bị trong 8 giây -> confirmed;
+// lần bấm sau không có scan -> not_recognized. App (JWT) chỉ xem được thiết bị của mình.
+func TestDeviceScanStartAndLatest(t *testing.T) {
+	env, devices := newSessionEnv(t)
+	owner, stranger := uuid.New(), uuid.New()
+	created, err := devices.Create(owner, &device.CreateRequest{Name: "May quet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev := created.DeviceID
+	latest := func() (int, map[string]any) { return env.do("GET", "/devices/me/latest", uuid.Nil, dev, nil, "") }
+
+	if code, got := latest(); code != 200 || got["status"] != "idle" || got["scan"] != nil || got["started_at"] != nil {
+		t.Fatalf("chua bam: %d %v", code, got)
+	}
+	start := env.clock
+	if code, got := env.do("POST", "/devices/scan-start", uuid.Nil, dev, nil, ""); code != 200 || got["status"] != "scanning" || got["timeout_s"] != 8.0 {
+		t.Fatalf("scan-start: %d %v", code, got)
+	}
+	env.clock = start.Add(time.Second)
+	if code, got := latest(); code != 200 || got["status"] != "scanning" {
+		t.Fatalf("dang quet: %d %v", code, got)
+	}
+	db := env.s.h.svc.repo.db
+	sc := Scan{UserID: owner, DeviceID: &dev, ImageURL: "http://img/1.jpg", Source: ESP32, CreatedAt: start.Add(2 * time.Second),
+		ScanResults: []ScanResult{{Rank: 1, FoodID: 1, Confidence: 0.93}}}
+	if err := db.Create(&sc).Error; err != nil {
+		t.Fatal(err)
+	}
+	env.clock = start.Add(20 * time.Second) // đã quá 8 giây nhưng scan tới trong hạn -> vẫn confirmed
+	code, got := latest()
+	if s, _ := got["scan"].(map[string]any); code != 200 || got["status"] != "confirmed" || s == nil || s["scan_id"] != float64(sc.ScanID) ||
+		s["recognized"] != true || s["results"].([]any)[0].(map[string]any)["food_name"] != "Phở" {
+		t.Fatalf("da chot: %d %v", code, got)
+	}
+	// app: chủ xem được, người ngoài 404
+	if code, got := env.do("GET", fmt.Sprintf("/devices/%d/latest", dev), owner, 0, nil, ""); code != 200 || got["status"] != "confirmed" {
+		t.Fatalf("app chu: %d %v", code, got)
+	}
+	if code, _ := env.do("GET", fmt.Sprintf("/devices/%d/latest", dev), stranger, 0, nil, ""); code != 404 {
+		t.Fatalf("app nguoi ngoai: %d", code)
+	}
+
+	// bấm lại: scan cũ không tính; quá 8 giây không có scan mới -> not_recognized
+	env.do("POST", "/devices/scan-start", uuid.Nil, dev, nil, "")
+	if _, got := latest(); got["status"] != "scanning" {
+		t.Fatalf("bam lai: %v", got)
+	}
+	env.clock = env.clock.Add(9 * time.Second)
+	if _, got := latest(); got["status"] != "not_recognized" || got["scan"] != nil {
+		t.Fatalf("het gio: %v", got)
+	}
+}

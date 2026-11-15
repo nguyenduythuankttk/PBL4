@@ -11,6 +11,7 @@ type SourceType string
 const (
 	ESP32  SourceType = "ESP32"
 	UPLOAD SourceType = "Upload"
+	PHONE  SourceType = "Phone" // phiên quét bằng camera điện thoại (POST /scan-sessions)
 )
 
 type Scan struct {
@@ -20,13 +21,16 @@ type Scan struct {
 	// thiết bị đã chụp (nil nếu upload từ app). Thành viên của thiết bị xem được scan này.
 	DeviceID        *uint      `gorm:"index"`
 	ImageURL        string     `gorm:"type:varchar(512);not null" validate:"required,url"`
-	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload"`
+	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload Phone"`
 	Latitude        *float64   `validate:"omitempty,latitude"`
 	Longitude       *float64   `validate:"omitempty,longitude"`
 	ConfirmedFoodID *uint      `gorm:"index"`
 	ConfirmedAt     *time.Time
 	CreatedAt       time.Time
 	ScanResults     []ScanResult `gorm:"foreignKey:ScanID;references:ScanID;constraint:OnDelete:CASCADE"`
+	// Số khung liên tiếp AI service đã thấy cùng 1 món trước khi chốt (luồng stream, POST /devices/recognitions).
+	// NULL = ảnh chụp 1 lần (app upload, nút chụp ESP32): Go tự gọi AI, không có bước chốt nhiều khung.
+	FramesConfirmed *uint
 }
 type ScanResult struct {
 	ScanID     uint    `gorm:"primaryKey"`

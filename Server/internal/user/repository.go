@@ -1,6 +1,8 @@
 package user
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -53,4 +55,18 @@ func (r *Repository) PhoneTaken(phone string, exceptID uuid.UUID) (bool, error) 
 }
 func (r *Repository) Update(u *User) error {
 	return r.db.Save(u).Error
+}
+
+// SetEmail đổi email sau khi chủ tài khoản đã nhập đúng OTP gửi tới email mới (verifiedAt = lúc nhập đúng).
+// Chỉ ghi 2 cột này, không Save cả dòng: tránh ghi đè thay đổi khác vừa diễn ra song song.
+func (r *Repository) SetEmail(id uuid.UUID, email string, verifiedAt time.Time) error {
+	res := r.db.Model(&User{}).Where("user_id = ?", id).
+		Updates(map[string]any{"email": email, "email_verified_at": verifiedAt})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

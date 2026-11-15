@@ -1,0 +1,341 @@
+package com.pbl4.food.v2.ui.home
+
+import androidx.compose.ui.res.painterResource
+import com.pbl4.food.v2.ui.components.BumpIcons
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import com.pbl4.food.v2.R
+import com.pbl4.food.v2.ui.components.BumpBottomNav
+import com.pbl4.food.v2.ui.components.BumpHeader
+import com.pbl4.food.v2.ui.components.BumpTab
+import com.pbl4.food.v2.ui.components.FoodSticker
+import com.pbl4.food.v2.ui.components.HeaderAction
+import com.pbl4.food.v2.ui.components.HomeSheet
+import com.pbl4.food.v2.ui.components.StoreCardInfo
+import com.pbl4.food.v2.ui.components.handBorder
+import com.pbl4.food.v2.ui.components.paperGrain
+import com.pbl4.food.v2.ui.theme.BumpTheme
+import kotlin.random.Random
+
+/** Miền của quán: quyết định màu vệt "đã đi qua" (spec 1.8). */
+enum class Region { North, Central, South }
+
+/** Một ghim món trên bản đồ; [x], [y] là vị trí tương đối 0..1 trong khung bản đồ (dữ liệu giả). */
+@Immutable
+data class MapPin(val foodName: String, val x: Float, val y: Float)
+
+/** Một vệt "đã đi qua" quanh một check-in; [radius] tương đối theo bề ngang khung bản đồ. */
+@Immutable
+data class TrailMark(val x: Float, val y: Float, val region: Region, val radius: Float = 0.18f)
+
+/**
+ * Dữ liệu Home. CHƯA NỐI: bản đồ Vietmap (chưa có key), vệt cần API check-in có tọa độ (PROMPT mục 8, vấn đề 3),
+ * ghim cần /stores có tọa độ. Tất cả là dữ liệu giả để xem bố cục.
+ */
+@Immutable
+data class HomeUiState(
+    val pins: List<MapPin>,
+    val trails: List<TrailMark>,
+    /** Vị trí của tôi (tương đối 0..1); null = chưa có quyền vị trí */
+    val me: Offset?,
+    val nearestStore: StoreCardInfo?,
+)
+
+/**
+ * Home — Bản đồ (mockup bump-home.png, 2 trạng thái thu gọn / kéo lên). Bố cục theo bề ngang W (spec 1.14,
+ * số đo ở khung-con-thieu.md): header = thanh trạng thái + 64dp hàng tiêu đề + 52dp ô tìm kiếm vắt ngang 3 khối;
+ * bản đồ phủ phần còn lại; nút vuông 0,19W (52–72dp); thẻ trong tấm kéo lên cao 0,4W; thanh dưới luôn hiện,
+ * tấm kéo lên nằm trên thanh (spec 1.11). Tab sáng: nhà (người dùng chốt 13/11; mockup tô la bàn).
+ * KHUNG BẢN ĐỒ GIỮ CHỖ: vẽ nền chàm + đường + vệt + ghim bằng code; giai đoạn sau thay bằng Vietmap.
+ */
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onMenu: () -> Unit,
+    onNotifications: () -> Unit,
+    onSearch: () -> Unit,
+    onPin: (MapPin) -> Unit,
+    onCart: () -> Unit,
+    onStore: () -> Unit,
+    onSelectTab: (BumpTab) -> Unit,
+    modifier: Modifier = Modifier,
+    hasNewNotification: Boolean = false,
+    initiallyExpanded: Boolean = false,
+    onCamera: (() -> Unit)? = null,
+) {
+    val c = BumpTheme.colors
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val w = maxWidth
+        val side = max(w * 0.05f, 16.dp)
+        val square = (w * 0.19f).coerceIn(52.dp, 72.dp)
+        val cardH = (w * 0.4f).coerceIn(140.dp, 200.dp)
+        val pinSize = (w * 0.15f).coerceIn(40.dp, 56.dp)
+        Scaffold(
+            containerColor = c.indigo,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                BumpHeader(
+                    title = stringResource(R.string.home_title),
+                    start = HeaderAction(BumpIcons.Menu, stringResource(R.string.cd_menu), onMenu),
+                    end = listOf(
+                        HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications, badge = hasNewNotification),
+                    ),
+                    bottomHeight = 60.dp,
+                    bottom = { SearchField(onSearch, Modifier.padding(horizontal = side * 1.2f)) },
+                )
+            },
+            // Tab nhà sáng (người dùng chốt 13/11: la bàn = Ba miền; mockup Home tô la bàn)
+            bottomBar = { BumpBottomNav(selected = BumpTab.Home, onSelect = onSelectTab) },
+        ) { innerPadding ->
+            Box(
+                Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize(),
+            ) {
+                MapPlaceholder(state, pinSize, onPin, Modifier.fillMaxSize())
+                HomeSheet(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    store = state.nearestStore,
+                    onCart = onCart,
+                    onStore = onStore,
+                    squareSize = square,
+                    cardHeight = cardH,
+                    sidePadding = side,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onCamera = onCamera,
+                )
+            }
+        }
+    }
+}
+
+/** Ô tìm kiếm trong header: nền kem viền đen mực, kính lúp, KHÔNG có chữ gợi ý (spec 1.6). Bấm mở màn tìm kiếm. */
+@Composable
+private fun SearchField(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = BumpTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    val description = stringResource(R.string.cd_search)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(shape)
+            .background(c.paper)
+            .clickable(role = Role.Button, onClick = onClick)
+            .handBorder(c.ink, shape, seed = 241)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(BumpIcons.Search), contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
+    }
+}
+
+/**
+ * TODO(map): khung giữ chỗ cho bản đồ Vietmap (style tối, spec 1.8). Vẽ: nền chàm, đường phố nét kem mờ,
+ * vệt "đã đi qua" (tròn loang, độ đặc 35%, màu theo miền), ghim sticker món, ghim "S" vị trí của tôi.
+ */
+@Composable
+private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Unit, modifier: Modifier) {
+    val c = BumpTheme.colors
+    val description = stringResource(R.string.cd_map_placeholder)
+    BoxWithConstraints(modifier.clipToBounds().semantics { contentDescription = description }) {
+        val mapW = maxWidth
+        val mapH = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            // đường phố: nét kem 12% độ đặc, dày mỏng khác nhau, cố định theo seed
+            val random = Random(17)
+            repeat(26) {
+                val horizontal = random.nextBoolean()
+                val a = Offset(
+                    if (horizontal) -20f else random.nextFloat() * size.width,
+                    if (horizontal) random.nextFloat() * size.height else -20f,
+                )
+                val b = Offset(
+                    if (horizontal) size.width + 20f else a.x + (random.nextFloat() - 0.5f) * size.width * 0.8f,
+                    if (horizontal) a.y + (random.nextFloat() - 0.5f) * size.height * 0.5f else size.height + 20f,
+                )
+                drawLine(c.paper.copy(alpha = 0.12f), a, b, strokeWidth = (2 + random.nextFloat() * 6).dp.toPx(), cap = StrokeCap.Round)
+            }
+            // vệt đã đi qua kiểu SƠN XỊT (SUA-LAN-2 5B, được vẽ code: hình tròn + nhiễu): 4 vòng lệch tâm + hạt sơn
+            // bắn quanh mép, độ đậm 35%, màu theo miền
+            state.trails.forEach { t ->
+                val color = when (t.region) {
+                    Region.North -> c.brick
+                    Region.Central -> c.turmeric
+                    Region.South -> c.moss
+                }
+                val center = Offset(t.x * size.width, t.y * size.height)
+                val r = t.radius * size.width
+                val spray = Random((t.x * 1000 + t.y * 7).toInt())
+                repeat(4) {
+                    val o = Offset((spray.nextFloat() - 0.5f) * r * 0.6f, (spray.nextFloat() - 0.5f) * r * 0.6f)
+                    drawCircle(color.copy(alpha = 0.35f / 2.2f), radius = r * (0.55f + spray.nextFloat() * 0.25f), center = center + o)
+                }
+                repeat(70) {
+                    val ang = spray.nextFloat() * 6.2832f
+                    val dist = r * (0.75f + spray.nextFloat() * 0.45f)
+                    drawCircle(color.copy(alpha = 0.35f), radius = (0.6f + spray.nextFloat() * 1.8f).dp.toPx(), center = center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist))
+                }
+            }
+        }
+        state.pins.forEach { pin ->
+            Pin(
+                size = pinSize,
+                onClick = { onPin(pin) },
+                description = pin.foodName,
+                modifier = Modifier.offset(x = mapW * pin.x - pinSize / 2, y = mapH * pin.y - pinSize),
+            ) { hole -> FoodSticker(contentDescription = "", size = hole, food = pin.foodName) }
+        }
+        state.me?.let { me ->
+            Pin(
+                size = pinSize * 0.8f,
+                onClick = {},
+                description = stringResource(R.string.cd_my_location),
+                modifier = Modifier.offset(x = mapW * me.x - pinSize * 0.4f, y = mapH * me.y - pinSize * 0.8f),
+            ) { hole -> LogoS(hole) }
+        }
+    }
+}
+
+/**
+ * Ghim: khung pin_frame (lượt D, 305×384), [content] nhận cỡ lòng tròn (tâm 0,497 × 0,398 ảnh, đường kính 0,570 bề ngang ảnh).
+ * Khung rộng = size × 0,19/0,15 (mockup Home: ghim 0,19W khi size = 0,15W); đầu nhọn chỉ đúng điểm
+ * (mép trái nơi gọi + size/2, mép trên nơi gọi + size) như ghim cũ nên nơi gọi không đổi offset.
+ */
+@Composable
+private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable (hole: Dp) -> Unit) {
+    val fw = size * (0.19f / 0.15f)
+    val fh = fw * (384f / 305f)
+    val hole = fw * 0.570f
+    Box(
+        modifier
+            .offset(x = (size - fw) / 2, y = size - fh)
+            .size(width = fw, height = fh)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.pin_frame), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.offset(x = fw * 0.497f - hole / 2, y = fh * 0.398f - hole / 2).size(hole),
+            contentAlignment = Alignment.Center,
+        ) { content(hole) }
+    }
+}
+
+/** Ghim "vị trí của tôi": logo chữ S (bump-logo.png cắt tròn, spec 1.8, 1.9). */
+@Composable
+private fun LogoS(size: Dp) {
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.bump_logo), contentDescription = null, modifier = Modifier.size(size))
+}
+
+// ---------- dữ liệu giả cho @Preview ----------
+
+internal val PreviewHome = HomeUiState(
+    pins = listOf(
+        MapPin("Bún bò Huế", 0.45f, 0.18f),
+        MapPin("Bánh mì", 0.82f, 0.16f),
+        MapPin("Mì Quảng", 0.83f, 0.42f),
+        MapPin("Bánh xèo", 0.28f, 0.58f),
+    ),
+    trails = listOf(
+        TrailMark(0.32f, 0.2f, Region.Central),
+        TrailMark(0.76f, 0.1f, Region.North, 0.13f),
+        TrailMark(0.22f, 0.58f, Region.South, 0.14f),
+    ),
+    me = Offset(0.53f, 0.43f),
+    nearestStore = StoreCardInfo("Phở bò Gốc Đa", "32 Hàng Chiếu", 4.9f),
+)
+
+@Composable
+private fun HomePreview(expanded: Boolean = false) {
+    BumpTheme {
+        HomeScreen(
+            PreviewHome, onMenu = {}, onNotifications = {}, onSearch = {}, onPin = {}, onCart = {}, onStore = {},
+            onSelectTab = {}, hasNewNotification = true, initiallyExpanded = expanded,
+        )
+    }
+}
+
+// Bộ máy kiểm tra bắt buộc (spec 1.14). Preview không có thanh trạng thái thật nên header thấp hơn trên máy thật.
+
+@Preview(name = "1 · Nhỏ 360×640 · thu gọn", widthDp = 360, heightDp = 640)
+@Composable
+private fun HomePreviewSmall() = HomePreview()
+
+@Preview(name = "2 · Phổ biến 393×852 · thu gọn", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomePreviewCommon() = HomePreview()
+
+@Preview(name = "2b · Phổ biến 393×852 · kéo lên", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomePreviewCommonExpanded() = HomePreview(expanded = true)
+
+@Preview(name = "3 · Lớn 412×915 · kéo lên", widthDp = 412, heightDp = 915)
+@Composable
+private fun HomePreviewLarge() = HomePreview(expanded = true)
+
+@Preview(name = "4 · Rất rộng 480×1000 · kéo lên", widthDp = 480, heightDp = 1000)
+@Composable
+private fun HomePreviewWide() = HomePreview(expanded = true)
+
+@Preview(name = "5 · Cỡ chữ 1,3 · 393×852 · kéo lên", widthDp = 393, heightDp = 852, fontScale = 1.3f)
+@Composable
+private fun HomePreviewFontScale() = HomePreview(expanded = true)
+
+@Preview(name = "6a · Tiếng Nhật 393×852 · kéo lên", locale = "ja", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomePreviewJa() = HomePreview(expanded = true)
+
+@Preview(name = "6b · Tiếng Anh 393×852 · thu gọn", locale = "en", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomePreviewEn() = HomePreview()

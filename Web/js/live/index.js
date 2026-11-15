@@ -116,21 +116,14 @@ render(scansEl, loadingBlock('Đang tải kết quả…'))
 
 const scanRow = (scan) => {
   const [top, ...rest] = scan.results
-  // recognized = false: món đầu dưới ngưỡng tin cậy, không coi là kết quả (chỉ là gợi ý)
-  const guesses = scan.recognized ? rest : scan.results
-  const confirmed = scan.confirmed_food_id
-  const confirmedName = scan.results.find((r) => r.food_id === confirmed)?.food_name ?? `món #${confirmed}`
   return h`<li class="flex gap-4 p-4 sm:px-6">
     ${thumb(scan.image_url, 'Ảnh lúc chốt món', 'aspect-[4/3] w-28 shrink-0 rounded-tile sm:w-36')}
     <div class="min-w-0 flex-1">
-      ${top && scan.recognized
+      ${top
         ? h`<p class="text-base font-bold text-fg"><a href="/foods/detail.html?id=${top.food_id}" class="hover:underline">${top.food_name}</a><span class="ml-2 text-sm font-medium text-primary tabular">${percent(top.confidence)}</span></p>`
-        : top
-          ? h`<p class="text-sm font-medium text-warning">Không nhận diện được (dưới ngưỡng ${percent(scan.threshold)})</p>`
-          : h`<p class="text-sm font-medium text-warning">Không khớp món nào trong danh mục (kiểm tra label món)</p>`}
-      ${guesses.length > 0 && h`<p class="mt-1 text-xs text-muted">${scan.recognized ? 'Khả năng khác' : 'Có thể là'}: ${guesses.slice(0, 3).map((r) => `${r.food_name} ${percent(r.confidence)}`).join(' · ')}</p>`}
+        : h`<p class="text-sm font-medium text-warning">Không khớp món nào trong danh mục (kiểm tra label món)</p>`}
+      ${rest.length > 0 && h`<p class="mt-1 text-xs text-muted">Khả năng khác: ${rest.slice(0, 2).map((r) => `${r.food_name} ${percent(r.confidence)}`).join(' · ')}</p>`}
       <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-        ${confirmed != null && (scan.recognized && top?.food_id === confirmed ? badge('Người dùng xác nhận đúng', 'success') : badge(`Người dùng sửa: ${confirmedName}`, 'warning'))}
         ${badge(scan.source === 'ESP32' ? 'Camera' : 'Tải lên', scan.source === 'ESP32' ? 'info' : 'neutral')}
         ${scan.device_id != null && h`<span>Thiết bị #${scan.device_id}</span>`}
         <span>${formatDateTime(scan.created_at)}</span>
@@ -152,7 +145,7 @@ async function pollScans() {
         scansEl,
         data.items.length
           ? h`<ul class="mt-2 divide-y divide-line">${data.items.map(scanRow)}</ul>`
-          : emptyState({ icon: ScanEye, title: 'Chưa có món nào được lưu', description: 'Đặt món trước camera. Khi AI chốt món (đủ ngưỡng 6 khung liên tiếp), kết quả sẽ hiện ở đây.' }),
+          : emptyState({ icon: ScanEye, title: 'Chưa có món nào được lưu', description: 'Đặt món trước camera. Khi AI chốt món (đủ ngưỡng nhiều lần liên tiếp), kết quả sẽ hiện ở đây.' }),
       )
     }
   } catch (err) {

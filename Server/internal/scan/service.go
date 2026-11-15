@@ -2,10 +2,11 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -19,37 +20,41 @@ const topK = 5 // số kết quả dự đoán giữ lại cho mỗi lần scan
 var (
 	ErrScanNotFound  = errors.New("scan not found")
 	ErrAIUnavailable = errors.New("AI service unavailable")
-	ErrUnknownLabel  = errors.New("unknown food label")
+	// field "predictions" của POST /devices/recognitions sai định dạng
+	ErrInvalidPredictions = errors.New("predictions must be a JSON array of 1 to 10 {label, confidence 0..1}")
 )
 
 type Service struct {
-	repo      *Repository
-	foods     *food.Reponsitory
-	ai        *aiclient.Client
-	threshold float64 // AI_MIN_CONFIDENCE
+	repo  *Repository
+	foods *food.Reponsitory
+	ai    *aiclient.Client
+	// minConfidence: dự đoán cao nhất thấp hơn mức này thì scan là "không nhận diện được" (AI_MIN_CONFIDENCE)
+	minConfidence float64
 }
 
-func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client, threshold float64) *Service {
-	return &Service{repo: repo, foods: foods, ai: ai, threshold: threshold}
+func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client, minConfidence float64) *Service {
+	return &Service{repo: repo, foods: foods, ai: ai, minConfidence: minConfidence}
 }
 
-// Create: ảnh tải lên từ app, gửi sang AI (server.py) lấy top-5 rồi lưu.
+// Create đổi label thành món ăn rồi lưu scan. Có 2 nguồn dự đoán:
+//   - in.Predictions có sẵn (luồng stream): AI service đã chốt món qua nhiều khung, lưu đúng các con số đó.
+//     Không gọi lại AI: đoán lần 2 trên ảnh đã nén cho con số khác, có khi ra món khác với món đã chốt.
+//   - in.Predictions rỗng (ảnh chụp 1 lần từ app / nút chụp ESP32): gửi ảnh sang AI.
+//
 // Ảnh đã được handler tải lên R2; lỗi thì handler xoá ảnh đó.
 func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error) {
-	preds, err := s.ai.Predict(ctx, in.Image)
-	if err != nil {
-		log.Printf("scan: goi AI loi: %v", err)
-		return nil, ErrAIUnavailable
+	preds := in.Predictions
+	if len(preds) == 0 {
+		var err error
+		preds, err = s.ai.Predict(ctx, in.Image)
+		if err != nil {
+			log.Printf("scan: goi AI loi: %v", err)
+			return nil, ErrAIUnavailable
+		}
 	}
-	return s.Record(in, preds)
-}
-
-// Record lưu scan với kết quả AI có sẵn, đổi label thành món ăn.
-// Camera ESP32 gọi thẳng hàm này: demo_web.py đã chốt món trên 6 khung liên tiếp, Go không gọi AI lần 2
-// nên con số trong DB đúng bằng con số lúc chốt.
-func (s *Service) Record(in CreateInput, preds []aiclient.Prediction) (*Response, error) {
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 
+	// AI trả về label -> đổi sang món ăn. Label chưa có trong bảng foods thì bỏ qua.
 	labels := make([]string, len(preds))
 	for i, p := range preds {
 		labels[i] = p.Label
@@ -64,35 +69,25 @@ func (s *Service) Record(in CreateInput, preds []aiclient.Prediction) (*Response
 		byLabel[f.Label] = f
 		names[f.FoodID] = f.Name
 	}
-	var missing []string
-	for _, l := range labels {
-		if _, ok := byLabel[l]; !ok {
-			missing = append(missing, l)
-		}
-	}
-	if len(missing) > 0 {
-		// thường do gõ sai cột Label của món trên web admin: dự đoán đó bị bỏ qua
-		log.Printf("scan: label AI tra ve chua co trong bang foods: %v", missing)
-	}
-	// camera đã chốt món nào thì scan phải là món đó, không đẩy món hạng 2 lên đầu
-	if in.Source == ESP32 && len(preds) > 0 {
-		if _, ok := byLabel[preds[0].Label]; !ok {
-			return nil, fmt.Errorf("%w: %s", ErrUnknownLabel, preds[0].Label)
-		}
-	}
 
 	sc := &Scan{
-		UserID:    in.UserID,
-		DeviceID:  in.DeviceID,
-		ImageURL:  in.ImageURL,
-		Source:    in.Source,
-		Latitude:  in.Latitude,
-		Longitude: in.Longitude,
+		UserID:          in.UserID,
+		DeviceID:        in.DeviceID,
+		ImageURL:        in.ImageURL,
+		Source:          in.Source,
+		Latitude:        in.Latitude,
+		Longitude:       in.Longitude,
+		FramesConfirmed: in.FramesConfirmed,
 	}
 	seen := make(map[uint]bool, len(foods))
+	var unknown []string // label AI trả về mà bảng foods chưa có
 	for _, p := range preds {
 		f, ok := byLabel[p.Label]
-		if !ok || seen[f.FoodID] { // AI trả trùng label thì giữ lần có confidence cao nhất
+		if !ok {
+			unknown = append(unknown, p.Label)
+			continue
+		}
+		if seen[f.FoodID] { // AI trả trùng label thì giữ lần có confidence cao nhất
 			continue
 		}
 		seen[f.FoodID] = true
@@ -105,6 +100,11 @@ func (s *Service) Record(in CreateInput, preds []aiclient.Prediction) (*Response
 			break
 		}
 	}
+	// Dự đoán bị bỏ vì label không khớp trước đây không để lại dấu vết: app chỉ thấy "không có kết quả".
+	// Ghi log để biết lỗi nằm ở dữ liệu (cột Label trên web admin gõ sai / chưa nhập món), không phải ở AI.
+	if len(unknown) > 0 {
+		log.Printf("scan: AI tra label chua co trong bang foods, da bo qua: %q (kiem tra cot Label cua mon tren web admin)", unknown)
+	}
 
 	if err := s.repo.Create(sc); err != nil {
 		return nil, err
@@ -113,8 +113,14 @@ func (s *Service) Record(in CreateInput, preds []aiclient.Prediction) (*Response
 	return &res, nil
 }
 
-// foodNames lấy tên món cho các id (1 query cho tất cả)
-func (s *Service) foodNames(ids []uint) (map[uint]string, error) {
+// foodNames lấy tên món cho mọi kết quả của các scan (1 query cho tất cả)
+func (s *Service) foodNames(scans []Scan) (map[uint]string, error) {
+	var ids []uint
+	for _, sc := range scans {
+		for _, r := range sc.ScanResults {
+			ids = append(ids, r.FoodID)
+		}
+	}
 	foods, err := s.foods.FindByIDs(ids)
 	if err != nil {
 		return nil, err
@@ -126,19 +132,21 @@ func (s *Service) foodNames(ids []uint) (map[uint]string, error) {
 	return names, nil
 }
 
-func resultFoodIDs(scans []Scan) []uint {
-	var ids []uint
-	for _, sc := range scans {
-		for _, r := range sc.ScanResults {
-			ids = append(ids, r.FoodID)
+// recognized: kết quả hạng 1 đạt ngưỡng. Tính lúc trả về (không lưu cột riêng) nên scan cũ cũng có giá trị,
+// và đổi AI_MIN_CONFIDENCE thì mọi scan được đánh giá lại theo ngưỡng mới.
+// Không dựa vào thứ tự của slice: tìm đúng dòng rank = 1.
+func (s *Service) recognized(results []ScanResult) bool {
+	for _, r := range results {
+		if r.Rank == 1 {
+			return r.Confidence >= s.minConfidence
 		}
 	}
-	return ids
+	return false
 }
 
-func (s *Service) toResponse(sc *Scan, names map[uint]string) Response {
-	results := make([]ResultItem, len(sc.ScanResults))
-	for i, r := range sc.ScanResults {
+func (svc *Service) toResponse(s *Scan, names map[uint]string) Response {
+	results := make([]ResultItem, len(s.ScanResults))
+	for i, r := range s.ScanResults {
 		results[i] = ResultItem{
 			Rank:       r.Rank,
 			FoodID:     r.FoodID,
@@ -147,21 +155,43 @@ func (s *Service) toResponse(sc *Scan, names map[uint]string) Response {
 		}
 	}
 	return Response{
-		ScanID:          sc.ScanID,
-		UserID:          sc.UserID,
-		DeviceID:        sc.DeviceID,
-		ImageURL:        sc.ImageURL,
-		Source:          sc.Source,
-		Latitude:        sc.Latitude,
-		Longitude:       sc.Longitude,
-		ConfirmedFoodID: sc.ConfirmedFoodID,
-		ConfirmedAt:     sc.ConfirmedAt,
-		CreatedAt:       sc.CreatedAt,
+		ScanID:          s.ScanID,
+		UserID:          s.UserID,
+		DeviceID:        s.DeviceID,
+		ImageURL:        s.ImageURL,
+		Source:          s.Source,
+		Latitude:        s.Latitude,
+		Longitude:       s.Longitude,
+		ConfirmedFoodID: s.ConfirmedFoodID,
+		ConfirmedAt:     s.ConfirmedAt,
+		CreatedAt:       s.CreatedAt,
+		Recognized:      svc.recognized(s.ScanResults),
+		Threshold:       svc.minConfidence,
+		FramesConfirmed: s.FramesConfirmed,
 		Results:         results,
-		// ngưỡng > 0,5 nên khi món AI đoán đầu bị bỏ (label lạ), món còn lại không thể đạt ngưỡng (tổng xác suất = 1)
-		Recognized: len(sc.ScanResults) > 0 && sc.ScanResults[0].Confidence >= s.threshold,
-		Threshold:  s.threshold,
 	}
+}
+
+const maxPredictions = 10 // AI service gửi top-5; chừa dư, nhưng không nhận danh sách dài bất thường
+
+// ParsePredictions đọc field "predictions" của POST /devices/recognitions:
+// chuỗi JSON [{"label":"pho","confidence":0.92}, ...]. Dữ liệu này đi thẳng vào DB (không qua AI của server)
+// nên kiểm tra kỹ: 1 đến maxPredictions phần tử, label không rỗng, confidence trong khoảng 0..1.
+func ParsePredictions(raw string) ([]aiclient.Prediction, error) {
+	var preds []aiclient.Prediction
+	if err := json.Unmarshal([]byte(raw), &preds); err != nil {
+		return nil, ErrInvalidPredictions
+	}
+	if len(preds) == 0 || len(preds) > maxPredictions {
+		return nil, ErrInvalidPredictions
+	}
+	for i := range preds {
+		preds[i].Label = strings.TrimSpace(preds[i].Label)
+		if c := preds[i].Confidence; preds[i].Label == "" || len(preds[i].Label) > 255 || !(c >= 0 && c <= 1) {
+			return nil, ErrInvalidPredictions
+		}
+	}
+	return preds, nil
 }
 
 // findVisible: scan user không có quyền xem coi như không tồn tại (404, không lộ id hợp lệ)
@@ -178,7 +208,7 @@ func (s *Service) Get(id uint, userID uuid.UUID) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.foodNames(resultFoodIDs([]Scan{*sc}))
+	names, err := s.foodNames([]Scan{*sc})
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +221,7 @@ func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.foodNames(resultFoodIDs(scans))
+	names, err := s.foodNames(scans)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +232,7 @@ func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
 	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
 }
 
-// Confirm: user chọn món đúng (được chọn món khác nếu AI đoán sai). Đây là nguồn dữ liệu cho Accuracy.
+// Confirm: user chọn món đúng (được chọn món khác nếu AI đoán sai).
 // Scan từ thiết bị chia sẻ: thành viên nào xác nhận cũng được, ai xác nhận sau thì ghi đè.
 func (s *Service) Confirm(id uint, userID uuid.UUID, req *ConfirmRequest) (*Response, error) {
 	if _, err := s.findVisible(id, userID); err != nil {
@@ -219,79 +249,4 @@ func (s *Service) Confirm(id uint, userID uuid.UUID, req *ConfirmRequest) (*Resp
 		return nil, err
 	}
 	return s.Get(id, userID)
-}
-
-// Accuracy: độ chính xác của AI theo từng món, lấy món người dùng xác nhận làm đáp án (web admin).
-func (s *Service) Accuracy(source SourceType) (*AccuracyResponse, error) {
-	cells, err := s.repo.accuracyCells(source)
-	if err != nil {
-		return nil, err
-	}
-	res := &AccuracyResponse{Threshold: s.threshold, Dishes: []DishAccuracy{}, Confusions: []Confusion{}}
-	dishes := map[uint]*DishAccuracy{}
-	dish := func(id uint) *DishAccuracy {
-		if dishes[id] == nil {
-			dishes[id] = &DishAccuracy{FoodID: id}
-		}
-		return dishes[id]
-	}
-	confSum := map[uint]float64{}
-	for _, c := range cells {
-		res.Total += c.N
-		if c.Truth == nil {
-			if c.Pred != nil {
-				dish(*c.Pred).Pending += c.N
-			}
-			continue
-		}
-		res.Confirmed += c.N
-		truth := dish(*c.Truth)
-		truth.Confirmed += c.N
-		if c.Pred != nil {
-			pred := dish(*c.Pred)
-			pred.Predicted += c.N
-			confSum[*c.Pred] += c.ConfSum
-			if *c.Pred == *c.Truth {
-				truth.Correct += c.N
-				res.Correct += c.N
-				continue
-			}
-		}
-		res.Confusions = append(res.Confusions, Confusion{TruthFoodID: *c.Truth, PredFoodID: c.Pred, Count: c.N})
-	}
-
-	ids := make([]uint, 0, len(dishes))
-	for id := range dishes {
-		ids = append(ids, id)
-	}
-	names, err := s.foodNames(ids)
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range dishes {
-		d.FoodName = names[d.FoodID]
-		if d.Predicted > 0 {
-			d.AvgConfidence = confSum[d.FoodID] / float64(d.Predicted)
-		}
-		res.Dishes = append(res.Dishes, *d)
-	}
-	sort.Slice(res.Dishes, func(i, j int) bool {
-		a, b := res.Dishes[i], res.Dishes[j]
-		if a.Confirmed != b.Confirmed {
-			return a.Confirmed > b.Confirmed
-		}
-		return a.FoodName < b.FoodName
-	})
-	sort.SliceStable(res.Confusions, func(i, j int) bool { return res.Confusions[i].Count > res.Confusions[j].Count })
-	if len(res.Confusions) > 10 {
-		res.Confusions = res.Confusions[:10]
-	}
-	for i := range res.Confusions {
-		c := &res.Confusions[i]
-		c.TruthName = names[c.TruthFoodID]
-		if c.PredFoodID != nil {
-			c.PredName = names[*c.PredFoodID]
-		}
-	}
-	return res, nil
 }

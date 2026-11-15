@@ -9,8 +9,8 @@ MODEL_DIR = BASE_DIR / "model"
 SOURCE = "0"
 
 # Logic chốt (chỉnh lại sau khi thử thật)
-CONF_THRESHOLD = 0.6   # confidence dưới mức này = "không nhận diện được" (Go: AI_MIN_CONFIDENCE, model_info.json cùng số)
-CONFIRM_FRAMES = 6     # cùng 1 món vượt ngưỡng 6 lần đoán liên tiếp thì chốt (kết quả = trung bình 6 khung)
+CONF_THRESHOLD = 0.6   # confidence dưới mức này = "không nhận diện được"
+CONFIRM_FRAMES = 5     # cùng 1 món vượt ngưỡng bao nhiêu lần đoán liên tiếp thì chốt
 RESET_FRAMES = 5       # dưới ngưỡng bao nhiêu lần liên tiếp thì coi như món đã được nhấc ra
 INFER_FPS = 4          # số lần chạy model mỗi giây
 

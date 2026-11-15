@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TODO(dịch): chuỗi dùng chung, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. -->
+<resources>
+    <string name="common_cancel">Hủy</string>
+    <string name="common_close">Đóng</string>
+    <!-- Bấm nút của tính năng backend chưa có (Google, đổi mật khẩu…) -->
+    <string name="common_not_supported">Tính năng này chưa có, nhóm đang làm.</string>
+    <string name="common_loading">Đang tải…</string>
+    <string name="common_done">Xong</string>
+</resources>

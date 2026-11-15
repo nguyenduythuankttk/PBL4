@@ -339,10 +339,10 @@ private fun App() {
 private const val DEVICE_QR = "pbl4://devices/join?code=" // server: device.qrPrefix
 
 /**
- * false (luồng chính): nút giữa quét QR chia sẻ camera ESP32 -> camera chốt món từ video liên tục, kết quả về máy này.
- * true chỉ để thử model khi không có ESP32: nút giữa chụp 1 ảnh bằng camera điện thoại (trái yêu cầu "stream liên tục").
+ * Demo tạm: nút giữa chụp bằng camera điện thoại để nhận diện món thay cho quét QR kết nối ESP32-CAM.
+ * Đổi về false là nút giữa quét QR như cũ (xem trực tiếp ESP vẫn ở màn Camera nhận diện).
  */
-const val PHONE_CAMERA_TEST = false
+const val PHONE_CAMERA_TEST = true
 
 /**
  * Nút to ở giữa thanh điều hướng: quét QR kết nối camera ESP32 (màn quét của Google Play services),

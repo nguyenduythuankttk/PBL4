@@ -67,30 +67,20 @@ func (r *Repository) List(userID uuid.UUID, deviceID *uint, offset, limit int) (
 	return scans, total, err
 }
 
+// FirstByDeviceBetween: scan đầu tiên thiết bị lưu trong [from, to]; không có thì nil (máy quét hỏi trạng thái)
+func (r *Repository) FirstByDeviceBetween(deviceID uint, from, to time.Time) (*Scan, error) {
+	var s []Scan
+	err := preloadResults(r.db).Where("device_id = ? AND created_at BETWEEN ? AND ?", deviceID, from, to).
+		Order("created_at").Limit(1).Find(&s).Error
+	if err != nil || len(s) == 0 {
+		return nil, err
+	}
+	return &s[0], nil
+}
+
 func (r *Repository) Confirm(id, foodID uint) error {
 	return r.db.Model(&Scan{}).Where("scan_id = ?", id).Updates(map[string]any{
 		"confirmed_food_id": foodID,
 		"confirmed_at":      time.Now(),
 	}).Error
-}
-
-// accuracyCell: số scan theo cặp (món người dùng xác nhận, món AI đoán đứng đầu).
-// Truth nil = chưa ai xác nhận; Pred nil = scan không có kết quả nào trong danh mục.
-type accuracyCell struct {
-	Truth   *uint
-	Pred    *uint
-	N       int64
-	ConfSum float64
-}
-
-func (r *Repository) accuracyCells(source SourceType) ([]accuracyCell, error) {
-	tx := r.db.Table("scans s").
-		Select("s.confirmed_food_id AS truth, r.food_id AS pred, COUNT(*) AS n, COALESCE(SUM(r.confidence), 0) AS conf_sum").
-		Joins("LEFT JOIN scan_results r ON r.scan_id = s.scan_id AND r.`rank` = 1"). // rank là từ khoá MySQL 8
-		Group("s.confirmed_food_id, r.food_id")
-	if source != "" {
-		tx = tx.Where("s.source = ?", source)
-	}
-	var cells []accuracyCell
-	return cells, tx.Scan(&cells).Error
 }

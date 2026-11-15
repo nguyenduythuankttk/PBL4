@@ -1,5 +1,5 @@
 // Khung chung của các trang quản trị: kiểm tra đăng nhập, sidebar, menu tài khoản, trạng thái API, giao diện sáng/tối
-import { ChartColumn, ChevronsUpDown, Cpu, LayoutDashboard, LogOut, Menu, Monitor, Moon, ScanEye, Soup, Store, Sun, UserRound, X } from 'lucide'
+import { ChevronsUpDown, Cpu, LayoutDashboard, LogOut, Menu, Monitor, Moon, ScanEye, Soup, Store, Sun, UserRound, X } from 'lucide'
 import { API_ORIGIN, adminClaims, api, isApiError, logout } from './api.js'
 import { avatar, btn, h, icon, render, toast } from './ui.js'
 
@@ -114,7 +114,6 @@ const NAV = [
     items: [
       { key: 'home', href: '/', label: 'Tổng quan', icon: LayoutDashboard },
       { key: 'live', href: '/live/', label: 'Camera nhận diện', icon: ScanEye },
-      { key: 'accuracy', href: '/accuracy/', label: 'Độ chính xác AI', icon: ChartColumn },
       { key: 'foods', href: '/foods/', label: 'Món ăn', icon: Soup },
       { key: 'stores', href: '/stores/', label: 'Quán ăn & menu', icon: Store },
       { key: 'devices', href: '/devices/', label: 'Thiết bị ESP', icon: Cpu },

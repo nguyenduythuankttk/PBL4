@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi Trang 6 Chi tiết món. Bản gốc tiếng Việt. -->
+<resources>
+    <string name="detail_find_stores">Tìm quán</string>
+    <!-- %1$s = danh sách chất gây dị ứng đã nối bằng list_separator -->
+    <string name="detail_allergy">Dị ứng: %1$s</string>
+    <!-- Dấu nối danh sách: tiếng Việt / Anh ", ", tiếng Nhật "、". Dấu nháy để giữ khoảng trắng -->
+    <string name="list_separator">", "</string>
+    <!-- Nhãn ngắn trên nút chọn ngôn ngữ (spec 1.5), không dịch -->
+    <string name="lang_short_vi" translatable="false">VI</string>
+    <string name="lang_short_en" translatable="false">EN</string>
+    <string name="lang_short_ja" translatable="false">JA</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="detail_allergy_unknown">Chưa có thông tin dị ứng</string>
+    <string name="detail_no_translation">Chưa có bản dịch</string>
+    <string name="cd_save_food">Lưu món</string>
+    <string name="cd_unsave_food">Bỏ lưu món</string>
+    <string name="cd_ingredients">Thành phần: %1$s</string>
+</resources>

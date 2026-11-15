@@ -1,0 +1,58 @@
+package com.pbl4.food.v2.data
+
+import androidx.annotation.StringRes
+import com.pbl4.food.v2.R
+
+/**
+ * Đổi lỗi API sang câu hiển thị (strings_errors.xml, 3 ngôn ngữ). So khớp NGUYÊN CHUỖI field "error" của server
+ * như app cũ (Mobile/app/.../Api.kt) và web (Web/js/shared/api.js); server đổi câu lỗi thì phải sửa bảng này.
+ */
+object ErrorMessages {
+    private val byRaw = mapOf(
+        HttpClient.NETWORK to R.string.error_network,
+        "invalid email or password" to R.string.error_invalid_login,
+        "invalid or expired refresh token" to R.string.error_session_expired,
+        "invalid or expired token" to R.string.error_session_expired,
+        "user no longer exists" to R.string.error_session_expired,
+        SESSION_EXPIRED to R.string.error_session_expired,
+        "AI service unavailable" to R.string.error_ai_unavailable,
+        "food not found" to R.string.error_food_not_found,
+        "scan not found" to R.string.error_not_found,
+        "device not found" to R.string.error_not_found,
+        "store not found" to R.string.error_not_found,
+        "email already in use" to R.string.error_email_in_use,
+        "phone already in use" to R.string.error_phone_in_use,
+        "email or phone already in use" to R.string.error_phone_in_use,
+        "image upload is not configured" to R.string.error_upload_unavailable,
+        "invalid or expired otp" to R.string.error_otp_invalid,
+        "otp requested too recently" to R.string.error_otp_too_soon,
+        "password must be at most 72 bytes" to R.string.error_password_too_long,
+        "email change requires verification" to R.string.error_otp_invalid,
+        // HOP-DONG-API mục 2, 4 (đề xuất): chuỗi lỗi tiếng Anh của server giữ nguyên, chỉ dịch ở đây
+        "too far from store" to R.string.error_too_far,
+        "invalid qr token" to R.string.error_qr_invalid,
+        "scan session not found" to R.string.error_scan_session,
+        "scan session finished" to R.string.error_scan_session,
+        // HOP-DONG-API-DAY-DU mục 3.2 (15/11): thiếu trường khi check-in
+        "location required" to R.string.error_location_required,
+        "qr_token required" to R.string.error_qr_invalid,
+        "scan_id required" to R.string.error_checkin_scan_missing,
+    )
+
+    /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */
+    const val SESSION_EXPIRED = "session expired"
+
+    @StringRes
+    fun of(error: Throwable): Int {
+        val api = error as? ApiException ?: return R.string.error_server
+        byRaw[api.raw]?.let { return it }
+        return when {
+            api.status == 0 -> R.string.error_network
+            api.status == 400 -> R.string.error_bad_request
+            api.status == 401 -> R.string.error_session_expired
+            api.status == 403 -> R.string.error_forbidden
+            api.status == 404 -> R.string.error_not_found
+            else -> R.string.error_server
+        }
+    }
+}

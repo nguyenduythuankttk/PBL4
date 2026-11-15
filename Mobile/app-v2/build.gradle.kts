@@ -1,0 +1,68 @@
+import java.util.Properties
+
+// App BUMP viết lại (branch mobile-v2). Cài song song app cũ: applicationId khác (com.pbl4.food.v2).
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// Địa chỉ backend Go: -PapiUrl=http://<IP>:8080 khi build, hoặc API_URL=... trong Mobile/local.properties (không commit).
+// Mặc định 10.0.2.2 = máy chạy emulator; điện thoại thật phải dùng IP LAN của laptop chạy Go.
+val local = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val apiUrl = (project.findProperty("apiUrl") as String?) ?: local.getProperty("API_URL") ?: "http://10.0.2.2:8080"
+// Công tắc dữ liệu giả cho API chưa có ở server (HOP-DONG-API mục 6: phiên quét điện thoại, check-in):
+// mặc định giả; -PfakeApi=false khi build để gọi API thật (khi server đã làm xong).
+val fakeApi = ((project.findProperty("fakeApi") as String?) ?: "true").toBoolean()
+
+android {
+    namespace = "com.pbl4.food.v2"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "com.pbl4.food.v2"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 1
+        versionName = "2.0-dev"
+        buildConfigField("String", "API_URL", "\"${apiUrl.trimEnd('/')}\"")
+        buildConfigField("boolean", "FAKE_API", fakeApi.toString())
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = false
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core) // icon tạm, thay bằng icon vẽ tay ở giai đoạn 4
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview) // @Preview
+    implementation(libs.androidx.lifecycle.viewmodel.compose) // ViewModel + StateFlow (đã duyệt 13/11)
+    implementation(libs.code.scanner) // Trang 17 quét QR: Google code scanner, bản trong libs.versions.toml (đã duyệt 13/11)
+    // Quét món bằng camera điện thoại (HOP-DONG-API mục 2): CameraX 1.6.2, đã duyệt 14/11
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling) // Android Studio vẽ bản xem trước
+    testImplementation(libs.junit)
+}

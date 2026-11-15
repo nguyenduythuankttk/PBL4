@@ -48,8 +48,6 @@ object Api {
         "review not found" to "Đánh giá không còn nữa.",
         "provide content or image_urls" to "Viết vài chữ hoặc thêm ảnh nhé.",
         "AI service unavailable" to "AI nhận diện đang tắt, thử lại sau nhé.",
-        "email cannot be changed" to "Không đổi được email của tài khoản.",
-        "too many requests" to "Thử quá nhiều lần, đợi 1 phút rồi thử lại nhé.",
     )
 
     /** Câu tiếng Việt cho mã lỗi server (dùng cả cho lỗi ESP32 chuyển lại từ server) */
@@ -184,9 +182,8 @@ object Api {
         Profile(it.getString("username"), it.getString("email"), it.str("phone"), it.str("avatar_url"))
     }
 
-    /** Email không gửi: server không cho đổi (đổi tự do thì bị chiếm tài khoản qua đăng nhập Google) */
-    suspend fun updateProfile(username: String, phone: String?, avatar: String?) {
-        val body = JSONObject().put("username", username)
+    suspend fun updateProfile(username: String, email: String, phone: String?, avatar: String?) {
+        val body = JSONObject().put("username", username).put("email", email)
         // Backend currently treats null as "unchanged"; omit blank optional fields.
         phone?.let { body.put("phone", it) }
         avatar?.let { body.put("avatar_url", it) }
@@ -219,11 +216,11 @@ object Api {
     /** POST /scans: ảnh trong máy, server lưu ảnh rồi gửi qua AI, trả scan kèm các món AI đoán (cao nhất trước) */
     suspend fun scanPhoto(jpeg: ByteArray): ScanItem = parseScan(authed("POST", "/scans", image = jpeg) as JSONObject)
 
-    private fun parseScan(o: JSONObject) = ScanItem(
+    // Esp.capture dùng lại: ESP trả nguyên JSON scan mà server trả cho nó
+    internal fun parseScan(o: JSONObject) = ScanItem(
         o.getLong("scan_id"), o.getString("image_url"), o.getString("source") == "ESP32", o.getString("created_at"),
         o.getJSONArray("results").objects().map { ScanGuess(it.getLong("food_id"), it.getString("food_name"), it.getDouble("confidence")) },
         if (o.isNull("confirmed_food_id")) null else o.getLong("confirmed_food_id"),
-        o.optBoolean("recognized"),
     )
 
     /** POST /scans/:id/confirm: chốt món đúng (chọn món khác nếu AI đoán sai), thành viên camera chia sẻ ai sửa sau thì ghi đè */

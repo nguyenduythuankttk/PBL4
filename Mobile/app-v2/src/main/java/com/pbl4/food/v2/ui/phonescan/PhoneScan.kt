@@ -1,0 +1,485 @@
+package com.pbl4.food.v2.ui.phonescan
+
+import androidx.camera.lifecycle.awaitInstance
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceRequest
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.ui.components.Candidate
+import com.pbl4.food.v2.data.CheckinMethod
+import com.pbl4.food.v2.data.CheckinRequest
+import com.pbl4.food.v2.data.ErrorMessages
+import com.pbl4.food.v2.data.LocationReader
+import com.pbl4.food.v2.data.NearbyStoreHit
+import com.pbl4.food.v2.data.Scan
+import com.pbl4.food.v2.data.SessionStatus
+import com.pbl4.food.v2.ui.checkin.CheckinMoment
+import com.pbl4.food.v2.ui.checkin.StoreAskDialog
+import com.pbl4.food.v2.ui.common.StatusScreen
+import com.pbl4.food.v2.ui.components.BumpTab
+import com.pbl4.food.v2.ui.components.EmptyState
+import com.pbl4.food.v2.ui.components.ColorIcon
+import com.pbl4.food.v2.ui.components.BumpIcons
+import com.pbl4.food.v2.ui.components.BumpScale
+import com.pbl4.food.v2.ui.checkin.LocationAskScreen
+import com.pbl4.food.v2.ui.components.BumpButton
+import com.pbl4.food.v2.ui.components.BumpHeader
+import com.pbl4.food.v2.ui.components.BumpOutlineButton
+import com.pbl4.food.v2.ui.components.FoodSticker
+import com.pbl4.food.v2.ui.components.HeaderAction
+import com.pbl4.food.v2.ui.components.ScanOverlay
+import com.pbl4.food.v2.ui.components.handBorder
+import com.pbl4.food.v2.ui.components.paperGrain
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.theme.BumpTheme
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.pbl4.food.v2.ui.scan.CameraChip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.ByteArrayOutputStream
+import kotlin.coroutines.resume
+
+/** Trạng thái màn quét bằng điện thoại. Số khung chốt, đồng hồ lấy từ server (`confirm_frames`, `timeout_s`), không ghi cứng. */
+@Immutable
+data class PhoneScanUiState(
+    val status: SessionStatus = SessionStatus.Idle,
+    val streak: Int = 0,
+    val confirmFrames: Int = 5,
+    val topName: String? = null,
+    val topConfidence: Float = 0f,
+    val threshold: Float = 0.6f,
+    val secondsLeft: Int? = null,
+    /** `timeout_s` của phiên (đồng hồ đếm ngược vẽ cung theo secondsLeft / timeoutS) */
+    val timeoutS: Int = 8,
+    val errorRes: Int? = null,
+    /** Đã chốt: lượt quét lưu ở server (`source: "Phone"`) */
+    val scan: Scan? = null,
+    /** Quán gần có bán món vừa chốt -> hỏi "Có phải quán X?" */
+    val ask: List<NearbyStoreHit> = emptyList(),
+    /** Check-in lần đầu thành công -> khoảnh khắc đóng dấu với tên quán này */
+    val momentStore: String? = null,
+    /** Đã xong mọi bước sau khi chốt -> sang Trang 5 */
+    val finished: Boolean = false,
+    val messageRes: Int? = null,
+)
+
+/**
+ * Luồng phụ (HOP-DONG-API mục 2, spec 1.18): mở phiên -> chụp 1 khung mỗi 1/fps giây, gửi lên -> server chốt
+ * (`confirmed`) hoặc hết giờ (`not_recognized`). Dừng gửi ngay khi có kết quả. Chốt xong: tìm quán gần có bán món
+ * (100 m) -> hỏi "Có phải quán X?" -> check-in `method: "scan"` -> khoảnh khắc đóng dấu (lần đầu) -> Trang 5.
+ */
+class PhoneScanViewModel : ViewModel() {
+    private val _state = MutableStateFlow(PhoneScanUiState())
+    val state: StateFlow<PhoneScanUiState> = _state.asStateFlow()
+    private var job: Job? = null
+    private var location: Pair<Double, Double>? = null
+
+    fun start(capture: suspend () -> ByteArray?) {
+        job?.cancel()
+        _state.value = PhoneScanUiState(status = SessionStatus.Scanning)
+        job = viewModelScope.launch {
+            val session = try {
+                AppGraph.scanSessions.open()
+            } catch (e: Exception) {
+                _state.value = PhoneScanUiState(errorRes = ErrorMessages.of(e)); return@launch
+            }
+            _state.update { it.copy(confirmFrames = session.confirmFrames, threshold = session.threshold, secondsLeft = session.timeoutS, timeoutS = session.timeoutS) }
+            val started = System.currentTimeMillis()
+            val period = 1000L / session.fps.coerceIn(1, 10)
+            while (isActive) {
+                val t0 = System.currentTimeMillis()
+                val jpeg = capture()
+                // bản thật: khung lỗi thì bỏ qua; bản giả: gửi ảnh rỗng vẫn được
+                if (jpeg == null && !AppGraph.fakeApi) { delay(period); continue }
+                val r = try {
+                    AppGraph.scanSessions.sendFrame(session.sessionId, jpeg ?: ByteArray(0))
+                } catch (e: Exception) {
+                    _state.update { it.copy(status = SessionStatus.Idle, errorRes = ErrorMessages.of(e)) }; return@launch
+                }
+                val left = (session.timeoutS - ((System.currentTimeMillis() - started) / 1000).toInt()).coerceAtLeast(0)
+                _state.update {
+                    it.copy(status = r.status, streak = r.streak, topName = r.top?.foodName, topConfidence = r.top?.confidence ?: 0f, secondsLeft = left)
+                }
+                when (r.status) {
+                    SessionStatus.Confirmed -> { r.scan?.let { onConfirmed(it) }; return@launch } // dừng gửi ngay
+                    SessionStatus.NotRecognized -> return@launch
+                    else -> delay((period - (System.currentTimeMillis() - t0)).coerceAtLeast(0))
+                }
+            }
+        }
+    }
+
+    fun setLocation(lat: Double?, lng: Double?) {
+        location = if (lat != null && lng != null) lat to lng else null
+    }
+
+    private suspend fun onConfirmed(scan: Scan) {
+        _state.update { it.copy(scan = scan) }
+        val food = scan.results.firstOrNull()?.foodId
+        val hits = if (food == null) emptyList() else runCatching {
+            AppGraph.checkins.nearby(location?.first, location?.second, food)
+        }.getOrDefault(emptyList())
+        // không có quán gần: chỉ đóng dấu sticker (lượt quét đã lưu ở server) -> Trang 5
+        _state.update { if (hits.isEmpty()) it.copy(finished = true) else it.copy(ask = hits) }
+    }
+
+    fun answer(store: NearbyStoreHit?) {
+        val scan = _state.value.scan ?: return
+        _state.update { it.copy(ask = emptyList()) }
+        if (store == null) { _state.update { it.copy(finished = true) }; return }
+        viewModelScope.launch {
+            try {
+                val r = AppGraph.checkins.checkin(
+                    CheckinRequest(store.storeId, CheckinMethod.Scan, scanId = scan.id, latitude = location?.first, longitude = location?.second),
+                )
+                _state.update {
+                    if (r.firstTime) it.copy(momentStore = store.name)
+                    else it.copy(finished = true, messageRes = R.string.checkin_already)
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(finished = true, messageRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    fun momentDone() = _state.update { it.copy(momentStore = null, finished = true) }
+
+    fun consumeMessage() = _state.update { it.copy(messageRes = null) }
+
+    fun stop() {
+        job?.cancel()
+        _state.update { it.copy(status = SessionStatus.Idle) }
+    }
+}
+
+/**
+ * Màn "Quét món" bằng camera điện thoại (mockup bump-man-moi-1.png). Link "Dùng máy quét" -> [onUseKiosk] (camera ESP32,
+ * Trang 4). Từ chối quyền camera -> màn giải thích + nút mở Cài đặt, không crash. Chốt món -> [onResult]; hết giờ ->
+ * [onNotRecognized] (Trang 7). Bản API thật cần vị trí cho hộp "Có phải quán X?": chưa có quyền thì hiện màn
+ * "Cho SAN biết bạn đang ở đâu?" trước khi xin.
+ */
+@Composable
+fun PhoneScanRoute(
+    onBack: () -> Unit,
+    onTab: (BumpTab) -> Unit,
+    onUseKiosk: () -> Unit,
+    onResult: (Scan) -> Unit,
+    onNotRecognized: (Scan) -> Unit,
+    onMessage: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val vm: PhoneScanViewModel = viewModel()
+    val s by vm.state.collectAsStateWithLifecycle()
+    var granted by remember { mutableStateOf(hasCamera(context)) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
+    // vị trí cho hộp "Có phải quán X?": chỉ bản API thật (bản giả coi như đứng tại quán 12). Chưa có quyền -> màn giải thích
+    // "Cho SAN biết bạn đang ở đâu?" (mockup bump-man-moi-2) trước, rồi mới xin quyền hệ thống; xong mới xin quyền camera.
+    var locationAsked by rememberSaveable { mutableStateOf(false) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationAsked = true }
+    val needLocationAsk = !AppGraph.fakeApi && !locationAsked && !LocationReader.hasPermission(context)
+    LaunchedEffect(needLocationAsk) {
+        if (needLocationAsk) return@LaunchedEffect
+        if (!granted && !asked) ask.launch(Manifest.permission.CAMERA)
+        if (!AppGraph.fakeApi) LocationReader.current(context)?.let { vm.setLocation(it.latitude, it.longitude) }
+    }
+    if (needLocationAsk) {
+        LocationAskScreen(
+            onAllow = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+            onLater = { locationAsked = true },
+        )
+        return
+    }
+    LaunchedEffect(s.finished) { if (s.finished) s.scan?.let(onResult) }
+    LaunchedEffect(s.status) {
+        if (s.status == SessionStatus.NotRecognized) {
+            onNotRecognized(Scan(0, null, null, listOfNotNull(s.topName?.let { Candidate(name = it, confidence = s.topConfidence, foodId = 0) }), false, s.threshold, null, null))
+        }
+    }
+    LaunchedEffect(s.messageRes) { s.messageRes?.let { onMessage(it); vm.consumeMessage() } }
+
+    if (!granted) {
+        CameraDenied(onBack, onTab, onRetry = { if (asked) openAppSettings(context) else ask.launch(Manifest.permission.CAMERA) })
+        return
+    }
+    PhoneScanScreen(
+        s,
+        onBack = onBack,
+        onUseKiosk = onUseKiosk,
+        onToggle = { capture -> if (s.status == SessionStatus.Scanning) vm.stop() else vm.start(capture) },
+        onStartAuto = { capture -> vm.start(capture) },
+    )
+    if (s.ask.isNotEmpty()) StoreAskDialog(s.ask, s.scan?.results?.firstOrNull()?.name, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) })
+    s.momentStore?.let { CheckinMoment(it, onDone = vm::momentDone) }
+}
+
+/**
+ * Mockup `bump-man-moi-1.png` màn 1 (đo 15/11, W = bề ngang màn): không thanh tab; khung ngắm 0,87W (4 góc vàng, ảnh
+ * camera thật); 5 chấm tròn 0,072W + đồng hồ đếm ngược 0,16W; câu "Giữ máy yên trên món ăn"; nút ngang kem "Dừng" 0,85W.
+ * Thêm link chữ "Dùng máy quét" (camera ESP32, Trang 4) vì mockup bỏ thẻ camera mà vẫn cần lối vào Trang 4.
+ */
+@Composable
+fun PhoneScanScreen(
+    state: PhoneScanUiState,
+    onBack: () -> Unit,
+    onUseKiosk: () -> Unit,
+    onToggle: (suspend () -> ByteArray?) -> Unit,
+    onStartAuto: (suspend () -> ByteArray?) -> Unit = {},
+    showCamera: Boolean = true,
+) {
+    val c = BumpTheme.colors
+    var capture by remember { mutableStateOf<(suspend () -> ByteArray?)?>(null) }
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(capture) {
+        // vào màn là quét luôn (như Trang 4), 1 lần
+        val cap = capture
+        if (cap != null && !started) { started = true; onStartAuto(cap) }
+    }
+    val scanning = state.status == SessionStatus.Scanning
+    Scaffold(
+        containerColor = c.indigo,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            BumpHeader(
+                title = stringResource(R.string.phone_scan_title),
+                start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
+                end = listOf(HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), {})),
+            )
+        },
+    ) { inner ->
+        BoxWithConstraints(Modifier.padding(inner).fillMaxSize().paperGrain(c.paper, alpha = 0.06f, seed = 131)) {
+            val w = maxWidth
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .navigationBarsPadding()
+                    .padding(vertical = w * 0.06f),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val frame = w * 0.87f
+                // Spec 1.19 (15/11 10:52): lối vào Trang 4 (ESP32) = thẻ camera kiểu "Camera 4 ●" của Trang 4, ngay dưới header
+                Row(Modifier.width(frame)) {
+                    CameraChip(stringResource(R.string.phone_scan_camera), online = true, onClick = onUseKiosk)
+                }
+                val cameraDescription = stringResource(R.string.cd_camera_view)
+                ScanOverlay(Modifier.size(frame).semantics { contentDescription = cameraDescription }) {
+                    if (showCamera) {
+                        PhoneCamera(Modifier.fillMaxSize()) { capture = it }
+                    } else {
+                        // màn debug tĩnh: nền xanh rêu + sticker món đang nhận diện (không bật camera)
+                        Box(Modifier.fillMaxSize().background(c.moss), contentAlignment = Alignment.Center) {
+                            state.topName?.let { FoodSticker(it, size = frame * 0.7f) }
+                        }
+                    }
+                }
+                Row(Modifier.width(frame), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    // đo 15/11: chấm mockup 0,065–0,072W (phần vàng), bước 0,12W
+                    RoundDots(state.streak.coerceIn(0, state.confirmFrames), state.confirmFrames, w * 0.078f, w * 0.042f)
+                    // đo 15/11: mặt đồng hồ mockup 0,155W = 0,869 bề ngang ảnh -> ảnh 0,18W
+                    Countdown(state.secondsLeft.takeIf { scanning }, state.timeoutS, w * 0.18f)
+                }
+                Text(
+                    state.errorRes?.let { stringResource(it) } ?: stringResource(R.string.phone_scan_hold),
+                    style = scaled(BumpScale.field(), FontWeight.Normal),
+                    color = c.paper,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = w * 0.08f),
+                )
+                if (scanning) BumpOutlineButton(stringResource(R.string.phone_scan_stop), { capture?.let(onToggle) }, Modifier.width(w * 0.85f))
+                else BumpButton(stringResource(R.string.phone_scan_again), { capture?.let(onToggle) }, Modifier.width(w * 0.85f))
+            }
+        }
+    }
+}
+
+/** 5 chấm tròn (mockup): đã đạt = vàng nghệ đặc viền mực, chưa = vòng kem rỗng. */
+@Composable
+private fun RoundDots(done: Int, total: Int, size: Dp, gap: Dp) {
+    val c = BumpTheme.colors
+    val description = stringResource(R.string.cd_confirmed_frames, done, total)
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        repeat(total) { i ->
+            Box(
+                Modifier
+                    .size(size)
+                    .then(if (i < done) Modifier.background(c.turmeric, CircleShape) else Modifier)
+                    .handBorder(if (i < done) c.ink else c.paper, CircleShape, seed = 171 + i, width = 2.dp, cornerJitter = 0.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Đồng hồ đếm ngược (mockup "5 s", spec 1.19): ảnh `ic_stopwatch_blank` (ic_stopwatch lượt C đã xoá kim, lòng kem,
+ * núm vàng nghệ) + số giây ở giữa mặt. [size] = bề ngang ảnh (168×192). Lòng mặt (trong vòng trong) chiếm
+ * x 0,143–0,845, y 0,250–0,875 của ảnh (đo bằng tools/cat_15-11/stopwatch_blank.py) -> chữ căn giữa vùng đó.
+ */
+@Composable
+private fun Countdown(secondsLeft: Int?, total: Int, size: Dp) {
+    val c = BumpTheme.colors
+    val left = secondsLeft ?: total
+    val description = stringResource(R.string.phone_scan_left, left)
+    val height = size * (192f / 168f)
+    Box(Modifier.size(size, height).semantics { contentDescription = description }) {
+        Image(painterResource(BumpIcons.StopwatchBlank), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().padding(start = size * 0.143f, top = height * 0.25f, end = size * 0.155f, bottom = height * 0.125f),
+            contentAlignment = Alignment.Center,
+        ) {
+            // đo 15/11: chữ "5 s" mockup cao 0,047W -> cỡ 0,066W (chữ số hẹp cao ≈ 0,72 cỡ chữ)
+            Text(stringResource(R.string.phone_scan_seconds, left), style = scaled(BumpScale.sp(0.066f, 20f, 28f), FontWeight.Bold), color = c.ink, maxLines = 1)
+        }
+    }
+}
+
+/** Hình camera sau của điện thoại (CameraX: Preview + ImageCapture), báo hàm chụp 1 khung JPEG qua [onReady]. */
+@Composable
+private fun PhoneCamera(modifier: Modifier, onReady: (suspend () -> ByteArray?) -> Unit) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var request by remember { mutableStateOf<SurfaceRequest?>(null) }
+    val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    LaunchedEffect(owner) {
+        val provider = ProcessCameraProvider.awaitInstance(context)
+        val preview = Preview.Builder().build().apply { setSurfaceProvider { request = it } }
+        try {
+            provider.unbindAll()
+            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture)
+            onReady { captureJpeg(context, imageCapture) }
+            awaitCancellation()
+        } catch (e: IllegalArgumentException) {
+            // máy không có camera sau: vẫn chạy được bản giả (khung rỗng)
+            onReady { null }
+        } finally {
+            provider.unbindAll()
+        }
+    }
+    request?.let { CameraXViewfinder(surfaceRequest = it, modifier = modifier) }
+}
+
+/** Chụp 1 khung, xoay đúng chiều, thu cạnh dài ≤ 640 px (hợp đồng mục 2.2), nén JPEG 80%. Lỗi -> null. */
+private suspend fun captureJpeg(context: Context, ic: ImageCapture): ByteArray? = suspendCancellableCoroutine { cont ->
+    ic.takePicture(
+        ContextCompat.getMainExecutor(context),
+        object : ImageCapture.OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                val bytes = runCatching {
+                    var bmp = image.toBitmap()
+                    val rot = image.imageInfo.rotationDegrees
+                    if (rot != 0) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rot.toFloat()) }, true)
+                    val scale = 640f / maxOf(bmp.width, bmp.height)
+                    if (scale < 1f) bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                    ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+                }.getOrNull()
+                image.close()
+                if (cont.isActive) cont.resume(bytes)
+            }
+
+            override fun onError(exception: ImageCaptureException) {
+                if (cont.isActive) cont.resume(null)
+            }
+        },
+    )
+}
+
+/** Từ chối quyền camera: giải thích + nút (lần đầu: hỏi lại; đã từ chối: mở Cài đặt của app). */
+@Composable
+fun CameraDenied(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onRetry: () -> Unit) {
+    val c = BumpTheme.colors
+    StatusScreen(
+        title = stringResource(R.string.phone_scan_title),
+        message = null,
+        onBack = onBack,
+        selectedTab = BumpTab.Explore,
+        onSelectTab = onTab,
+        content = {
+            EmptyState(
+                text = stringResource(R.string.phone_scan_denied),
+                textColor = c.paper,
+                picture = { ColorIcon(BumpIcons.Camera, BumpScale.w().dp * 0.32f, fill = c.turmeric) },
+                buttonText = stringResource(R.string.phone_scan_open_settings),
+                onButton = onRetry,
+            )
+        },
+    )
+}
+
+private fun hasCamera(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun openAppSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    }
+}

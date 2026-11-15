@@ -15,12 +15,13 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
-// ESP32 báo IP trong mạng LAN qua POST /devices/heartbeat; chủ + thành viên đọc lại để biết lệnh chạy AI
-// (demo_web.py --source http://<lan_ip>:81/stream). Chỉ nhận IPv4 nội bộ.
+// ESP32 báo IP trong mạng LAN qua POST /devices/heartbeat để app (chủ + thành viên, cùng WiFi)
+// mở thẳng http://<lan_ip>:81/stream và http://<lan_ip>/scan. Chỉ nhận IPv4 nội bộ.
 func TestDeviceHeartbeatStoresLanIP(t *testing.T) {
-	db := testDB(t)
+	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}); err != nil {
 		t.Fatal(err)
 	}

@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PBL4 Food"
 include(":app")
+include(":app-v2") // app BUMP viết lại, cài song song app cũ (com.pbl4.food.v2)

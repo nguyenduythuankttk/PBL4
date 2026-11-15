@@ -17,6 +17,10 @@ type User struct {
 	Role         string    `gorm:"type:varchar(20);not null;default:user" validate:"omitempty,oneof=user admin"`
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// Lúc chủ tài khoản chứng minh email là của mình: nhập đúng OTP gửi tới email đó (đăng ký, đổi email),
+	// hoặc Google/Facebook xác nhận. NULL = chưa xác thực: đăng nhập Google/Facebook KHÔNG được tự gắn
+	// vào tài khoản này, nếu không người khác đặt sẵn email của nạn nhân rồi chờ nạn nhân đăng nhập.
+	EmailVerifiedAt *time.Time
 	DeletedAt gorm.DeletedAt `gorm:"index"`
 }
 func (User) TableName() string { return "users" }

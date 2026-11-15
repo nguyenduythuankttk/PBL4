@@ -1,10 +1,10 @@
-"""Logic chốt: chỉ công nhận một món khi nó vượt ngưỡng ở CONFIRM_FRAMES (6) lần đoán liên tiếp.
+"""Logic chốt: chỉ công nhận một món khi nó vượt ngưỡng ở CONFIRM_FRAMES lần đoán liên tiếp.
 
 - Lọc nhiễu thoáng qua (tay đưa qua, camera rung).
 - Món bị nhấc ra (nhiều lần liền dưới ngưỡng) -> reset, chờ món mới.
 - Đổi sang món khác mà không nhấc ra -> món mới đủ số lần sẽ thay món cũ.
 - Lúc chốt, kết quả là trung bình top-k của đúng các khung trong chuỗi đó (không lấy riêng khung cuối).
-  reporter.py gửi nguyên kết quả này sang Go để lưu, nên số trên web demo = số trong DB = số trên app.
+  server.py (/frames, camera ESP32) trả nguyên kết quả này cho Go lưu, nên số trong DB = số trên app.
 """
 from collections import deque
 from dataclasses import dataclass
