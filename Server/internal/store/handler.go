@@ -159,3 +159,17 @@ func (h *Handler) DeleteImage(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+// GET /admin/stores/:id/qr-token: xem mã (chưa có thì tạo). POST: tạo mã mới khi mã cũ bị lộ.
+func (h *Handler) QRToken(c *gin.Context) {
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.QRToken(id, c.Request.Method == http.MethodPost)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

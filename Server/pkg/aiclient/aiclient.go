@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -14,6 +15,18 @@ import (
 type Prediction struct {
 	Label      string  `json:"label"`      // khớp với foods.label
 	Confidence float64 `json:"confidence"` // 0..1
+}
+
+// ErrBadImage: service AI không giải mã được ảnh (trả 400)
+var ErrBadImage = errors.New("aiclient: cannot decode image")
+
+// FrameResult: trạng thái chốt của 1 camera sau khi AI nhận thêm 1 khung (POST /frames/:device_id)
+type FrameResult struct {
+	Status        string       `json:"status"`         // none | confirming (đang gom khung) | confirmed
+	Streak        int          `json:"streak"`         // số khung liền cùng 1 món vượt ngưỡng
+	JustConfirmed bool         `json:"just_confirmed"` // true đúng 1 lần, lúc vừa chốt: Go lưu scan với Result
+	Top           []Prediction `json:"top"`            // top-k của khung này
+	Result        []Prediction `json:"result"`         // trung bình các khung đã chốt, chỉ có khi JustConfirmed
 }
 
 type Client struct {
@@ -67,4 +80,30 @@ func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error
 		return nil, err
 	}
 	return out.Predictions, nil
+}
+
+// Frame gửi 1 khung JPEG của camera deviceID sang AI: POST {baseURL}/frames/{deviceID}, body là ảnh thô.
+// AI giữ logic chốt nhiều khung riêng cho từng camera (AI/ai-service/decision.py); Go không đoán lại.
+func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameResult, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/frames/%d", c.baseURL, deviceID), bytes.NewReader(jpeg))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "image/jpeg")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusBadRequest {
+		return nil, ErrBadImage
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("aiclient: status %d", resp.StatusCode)
+	}
+	var out FrameResult
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

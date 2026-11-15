@@ -1,199 +1,269 @@
 #include <Arduino.h>
-#include "esp_camera.h"
-#include <WiFi.h>
+#include <DNSServer.h>
 #include <HTTPClient.h>
+#include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include "esp_camera.h"
+#include "board_config.h"  // chọn mạch camera (AI Thinker) -> camera_pins.h
 
-// ===========================
-// Select camera model in board_config.h
-// ===========================
-#include "board_config.h"
+// ===========================================================================
+// MỘT bản firmware cho mọi camera. WiFi của quán, địa chỉ server, device key KHÔNG nằm trong code:
+// nhập 1 lần qua trang cài đặt của chính camera, lưu vào flash (Preferences), nạp lại firmware không mất.
+//
+//   1. Web admin > Thiết bị > Thêm: đặt tên, chọn vị trí trên bản đồ, nhận device key (hiện 1 lần).
+//   2. Cắm điện. Trong 3 phút đầu (và chừng nào chưa vào được WiFi) camera phát WiFi "PBL4-CAM-xxxx"
+//      (mật khẩu AP_PASSWORD, LED đỏ nhấp nháy). Nối điện thoại vào, trang cài đặt tự bật lên
+//      (không thì mở http://192.168.4.1): nhập WiFi quán + địa chỉ server + device key -> Lưu -> tự khởi động lại.
+//   3. Chạy: mỗi 0,25-1 giây gửi 1 khung JPEG lên POST <server>/api/v1/devices/frames (header X-Device-Key).
+//      Go chuyển khung sang AI; AI chốt món khi 6 khung liền cùng 1 món; khung chốt được Go lưu thành scan,
+//      app đọc GET /scans. Camera không phát video cho ai xem và không cần cùng mạng LAN với server.
+//   Cài lại (đổi quán, đổi server, dán key mới): rút điện cắm lại, nối vào "PBL4-CAM-xxxx" trong 3 phút đầu.
+// ===========================================================================
 
-// ===========================
-// WiFi, địa chỉ backend, device key: điền trong secrets.h (KHÔNG commit, đã có trong .gitignore).
-// Lần đầu: chép secrets.example.h thành secrets.h rồi điền giá trị thật.
-// Trước đây các giá trị này ghi thẳng ở đây và đã bị commit lên GitHub (commit d45e712).
-// ===========================
-#if __has_include("secrets.h")
+#if __has_include("secrets.h")  // tuỳ chọn, gitignored: AP_PASSWORD + giá trị nạp sẵn khi dev (xem secrets.example.h)
 #include "secrets.h"
-#else
-#error "Thieu secrets.h: chep secrets.example.h thanh secrets.h (cung thu muc voi esp32-cam.ino) roi dien WiFi, SERVER_URL, DEVICE_KEY"
+#endif
+#ifndef AP_PASSWORD
+#define AP_PASSWORD "pbl4cam123"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID ""
+#endif
+#ifndef WIFI_PASSWORD
+#define WIFI_PASSWORD ""
+#endif
+#ifndef SERVER_URL
+#define SERVER_URL ""
+#endif
+#ifndef DEVICE_KEY
+#define DEVICE_KEY ""
 #endif
 
-const char *ssid = WIFI_SSID;
-const char *password = WIFI_PASSWORD;
-const char *serverUrl = SERVER_URL;  // IP LAN của máy chạy Server (cùng WiFi với ESP32)
-const char *deviceKey = DEVICE_KEY;  // lấy ở web admin (Thiết bị > Thêm / Tạo lại key)
-// Nút chụp: nối GPIO13 xuống GND. AI-Thinker không dùng được nút BOOT (GPIO0 đang làm XCLK camera).
-#define SCAN_BUTTON_PIN 13
+const framesize_t FRAME_SIZE = FRAMESIZE_QVGA;  // 320x240 như luồng cũ; VGA nếu muốn ảnh scan nét hơn (AI chậm hơn chút)
+const uint32_t BUSY_MS = 250;                   // AI đang gom khung (đã thấy món): 4 khung/giây, 6 khung ≈ 1,5 giây là chốt
+const uint32_t IDLE_MS = 1000;                  // chưa thấy món / đã chốt rồi: 1 khung/giây cho đỡ tốn AI
+const uint32_t PORTAL_MS = 3 * 60 * 1000;       // trang cài đặt mở 3 phút đầu sau khi cắm điện (lâu hơn nếu chưa có WiFi)
+const uint32_t WIFI_RETRY_MS = 30 * 1000;
+const int STATUS_LED = 33;  // LED đỏ trên mạch AI Thinker, LOW = sáng. Nhấp nháy = chưa có WiFi, tắt = đang gửi khung
 
-void startCameraServer();
-void setupLedFlash();
+Preferences prefs;
+String ssid, pass, server, key;  // cấu hình đã lưu trong flash
+WebServer portal(80);
+DNSServer dns;
+WiFiClient tcp;  // giữ 1 kết nối TCP cho mọi khung (keep-alive), không bắt tay lại mỗi khung
+HTTPClient http;
+bool camOk = false, portalOn = false;
+uint32_t lastWifiRetry = 0, nextFrameAt = 0;
 
-// Chụp 1 ảnh, gửi POST /api/v1/devices/scans (header X-Device-Key, body JPEG).
-// Backend gọi AI nhận diện rồi lưu scan; chủ và thành viên thiết bị xem kết quả trên app.
-// Trả về JSON backend trả lời, hoặc {"error": ...}.
-String uploadScan() {
-  if (!*deviceKey) return "{\"error\":\"chua nhap deviceKey trong firmware\"}";
-  camera_fb_t *fb = esp_camera_fb_get();
-  if (!fb) return "{\"error\":\"chup anh loi\"}";
-  HTTPClient http;
-  http.begin(String(serverUrl) + "/api/v1/devices/scans");
-  http.addHeader("Content-Type", "image/jpeg");
-  http.addHeader("X-Device-Key", deviceKey);
-  http.setTimeout(35000);  // backend chờ AI tối đa 30 giây
-  int code = http.POST(fb->buf, fb->len);
-  esp_camera_fb_return(fb);
-  String body = code > 0 ? http.getString() : String("{\"error\":\"") + http.errorToString(code) + "\"}";
-  http.end();
-  Serial.printf("Scan: HTTP %d %s\n", code, body.c_str());
-  return body;
+bool initCamera() {
+  camera_config_t c = {};
+  c.ledc_channel = LEDC_CHANNEL_0;
+  c.ledc_timer = LEDC_TIMER_0;
+  c.pin_d0 = Y2_GPIO_NUM;
+  c.pin_d1 = Y3_GPIO_NUM;
+  c.pin_d2 = Y4_GPIO_NUM;
+  c.pin_d3 = Y5_GPIO_NUM;
+  c.pin_d4 = Y6_GPIO_NUM;
+  c.pin_d5 = Y7_GPIO_NUM;
+  c.pin_d6 = Y8_GPIO_NUM;
+  c.pin_d7 = Y9_GPIO_NUM;
+  c.pin_xclk = XCLK_GPIO_NUM;
+  c.pin_pclk = PCLK_GPIO_NUM;
+  c.pin_vsync = VSYNC_GPIO_NUM;
+  c.pin_href = HREF_GPIO_NUM;
+  c.pin_sccb_sda = SIOD_GPIO_NUM;
+  c.pin_sccb_scl = SIOC_GPIO_NUM;
+  c.pin_pwdn = PWDN_GPIO_NUM;
+  c.pin_reset = RESET_GPIO_NUM;
+  c.xclk_freq_hz = 20000000;
+  c.pixel_format = PIXFORMAT_JPEG;
+  c.frame_size = FRAME_SIZE;
+  c.jpeg_quality = 12;
+  c.fb_count = 1;
+  c.fb_location = CAMERA_FB_IN_DRAM;
+  c.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+  if (psramFound()) {  // AI Thinker có PSRAM: 2 bộ đệm, luôn lấy khung mới nhất
+    c.fb_location = CAMERA_FB_IN_PSRAM;
+    c.fb_count = 2;
+    c.grab_mode = CAMERA_GRAB_LATEST;
+    c.jpeg_quality = 10;
+  }
+  // Nguồn yếu (cắm qua hub USB) làm lần khởi tạo lúc được lúc không: thử lại vài lần
+  esp_err_t err = ESP_FAIL;
+  for (int i = 1; i <= 5 && err != ESP_OK; i++) {
+    if ((err = esp_camera_init(&c)) != ESP_OK) {
+      Serial.printf("Camera init loi 0x%x (lan %d/5)\n", err, i);
+      esp_camera_deinit();
+      delay(1000);
+    }
+  }
+  if (err != ESP_OK) return false;
+  sensor_t *s = esp_camera_sensor_get();
+  if (s->id.PID == OV3660_PID) {  // cảm biến này lật hình và hơi rực màu
+    s->set_vflip(s, 1);
+    s->set_brightness(s, 1);
+    s->set_saturation(s, -2);
+  }
+  return true;
 }
 
-// Báo IP trong mạng LAN lên server (POST /api/v1/devices/heartbeat) để app cùng WiFi mở thẳng
-// http://<IP>:81/stream (xem trực tiếp) và http://<IP>/scan (chụp). Gửi lúc khởi động, mỗi 60 giây và khi đổi IP.
-const unsigned long HEARTBEAT_MS = 60000;
-unsigned long lastHeartbeat = 0;
-String lastIp;  // IP đã gửi lần gần nhất (gửi lỗi thì 60 giây sau gửi lại)
+// ---------------------------------------------------------------- trang cài đặt (AP + captive portal)
 
-void sendHeartbeat() {
-  lastHeartbeat = millis();
-  lastIp = WiFi.localIP().toString();
-  if (!*deviceKey) {
-    Serial.println("Heartbeat: chua nhap deviceKey trong firmware");
+String esc(String s) {  // cho value="..." trong HTML (tên WiFi có thể chứa " < &)
+  s.replace("&", "&amp;");
+  s.replace("\"", "&quot;");
+  s.replace("<", "&lt;");
+  return s;
+}
+
+String apName() {
+  String mac = WiFi.macAddress();  // "AA:BB:CC:DD:EE:FF" -> 4 ký tự cuối, mỗi camera một tên
+  mac.replace(":", "");
+  return "PBL4-CAM-" + mac.substring(8);
+}
+
+void handleForm() {
+  int n = WiFi.scanNetworks();  // ~2 giây; gợi ý WiFi quanh đây, vẫn gõ tay được
+  String nets;
+  for (int i = 0; i < n; i++) nets += "<option value=\"" + esc(WiFi.SSID(i)) + "\">";
+  String html = R"html(<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>PBL4 camera</title><style>body{font:16px system-ui;max-width:420px;margin:24px auto;padding:0 16px}
+label{display:block;margin:14px 0 4px}input,button{width:100%;padding:10px;font-size:16px;box-sizing:border-box}
+button{margin-top:18px;background:#c2562c;color:#fff;border:0;border-radius:8px}</style>
+<h2>Cài đặt camera )html" + apName() + R"html(</h2><form method=post action=/save>
+<label>WiFi tại quán</label><input name=ssid list=nets required value=")html" + esc(ssid) + R"html("><datalist id=nets>)html" + nets + R"html(</datalist>
+<label>Mật khẩu WiFi</label><input name=pass type=password placeholder="để trống nếu WiFi không có mật khẩu">
+<label>Địa chỉ server</label><input name=server required placeholder="http://ten-mien-hoac-ip:8080" value=")html" + esc(server) + R"html(">
+<label>Device key (web admin › Thiết bị)</label><input name=key placeholder=")html"
+    + (key.length() ? "đã có, để trống = giữ key cũ" : "dán key hiện 1 lần lúc tạo thiết bị") + R"html(">
+<button>Lưu và khởi động lại</button></form>)html";
+  portal.send(200, "text/html; charset=utf-8", html);
+}
+
+void handleSave() {
+  String s = portal.arg("ssid"), sv = portal.arg("server"), k = portal.arg("key");
+  s.trim();
+  sv.trim();
+  k.trim();
+  while (sv.endsWith("/")) sv.remove(sv.length() - 1);
+  if (!s.length() || !sv.startsWith("http")) {
+    portal.send(400, "text/plain; charset=utf-8", "Thiếu tên WiFi hoặc địa chỉ server (phải bắt đầu bằng http)");
     return;
   }
-  HTTPClient http;
-  http.begin(String(serverUrl) + "/api/v1/devices/heartbeat");
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Device-Key", deviceKey);
-  http.setConnectTimeout(3000);
-  http.setTimeout(5000);
-  int code = http.POST("{\"ip\":\"" + lastIp + "\"}");
-  http.end();
-  Serial.printf("Heartbeat %s: HTTP %d\n", lastIp.c_str(), code);  // 204 = server đã lưu IP
+  prefs.putString("ssid", s);
+  prefs.putString("pass", portal.arg("pass"));
+  prefs.putString("server", sv);
+  if (k.length()) prefs.putString("key", k);
+  portal.send(200, "text/html; charset=utf-8",
+              "<meta charset=utf-8><h2>Đã lưu. Camera khởi động lại và vào WiFi \"" + esc(s) + "\".</h2>");
+  delay(500);
+  ESP.restart();
+}
+
+void startPortal() {
+  WiFi.softAP(apName().c_str(), AP_PASSWORD);
+  dns.start(53, "*", WiFi.softAPIP());  // mọi tên miền -> trang cài đặt: điện thoại tự bật "đăng nhập mạng WiFi"
+  portal.on("/", handleForm);
+  portal.on("/save", HTTP_POST, handleSave);
+  portal.onNotFound([] {
+    portal.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    portal.send(302, "text/plain", "");
+  });
+  portal.begin();
+  portalOn = true;
+  Serial.printf("Trang cai dat: noi WiFi \"%s\" (mat khau AP_PASSWORD) roi mo http://%s\n", apName().c_str(),
+                WiFi.softAPIP().toString().c_str());
+}
+
+void stopPortal() {
+  portal.stop();
+  dns.stop();
+  WiFi.softAPdisconnect(true);  // tắt AP, giữ STA
+  portalOn = false;
+  Serial.println("Da tat trang cai dat (rut dien cam lai de mo lai)");
+}
+
+// ---------------------------------------------------------------- gửi khung lên server
+
+void sendFrame() {
+  uint32_t t0 = millis();
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("Khong lay duoc khung hinh");
+    nextFrameAt = t0 + IDLE_MS;
+    return;
+  }
+  int code = http.POST(fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+  String body = code > 0 ? http.getString() : String();
+  // Go trả {"status":"none|confirming|confirmed","streak":n,"label":"pho","confidence":0.72,"scan_id":123}
+  // -1 = không tới được server (sai địa chỉ, server tắt); 401 = device key sai hoặc đã "Tạo lại key" trên web admin
+  Serial.printf("%d %s\n", code, body.c_str());
+  if (code == 401) Serial.println("-> rut dien cam lai, noi WiFi PBL4-CAM-xxxx, dan device key moi");
+  // ponytail: 2 tốc độ theo trạng thái AI trả về; tiết kiệm hơn nữa thì so khung với khung trước rồi mới gửi
+  bool busy = body.indexOf("\"confirming\"") >= 0;
+  nextFrameAt = t0 + (busy ? BUSY_MS : IDLE_MS);
 }
 
 void setup() {
   Serial.begin(115200);
-  Serial.setDebugOutput(true);
   Serial.println();
+  pinMode(STATUS_LED, OUTPUT);
 
-  camera_config_t config;
-  config.ledc_channel = LEDC_CHANNEL_0;
-  config.ledc_timer = LEDC_TIMER_0;
-  config.pin_d0 = Y2_GPIO_NUM;
-  config.pin_d1 = Y3_GPIO_NUM;
-  config.pin_d2 = Y4_GPIO_NUM;
-  config.pin_d3 = Y5_GPIO_NUM;
-  config.pin_d4 = Y6_GPIO_NUM;
-  config.pin_d5 = Y7_GPIO_NUM;
-  config.pin_d6 = Y8_GPIO_NUM;
-  config.pin_d7 = Y9_GPIO_NUM;
-  config.pin_xclk = XCLK_GPIO_NUM;
-  config.pin_pclk = PCLK_GPIO_NUM;
-  config.pin_vsync = VSYNC_GPIO_NUM;
-  config.pin_href = HREF_GPIO_NUM;
-  config.pin_sccb_sda = SIOD_GPIO_NUM;
-  config.pin_sccb_scl = SIOC_GPIO_NUM;
-  config.pin_pwdn = PWDN_GPIO_NUM;
-  config.pin_reset = RESET_GPIO_NUM;
-  config.xclk_freq_hz = 20000000;
-  config.frame_size = FRAMESIZE_UXGA;
-  config.pixel_format = PIXFORMAT_JPEG;  // for streaming
-  //config.pixel_format = PIXFORMAT_RGB565; // for face detection/recognition
-  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-  config.fb_location = CAMERA_FB_IN_PSRAM;
-  config.jpeg_quality = 12;
-  config.fb_count = 1;
-
-  // if PSRAM IC present, init with UXGA resolution and higher JPEG quality
-  //                      for larger pre-allocated frame buffer.
-  if (config.pixel_format == PIXFORMAT_JPEG) {
-    if (psramFound()) {
-      config.jpeg_quality = 10;
-      config.fb_count = 2;
-      config.grab_mode = CAMERA_GRAB_LATEST;
-    } else {
-      // Limit the frame size when PSRAM is not available
-      config.frame_size = FRAMESIZE_SVGA;
-      config.fb_location = CAMERA_FB_IN_DRAM;
-    }
-  } else {
-    // Best option for face detection/recognition
-    config.frame_size = FRAMESIZE_240X240;
-#if CONFIG_IDF_TARGET_ESP32S3
-    config.fb_count = 2;
-#endif
+  prefs.begin("cam");
+  if (!prefs.isKey("ssid") && *WIFI_SSID) {  // lần nạp đầu khi dev: lấy từ secrets.h, khỏi vào trang cài đặt
+    prefs.putString("ssid", WIFI_SSID);
+    prefs.putString("pass", WIFI_PASSWORD);
+    prefs.putString("server", SERVER_URL);
+    prefs.putString("key", DEVICE_KEY);
   }
+  ssid = prefs.getString("ssid");
+  pass = prefs.getString("pass");
+  server = prefs.getString("server");
+  key = prefs.getString("key");
 
-#if defined(CAMERA_MODEL_ESP_EYE)
-  pinMode(13, INPUT_PULLUP);
-  pinMode(14, INPUT_PULLUP);
-#endif
+  camOk = initCamera();
+  if (!camOk) Serial.println("Camera hong: chi mo trang cai dat, khong gui khung hinh");
 
-  // camera init
-  esp_err_t err = esp_camera_init(&config);
-  if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
-    return;
-  }
-
-  sensor_t *s = esp_camera_sensor_get();
-  // initial sensors are flipped vertically and colors are a bit saturated
-  if (s->id.PID == OV3660_PID) {
-    s->set_vflip(s, 1);        // flip it back
-    s->set_brightness(s, 1);   // up the brightness just a bit
-    s->set_saturation(s, -2);  // lower the saturation
-  }
-  // drop down frame size for higher initial frame rate
-  if (config.pixel_format == PIXFORMAT_JPEG) {
-    s->set_framesize(s, FRAMESIZE_QVGA);
-  }
-
-#if defined(CAMERA_MODEL_M5STACK_WIDE) || defined(CAMERA_MODEL_M5STACK_ESP32CAM)
-  s->set_vflip(s, 1);
-  s->set_hmirror(s, 1);
-#endif
-
-#if defined(CAMERA_MODEL_ESP32S3_EYE)
-  s->set_vflip(s, 1);
-#endif
-
-// Setup LED FLash if LED pin is defined in camera_pins.h
-#if defined(LED_GPIO_NUM)
-  setupLedFlash();
-#endif
-
-  WiFi.begin(ssid, password);
+  WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
-
-  Serial.print("WiFi connecting");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  WiFi.setAutoReconnect(true);
+  startPortal();
+  if (ssid.length()) {
+    WiFi.begin(ssid.c_str(), pass.c_str());
+    Serial.printf("Dang vao WiFi \"%s\"...\n", ssid.c_str());
+  } else {
+    Serial.println("Chua cau hinh: vao trang cai dat");
   }
-  Serial.println("");
-  Serial.println("WiFi connected");
+  Serial.printf("Server: %s | device key: %s\n", server.length() ? server.c_str() : "(chua co)", key.length() ? "da co" : "CHUA CO");
 
-  startCameraServer();
-  pinMode(SCAN_BUTTON_PIN, INPUT_PULLUP);
-
-  Serial.print("Camera Ready! Use 'http://");
-  Serial.print(WiFi.localIP());
-  Serial.println("' to connect");
-  Serial.println("Nhan nut GPIO13 hoac mo http://<IP>/scan de chup va gui scan");
-  sendHeartbeat();
+  http.begin(tcp, server + "/api/v1/devices/frames");
+  http.addHeader("Content-Type", "image/jpeg");  // header giữ nguyên cho mọi khung tới khi gọi begin()/end()
+  http.addHeader("X-Device-Key", key);
+  http.setConnectTimeout(3000);
+  http.setTimeout(8000);  // AI bận thì chờ thêm
 }
 
 void loop() {
-  // Web server chạy ở task khác; loop đọc nút chụp và gửi heartbeat
-  if (WiFi.status() == WL_CONNECTED &&
-      (millis() - lastHeartbeat >= HEARTBEAT_MS || WiFi.localIP().toString() != lastIp)) {
-    sendHeartbeat();
+  if (portalOn) {
+    dns.processNextRequest();
+    portal.handleClient();
+    if (millis() > PORTAL_MS && WiFi.isConnected()) stopPortal();
   }
-  if (digitalRead(SCAN_BUTTON_PIN) == LOW) {
-    uploadScan();
-    while (digitalRead(SCAN_BUTTON_PIN) == LOW) delay(10);  // chờ nhả nút
+  if (!WiFi.isConnected()) {
+    digitalWrite(STATUS_LED, (millis() / 400) % 2);  // nhấp nháy
+    if (ssid.length() && millis() - lastWifiRetry > WIFI_RETRY_MS) {  // router bật sau camera: tự thử lại
+      lastWifiRetry = millis();
+      WiFi.begin(ssid.c_str(), pass.c_str());
+    }
+    delay(10);
+    return;
   }
-  delay(50);
+  digitalWrite(STATUS_LED, HIGH);  // tắt
+  if (!camOk || !server.length() || millis() < nextFrameAt) {
+    delay(5);
+    return;
+  }
+  sendFrame();
 }

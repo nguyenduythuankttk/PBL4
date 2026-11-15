@@ -1,7 +1,10 @@
 package store
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -225,4 +228,30 @@ func (svc *Service) DeleteImage(storeID, imageID uint) error {
 		return ErrImageNotFound
 	}
 	return err
+}
+// QRResponse: mã QR dán tại quán (HOP-DONG-API.md mục 4.1). Web admin in qr_content ra QR.
+type QRResponse struct {
+	StoreID   uint   `json:"store_id"`
+	QRToken   string `json:"qr_token"`
+	QRContent string `json:"qr_content"`
+}
+
+// QRToken trả mã của quán; quán chưa có mã hoặc rotate=true (mã bị lộ) thì tạo mã mới, QR cũ hết hiệu lực.
+func (svc *Service) QRToken(id uint, rotate bool) (*QRResponse, error) {
+	st, err := svc.findStore(id)
+	if err != nil {
+		return nil, err
+	}
+	if rotate || st.QRToken == nil {
+		b := make([]byte, 9)
+		if _, err := rand.Read(b); err != nil {
+			return nil, err
+		}
+		tok := base64.RawURLEncoding.EncodeToString(b) // 12 ký tự [A-Za-z0-9_-], khớp regex QR của app
+		if err := svc.repo.SetQRToken(id, tok); err != nil {
+			return nil, err
+		}
+		st.QRToken = &tok
+	}
+	return &QRResponse{StoreID: id, QRToken: *st.QRToken, QRContent: fmt.Sprintf("san://store/%d?t=%s", id, *st.QRToken)}, nil
 }

@@ -1,0 +1,245 @@
+BÀN GIAO 15/11/2026 — nhánh `ui` (merge main, camera ESP32 kiểu push, chạy thử end-to-end)
+==========================================================================================
+
+Không ghi mật khẩu WiFi hay device key trong file này. Cả hai nằm trong Firmware/esp32-cam/secrets.h (đã gitignore).
+
+
+0. TÓM TẮT NHANH
+----------------
+- Nhánh `ui` đang ở GIỮA một merge CHƯA COMMIT:
+  - lệnh: `git merge` origin/main (6098c8f, PR #17) vào ui (HEAD 87bc3e7 "fj");
+  - .git/MERGE_HEAD vẫn còn;
+  - cả 19 file conflict đã giải xong và đã `git add`: `git diff --name-only --diff-filter=U` trả rỗng;
+  - chưa commit, chưa push. Chỉ có `.vscode/` là untracked.
+- Stash `stash@{0}` "WIP on ui: 87bc3e7 fj" chứa công việc ngày 13/11 (camera kiểu push và các dọn dẹp đi kèm). Stash vẫn GIỮ, chưa drop, vì vài phần trong đó chưa được port (xem mục 4).
+- Mọi thứ chạy trong phiên đã dừng: Go server :8080, AI :8001, web :8000, `adb reverse`. Camera ESP32 nếu còn cắm điện sẽ tiếp tục gửi khung và in `-1` (server tắt). Không hỏng gì.
+- Kiểm tra lúc 21:50 ngày 15/11 trên đúng cây đang stage:
+  - `go build ./...`: OK.
+  - `go test ./internal/... ./routes`: OK, gồm TestDeviceFramesConfirmOnceViaAI, TestDeviceRecognitionStores..., TestDeviceHeartbeatStoresLanIP.
+  - AI: `python test_decision.py`, `python test_server.py`, `python test_reporter.py`: cả 3 in "ok".
+  - Firmware: compile + nạp OK (1.072.720 byte, board esp32:esp32:esp32cam, core 3.3.12).
+  - Mobile: `./gradlew :app:assembleDebug :app-v2:assembleDebug`: OK.
+  - Chạy thật: camera vào hotspot "con cáo chăn bò", gửi `POST /api/v1/devices/frames` khoảng 1 khung/giây, Go trả 200, AI trả lời.
+
+
+1. BỐI CẢNH: HAI DÒNG CODE GẶP NHAU
+-----------------------------------
+A) Nhánh ui (commit 87bc3e7 "fj" + stash 13/11)
+   - Camera kiểu PUSH cho nhiều ESP32-CAM: ESP gửi khung lên Go `/devices/frames`, Go chuyển sang AI `/frames/<device_id>`, AI chốt món, Go lưu scan, app đọc `GET /scans`.
+   - Firmware mới: cấu hình lưu trong NVS, cài đặt qua captive portal, không phát video, không heartbeat.
+   - Đã xoá `/devices/heartbeat` + `lan_ip`, xoá trang web "Camera nhận diện".
+   - CONFIRM_FRAMES = 6.
+   - Có rate limit đăng nhập (Server/middleware/ratelimit.go) và trang web "Độ chính xác" (`GET /admin/scans/accuracy`).
+
+B) origin/main: 33 commit từ PR #10 đến #17
+   - App mới BUMP (Mobile/app-v2): các màn, nối API, QR check-in, tham gia camera bằng QR, quét bằng điện thoại.
+   - CI GitHub Actions, README, scripts/start-demo.ps1.
+   - Server:
+     - tạo lại device key (rotate-key);
+     - đổi email phải qua OTP, OAuth chỉ gắn vào email đã xác thực;
+     - `POST /devices/recognitions` (AI tự chốt, Go chỉ lưu);
+     - ngưỡng AI_MIN_CONFIDENCE.
+   - AI: reporter gửi top-5 + số khung, log tiếng Việt an toàn.
+   - Firmware 1f04c2f: WiFi/key/IP chuyển sang secrets.h, nhưng vẫn là firmware kiểu cũ (stream + heartbeat).
+   - CONFIRM_FRAMES = 5.
+
+Hai bên cùng sửa vùng scan/device/AI/firmware, nên 19 file conflict.
+
+
+2. QUY TẮC ĐÃ DÙNG ĐỂ GIẢI CONFLICT (bạn chọn ngày 15/11)
+---------------------------------------------------------
+- Firmware: lấy bản trong stash 13/11. Firmware/ hiện tại giống hệt stash@{0}, đã kiểm bằng `git diff --cached stash@{0} -- Firmware` (rỗng).
+- Mọi file khác: lấy Y HỆT upstream main.
+- Sau đó port RIÊNG "đường khung camera" (frames path) lên trên main, để firmware mới có chỗ gửi khung.
+
+Kết quả: cây đang stage = origin/main + đúng 16 file khác main (mục 3).
+Xem lại bằng: git diff --cached MERGE_HEAD --stat
+
+Bảng 19 file conflict và cách giải:
+
+  File                                      | Lấy bản     | Ghi chú
+  ------------------------------------------|-------------|-----------------------------------------------
+  AI/ai-service/demo_web.py                 | main + 1 dòng | `decider.update(top)` thay `update(*top[0])`
+  AI/ai-service/main.py                     | main + 1 dòng | như trên
+  AI/ai-service/reporter.py                 | main        |
+  Firmware/esp32-cam/esp32-cam.ino          | stash 13/11 | firmware push (mục 5)
+  Firmware/esp32-cam/secrets.example.h      | stash 13/11 | secrets.h thành TUỲ CHỌN, chỉ nạp NVS lần đầu
+  Server/.env.example                       | main        |
+  Server/config/config.go                   | main        |
+  Server/internal/scan/dto.go               | main        |
+  Server/internal/scan/handler.go           | main + UploadFrame | thêm handler `POST /devices/frames`
+  Server/internal/scan/service.go           | main        |
+  Server/internal/user/dto.go               | main        |
+  Server/internal/user/service.go           | main        |
+  Server/routes/device.go                   | main        | nên `/devices/heartbeat` VẪN CÒN
+  Server/routes/device_heartbeat_test.go    | main        | test heartbeat vẫn chạy, vẫn pass
+  Server/routes/history_test.go             | main        |
+  Server/routes/mongo_test.go               | main        |
+  Server/routes/scan.go                     | main + 1 route | `api.POST("/devices/frames", ...)`
+  Server/routes/scan_recognition_test.go    | main        |
+  Server/routes/user_test.go                | main        |
+
+Ngoài 19 file conflict, firmware còn xoá 4 file của bản stock CameraWebServer (theo stash): app_httpd.cpp, camera_index.h, ci.yml, partitions.csv.
+
+
+3. NHỮNG GÌ PORT LÊN TRÊN MAIN (16 file khác main)
+--------------------------------------------------
+AI (AI/ai-service):
+- decision.py:
+  - `DecisionMaker.update(top)` nhận cả top-k của 1 khung (trước đây chỉ nhận label, conf);
+  - giữ `window` = các khung trong chuỗi hiện tại;
+  - lúc vừa chốt trả `result` = trung bình confidence qua các khung đó (hàm `average`), để số lưu DB khớp số trên app;
+  - đổi món thì streak về 0, xoá window.
+- server.py: thêm `POST /frames/<device_id>`.
+  - Mỗi camera có một DecisionMaker riêng trong RAM.
+  - Trả `{"status": "none|confirming|confirmed", "streak", "just_confirmed", "top", "result"}`.
+  - `confirming` nghĩa là 0 < streak < CONFIRM_FRAMES; ESP thấy thì gửi nhanh lên 250 ms/khung.
+  - Không ghi log từng khung `/frames` (cố ý).
+- main.py, demo_web.py: gọi `update(top)` theo chữ ký mới.
+- test_decision.py (mới), test_server.py (+ test /frames).
+
+Server (Go):
+- pkg/aiclient/aiclient.go: thêm `Frame(ctx, deviceID, jpeg)`, `FrameResult`, `ErrBadImage`.
+- internal/scan/handler.go: `UploadFrame`, theo thứ tự:
+  1. Đọc JPEG thô (giới hạn MaxImageSize).
+  2. Gọi AI Frame.
+  3. Trả `{status, streak, label, confidence}` cho ESP.
+  4. Riêng khi `just_confirmed`: lưu ảnh, tạo scan (Source ESP32, DeviceID, FramesConfirmed = streak, Predictions = result trung bình) rồi trả `scan_id`.
+  `device.RequireKey` cập nhật `last_seen_at` mỗi khung; app dựa vào đó để hiện camera online, nên không cần heartbeat.
+- routes/scan.go: đăng ký route `/devices/frames`.
+- routes/scan_frames_test.go (mới): dùng AI giả, kiểm tra chốt đúng 1 lần, lưu đúng 1 scan. Đã sửa cho khớp chữ ký `registerScan(api, db, cfg, images)` của main.
+
+Firmware (Firmware/esp32-cam): bản stash, mô tả ở mục 5.
+
+
+4. NHỮNG GÌ KHÔNG PORT: CÓ TRONG COMMIT fj / STASH NHƯNG MẤT TRONG KẾT QUẢ MERGE
+--------------------------------------------------------------------------------
+Đây là theo quy tắc "mọi thứ khác = main". Khi commit merge, những phần dưới đây biến mất khỏi ui. Chúng vẫn lấy lại được từ lịch sử (87bc3e7) hoặc từ stash@{0}.
+
+  Phần                                          | Ở đâu        | Hệ quả hiện tại
+  ----------------------------------------------|--------------|----------------------------------------------
+  CONFIRM_FRAMES = 6                            | stash        | AI dùng 5 (config.py:13). Comment firmware
+                                                |              | (esp32-cam.ino dòng 19, 44) và docstring
+                                                |              | test_decision.py vẫn ghi "6 khung": LỆCH.
+  Rate limit đăng nhập                          | fj (HEAD)    | Mất middleware/ratelimit.go, auth_ratelimit_test.go
+    (Server/middleware/ratelimit.go)            |              |
+  Trang "Độ chính xác" + GET /admin/scans/accuracy | fj (HEAD) | Mất Web/html|js/accuracy và handler Accuracy.
+                                                |              | `POST /scans/:id/confirm` (của main) vẫn còn.
+  Xoá /devices/heartbeat + cột lan_ip           | stash        | Route + test heartbeat vẫn còn. Firmware mới
+                                                |              | không gọi nữa: thừa nhưng vô hại.
+  Xoá trang web "Camera nhận diện"              | stash        | Web/html|js|css/live còn. Trang này đọc video/
+    (Web/*/live, VITE_AI_URL, getLiveResult)    |              | kết quả từ AI :8002 (luồng cũ), nên với firmware
+                                                |              | mới sẽ không có dữ liệu.
+  start-demo.ps1: server.py mặc định, bỏ -EspIp | stash        | Đang là bản của main.
+  server.py: host mặc định 127.0.0.1            | stash        | Đang là 0.0.0.0 (server.py:110): AI lộ ra LAN.
+  Sổ tay kiến trúc vẽ lại theo luồng push       | stash        | docs/so-tay-kien-truc-pbl4.html là bản main.
+  Mobile/app Api.kt: thông báo lỗi đổi email    | stash        | Bản main.
+
+Cách lấy lại một file từ stash, ví dụ:
+  git diff stash@{0}^1 stash@{0} -- AI/ai-service/config.py     (xem stash đổi gì)
+  git checkout stash@{0} -- AI/ai-service/config.py             (lấy cả file)
+Lấy từ commit fj, ví dụ:
+  git checkout 87bc3e7 -- Server/middleware/ratelimit.go
+
+
+5. FIRMWARE HIỆN TẠI (Firmware/esp32-cam/esp32-cam.ino, 269 dòng)
+------------------------------------------------------------------
+Một bản firmware dùng chung cho mọi camera. Không phát video, không heartbeat.
+
+- Cấu hình nằm trong NVS (Preferences namespace "cam": ssid, pass, server, key). Nạp lại firmware không mất cấu hình.
+- secrets.h là TUỲ CHỌN: chỉ được chép vào NVS khi NVS còn trống (mạch mới, hoặc sau khi xoá NVS). Sau đó sửa secrets.h không còn tác dụng gì.
+- setup():
+  1. Đọc NVS.
+  2. Khởi tạo camera (thử 5 lần, chống lỗi 0x106 khi nguồn yếu). Hỏng thì chỉ mở portal, không gửi khung.
+  3. Bật WiFi chế độ AP+STA:
+     - AP: phát "PBL4-CAM-<4 ký tự cuối MAC>", mật khẩu AP_PASSWORD, mặc định "pbl4cam123". Captive portal ở http://192.168.4.1 để nhập WiFi, server, key.
+     - STA: vào WiFi quán.
+  4. Chuẩn bị HTTPClient keep-alive tới `<server>/api/v1/devices/frames` với header X-Device-Key. Đã kiểm mã core 3.3.12: header được giữ qua các request.
+- loop():
+  - Phục vụ portal. Portal tắt khi đã quá 3 phút VÀ đã có WiFi.
+  - Mất WiFi: LED GPIO33 nhấp nháy, cứ 30 s thử lại.
+  - Có WiFi thì chụp QVGA 320x240 và POST.
+  - Nhịp gửi: 250 ms/khung nếu Go trả "confirming", ngược lại 1 s/khung.
+  - Serial in mỗi khung một dòng `<mã> <json>`:
+    - 200 = ok;
+    - 401 = sai key;
+    - -1 = không tới được server.
+- Giới hạn đã biết:
+  - Sau khi portal đã tắt, mất WiFi KHÔNG làm portal mở lại; phải rút điện cắm lại.
+  - Trong lúc POST, loop bị chặn (timeout tối đa 8 s).
+  - Lúc rảnh vẫn gửi 1 khung/giây kể cả khi cảnh không đổi.
+
+
+6. VIỆC ĐÃ LÀM TRONG PHIÊN TỐI 15/11
+------------------------------------
+1) Giải thích thiết kế firmware. Không sửa code.
+2) Firmware/esp32-cam/secrets.h (gitignored, KHÔNG commit):
+   - WIFI_SSID = "con cáo chăn bò" (UTF-8 NFC, 18 byte, khớp đúng tên mạng đã lưu trên Mac);
+   - WIFI_PASSWORD = mật khẩu bạn đưa (không chép ra đây);
+   - SERVER_URL = "http://10.224.108.67:8080" (IP của Mac trên hotspot đó);
+   - DEVICE_KEY giữ nguyên. Đã đối chiếu sha256 với DB: khớp camera số 4 "ffjksf", chủ là admin@pbl4.vn.
+3) Nạp firmware từ cây đang stage, rồi xoá NVS để camera nhận cấu hình mới:
+   - Nạp:
+       arduino-cli --config-file ~/.arduinoIDE/arduino-cli.yaml compile --upload \
+         -p /dev/cu.usbserial-A5069RR4 -b esp32:esp32:esp32cam --build-path <thư mục tạm> Firmware/esp32-cam
+     (arduino-cli nằm trong /Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/)
+   - Xoá NVS:
+       ~/Library/Arduino15/packages/esp32/tools/esptool_py/5.3.1/esptool --chip esp32 \
+         -p /dev/cu.usbserial-A5069RR4 -b 460800 erase-region 0x9000 0x5000
+   - THỨ TỰ QUAN TRỌNG: nạp TRƯỚC, xoá NVS SAU. Nếu xoá trước, firmware cũ khởi động giữa chừng sẽ ghi lại secrets.h cũ vào NVS.
+     Bảng phân vùng: nvs 0x9000, size 0x5000.
+4) Build 2 app với `-PapiUrl=http://localhost:8080`, cài lên điện thoại Honor (serial AXSCVB5304005477):
+   - com.pbl4.food: app cũ, nút giữa đang là PHONE_CAMERA_TEST = true, tức chụp bằng camera điện thoại;
+   - com.pbl4.food.v2: app BUMP.
+   LƯU Ý: hai app này giờ gọi localhost:8080, nên mỗi lần dùng phải cắm cáp và chạy
+     ~/Library/Android/sdk/platform-tools/adb reverse tcp:8080 tcp:8080
+   Muốn dùng qua WiFi thì build lại với `-PapiUrl=http://<IP Mac>:8080`.
+5) Chạy server, AI, web bằng .claude/launch.json (tên: server, ai, web). Cuối phiên đã dừng cả ba và gỡ adb reverse.
+6) Sự cố "camera không vào WiFi" và cách xử lý:
+   - Log Serial dừng sau `Dang vao WiFi "con cáo chăn bò"...`, không có dòng khung nào.
+   - Nguyên nhân: "con cáo chăn bò" là hotspot của chính điện thoại Honor (wlan1 = 10.224.108.150). Điện thoại đồng thời bắt WiFi "BTN 5G" (5805 MHz), nên hotspot bị kéo lên cùng kênh 161, tức 5 GHz. ESP32 chỉ có 2,4 GHz nên không thấy mạng.
+   - Chỉ chọn băng tần 2,4 GHz trong cài đặt hotspot là KHÔNG ĐỦ.
+   - Cách sửa: TẮT WiFi trên điện thoại, chọn hotspot 2,4 GHz, tắt rồi bật lại hotspot. Sau đó hotspot chạy 2462 MHz.
+   - Kết quả: camera (MAC 30:76:f5:ee:43:dc) nhận IP 10.224.108.168 và gửi khung, Go trả 200.
+   - Cách kiểm nhanh:
+       adb shell dumpsys wifi | grep mCurrentSoftApInfoMap    (xem frequency)
+       adb shell ip neigh show dev wlan1                      (xem ai đang nối hotspot)
+7) Trả lời câu hỏi về QR và stream:
+   - QR tham gia camera ĐÃ CÓ trong app BUMP. Web admin > Thiết bị > "Chia sẻ" > "Tạo mã QR" cho ra `pbl4://devices/join?code=...`, hết hạn sau 10 phút, chỉ chủ thiết bị thấy nút này. App quét bằng nút giữa và gọi `POST /devices/join`.
+   - Xem hình trực tiếp từ ESP trên điện thoại: CHƯA CÓ, đúng như thiết kế push. App chỉ nhận ảnh khung đã chốt kèm tên món.
+   - Đề xuất nếu cần (chưa làm): Go giữ khung mới nhất của mỗi camera trong RAM và thêm `GET /devices/:id/frame` cho chủ và thành viên; app tải 1–4 khung/giây. Firmware không phải sửa.
+
+
+7. VIỆC CÒN MỞ / NÊN LÀM TIẾP (xếp theo mức quan trọng)
+-------------------------------------------------------
+ 1. Review rồi COMMIT merge: `git commit` (dùng MERGE_MSG sẵn có), sau đó push ui. Local `main` đang sau origin/main 4 commit.
+ 2. Quyết định có lấy lại rate limit + trang "Độ chính xác" từ 87bc3e7 không. Commit merge xong là chúng biến mất khỏi ui.
+ 3. Device key của camera 4 đã lộ trên GitHub (commit 1f04c2f, d45e712):
+    - web admin > Thiết bị > "Tạo lại key";
+    - sửa DEVICE_KEY trong secrets.h;
+    - vào portal PBL4-CAM-43DC dán key mới (hoặc nạp + xoá NVS như mục 6.3);
+    - cập nhật PBL4_DEVICE_KEY nếu còn dùng demo_web.py.
+ 4. AI server.py đang nghe 0.0.0.0. Nên để 127.0.0.1, vì chỉ Go gọi AI; AI không được lộ ra mạng.
+ 5. Chốt CONFIRM_FRAMES là 5 hay 6, rồi sửa cho khớp: comment esp32-cam.ino dòng 19, 44 (đang ghi 6 khung ≈ 1,5 s) và docstring test_decision.py.
+ 6. Trang web live (Web/*/live) dùng luồng cũ: xoá, hoặc làm lại theo đề xuất xem trực tiếp ở mục 6.7.
+ 7. Có thể xoá `/devices/heartbeat` + test + cột lan_ip, vì firmware mới không dùng.
+ 8. QR cố định cho camera đặt tại quán: nhánh `claude/optimistic-archimedes-0b551d` (worktree .claude/worktrees/optimistic-archimedes-0b551d) có 2 commit CHƯA merge:
+    - ffc1306 Server: QR chia sẻ cố định (admin, expires_at null);
+    - c33bbbf Web admin: nút QR cố định, in hoặc tải PNG.
+    Hai commit này giải quyết chuyện mã QR hết hạn sau 10 phút.
+ 9. Firmware nên cải thiện:
+    - mở lại portal khi mất WiFi lâu;
+    - in mã lỗi WiFi (`WiFi.status()`) khi thử lại, để không phải đoán như sự cố 5 GHz;
+    - bỏ qua khung khi cảnh không đổi.
+10. Dọn .claude/launch.json: các mục server-test, ai-stream, login-demo, fake-ai, server-run, fake-ai-run trỏ tới thư mục tạm của phiên cũ, không còn chạy được.
+11. Khi IP của Mac đổi (đổi mạng), SERVER_URL trên camera phải đổi theo: qua portal, hoặc sửa secrets.h + nạp + xoá NVS. Lấy IP Mac bằng `ipconfig getifaddr en0`. Tường lửa macOS đang bật: lần đầu `go run` có thể hỏi "Cho phép kết nối đến", phải bấm Cho phép thì ESP mới tới được.
+
+
+8. CHẠY LẠI TOÀN BỘ
+-------------------
+- MySQL: daemon /usr/local/mysql, cổng 3306 (kiểm bằng `nc -z 127.0.0.1 3306`).
+- Mongo: container pbl3-mongo-1, cổng 27017.
+- Server / AI / web: chạy các mục `server` (:8080), `ai` (:8001), `web` (:8000) trong .claude/launch.json.
+- Điện thoại: hotspot 2,4 GHz, WiFi của điện thoại TẮT; cắm cáp rồi chạy `adb reverse tcp:8080 tcp:8080`.
+- Camera: cắm điện. Khoảng 5–10 giây sau, log Go phải có `POST "/api/v1/devices/frames"` 200 từ IP của camera.
+- Đọc log Serial nếu cần: cổng 115200, kéo DTR thấp rồi nháy RTS 0,2 s để reset, sau đó đọc khoảng 30 s. Chỉ dùng thư viện chuẩn termios, không cần pyserial.

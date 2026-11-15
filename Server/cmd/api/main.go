@@ -13,6 +13,7 @@ import (
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/auth"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/checkin"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/favorite"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
@@ -82,6 +83,7 @@ func main() {
 		&store.Suggestion{},
 		&device.Device{}, &device.DeviceMember{},
 		&scan.Scan{}, &scan.ScanResult{},
+		&checkin.Checkin{},
 	); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}

@@ -1,0 +1,232 @@
+BÀN GIAO 15/11/2026 — Server làm theo HOP-DONG-API.md (quét điện thoại, máy quét, check-in)
+==========================================================================================
+
+File này đứng một mình được: HOP-DONG-API.md nằm trong .gitignore (`*.md`), người khác clone repo sẽ KHÔNG có file đó.
+Mục 2 dưới đây chép lại đủ các API đã làm.
+
+
+0. TÓM TẮT NHANH
+----------------
+- Làm xong phần "Server + DB" của hợp đồng (mục 7 hợp đồng giao cho Thuận): mục 2, 3, 4, 5.
+- AI: không sửa gì. App (Mobile/app-v2): không sửa gì. Firmware: không sửa gì.
+- CHƯA COMMIT. Nhánh `ui` vẫn đang ở giữa merge main (xem docs/ban-giao-2026-11-15.txt):
+  - phần merge đã `git add` từ trước;
+  - phần mới của file này KHÔNG được add: 12 file sửa (unstaged) + 5 file mới (untracked), danh sách ở mục 5.
+  - Nếu `git add` rồi commit luôn bây giờ thì code mới bị trộn vào commit merge. Nên commit merge trước,
+    rồi mới add + commit phần này thành 1 commit riêng.
+- Kiểm tra:
+  - `go build ./...`, `go vet ./...`, `go test ./... -count=1`: OK (test chạy trên SQLite tạm).
+  - Chạy thử end-to-end trên MySQL 8 + Mongo 7 TẠM (container dựng riêng, cổng 3329 / 27031, AI giả), đã xoá sau khi chạy.
+  - DB thật (MySQL :3306, Mongo :27017) KHÔNG bị đụng tới.
+- Lần đầu chạy trên MySQL tìm ra 1 lỗi mà SQLite không bắt được (GORM tạo khoá ngoại checkins -> stores bị ngược),
+  đã sửa (mục 6).
+
+
+1. BỐI CẢNH
+-----------
+HOP-DONG-API.md (14/11) chốt:
+- Server giữ toàn bộ trạng thái phiên quét (đồng hồ 8 giây, chuỗi khung, đã chốt hay chưa, lưu lượt quét).
+- AI chỉ nhận ảnh trả kết quả qua `POST /predict` có sẵn, không sửa.
+- Quy tắc chốt (>= ngưỡng ở CONFIRM_FRAMES khung liên tiếp) viết lại bằng Go theo đúng AI/ai-service/decision.py.
+  ĐỔI QUY TẮC THÌ SỬA CẢ 2 BÊN.
+- App đã làm trước bằng dữ liệu giả (FakeScanSessionRepo, FakeCheckinRepo trong Mobile/app-v2/.../data), đúng tên trường
+  của hợp đồng. Server làm đúng các tên trường đó.
+
+Đầu file HOP-DONG-API.md đã đổi trạng thái thành "ĐÃ DUYỆT, Server đã làm xong mục 2, 3, 4, 5" (chỉ ở máy này).
+
+
+2. CÁC API MỚI
+--------------
+Gốc: http://<server>:8080/api/v1. Chỉ THÊM API, không đổi API cũ.
+
+2.1 Phiên quét bằng camera điện thoại (JWT)
+
+  POST /scan-sessions                    body rỗng
+  -> 201 {"session_id": "<uuid>", "status": "scanning", "fps": 2, "confirm_frames": 5, "threshold": 0.6,
+          "timeout_s": 8, "expires_at": "2026-11-15T15:09:58Z"}
+     - confirm_frames lấy từ CONFIRM_FRAMES, threshold từ AI_MIN_CONFIDENCE. fps = 2, timeout_s = 8 là hằng số
+       trong Server/internal/scan/session.go (sessionFPS, sessionTimeout).
+     - expires_at = lúc mở + 30 giây (sessionTTL).
+
+  POST /scan-sessions/:id/frames         multipart/form-data, field `file` = 1 ảnh JPEG (tối đa 5 MB)
+  -> 200 {"status": "scanning", "streak": 3, "top": {"food_id": 1, "food_name": "Phở", "confidence": 0.82}, "scan": null}
+     - streak: số khung liên tiếp cùng 1 món đạt ngưỡng (app vẽ chấm theo số này).
+     - top: dự đoán hạng 1 của khung này, đổi label sang món trong bảng foods. Label chưa có trong foods -> top = null.
+     - Khi đủ confirm_frames khung: "status": "confirmed", "scan" = object giống hệt GET /scans/:id,
+       với "source": "Phone", "frames_confirmed": 5, kết quả = trung bình top-k qua các khung đó (như decision.py).
+       Ảnh của khung chốt được tải lên R2 / UPLOAD_DIR.
+     - Khung tới sau 8 giây kể từ lúc mở mà chưa chốt: "status": "not_recognized", "streak": 0, "top": null,
+       "scan": null. Không gọi AI, không lưu gì.
+  Lỗi:
+     404 {"error": "scan session not found"}   sai mã phiên, phiên của người khác, hoặc đã quá expires_at
+     409 {"error": "scan session finished"}    phiên đã confirmed hoặc not_recognized
+     400 {"error": "file (jpeg) required"}     thiếu field file
+     413                                       ảnh > 5 MB (body vượt quá 5 MB + 64 KB thì ra 400 như thiếu file)
+     502 {"error": "AI service unavailable"}   AI không trả lời
+     503 {"error": "image upload is not configured"}  lúc chốt mà server chưa cấu hình R2 hoặc UPLOAD_DIR
+
+2.2 Máy quét ESP32: nút "Quét" và hỏi trạng thái
+
+  POST /devices/scan-start               header X-Device-Key (như /devices/frames)
+  -> 200 {"status": "scanning", "timeout_s": 8, "started_at": "..."}
+     Bấm lại thì ghi đè thời điểm cũ.
+
+  GET /devices/me/latest                 header X-Device-Key (firmware, ~1 lần/giây lúc đang quét)
+  GET /devices/:id/latest                JWT, chủ hoặc thành viên thiết bị (app); người ngoài -> 404 "device not found"
+  -> 200 {"status": "...", "started_at": "...", "scan": {...} | null}
+     - idle:           chưa bấm Quét lần nào kể từ khi server chạy (started_at, scan = null)
+     - scanning:       đã bấm, chưa tới 8 giây, chưa có scan
+     - confirmed:      có scan của thiết bị này lưu trong [started_at, started_at + 8s]; "scan" = object như GET /scans/:id.
+                       Vẫn trả confirmed cả sau 8 giây.
+     - not_recognized: quá 8 giây mà không có scan nào
+     Server không quan tâm scan tới từ đường nào: /devices/frames (camera kiểu push) và /devices/recognitions
+     (demo_web.py) đều lưu device_id.
+
+2.3 Check-in (JWT)
+
+  POST /checkins
+     {"store_id": 12, "method": "qr" | "scan", "qr_token": "...", "scan_id": 40, "latitude": 16.05, "longitude": 108.20}
+     - method "qr" bắt buộc qr_token; method "scan" bắt buộc scan_id. latitude, longitude bắt buộc.
+     - Phải đứng trong 100 m quanh tọa độ quán (maxDistanceM, công thức haversine).
+     - Mỗi user chỉ có 1 dòng cho 1 quán.
+  -> 201 {"checkin_id": 5, "store_id": 12, "first_time": true, "created_at": "..."}   lần đầu ở quán này
+  -> 200 cùng dạng, "first_time": false, trả lại checkin_id và created_at của lần đầu   đã check-in từ trước
+  Lỗi (kiểm theo đúng thứ tự này):
+     400 {"error": "qr_token required"} / {"error": "scan_id required"}
+     400 lỗi binding của Gin                      thiếu latitude/longitude, method không phải qr/scan
+     404 {"error": "store not found"}
+     400 {"error": "invalid qr token"}            sai mã, mã cũ đã bị tạo lại, hoặc quán chưa có mã
+     404 {"error": "scan not found"}              (THÊM ngoài hợp đồng) scan_id không phải của user
+                                                  (hoặc của máy quét user được chia sẻ)
+     403 {"error": "too far from store"}
+
+  GET /checkins
+  -> 200 [{"store_id", "store_name", "latitude", "longitude", "method", "created_at"}, ...]
+     Tọa độ là của QUÁN. Cũ trước, mới sau (vẽ vệt). Chưa có thì [].
+
+  GET /stores/nearby?latitude=..&longitude=..&food_id=3&radius_m=100
+  -> 200 [{"store_id": 12, "name": "Bún bò mụ Rơi", "distance_m": 35}, ...]   gần trước
+     - "Quán có bán món" = có ít nhất 1 dòng trong bảng menus với food_id đó (không xét is_available:
+       người dùng đang cầm món trên tay).
+     - radius_m mặc định 100, cho phép 1 đến 5000. distance_m làm tròn tới mét.
+     - Không quán nào -> [] (app chỉ đóng dấu sticker).
+
+2.4 Mã QR của quán (admin, THÊM ngoài hợp đồng vì hợp đồng chỉ ghi "admin tạo")
+
+  GET  /admin/stores/:id/qr-token    xem mã; quán chưa có mã thì tạo
+  POST /admin/stores/:id/qr-token    tạo mã mới khi mã bị lộ, QR cũ hết hiệu lực
+  -> 200 {"store_id": 12, "qr_token": "z4q02aR1Fz5-", "qr_content": "san://store/12?t=z4q02aR1Fz5-"}
+     - Mã 12 ký tự [A-Za-z0-9_-] (9 byte ngẫu nhiên, base64url), khớp regex QR của app (QrScreen.kt).
+     - Web admin in `qr_content` ra QR rồi dán tại quán. Web admin CHƯA có màn này.
+     - GET /stores, GET /stores/:id không trả mã (Response công khai không có trường này; model có json:"-").
+
+
+3. QUY TẮC CHỐT BẰNG GO (Server/internal/scan/session.go, kiểu `decider`)
+------------------------------------------------------------------------
+Viết lại theo AI/ai-service/decision.py:
+- Khung có dự đoán hạng 1 < threshold (hoặc AI trả rỗng): streak về 0, xoá các khung đã gom.
+- Hạng 1 đổi sang món khác: đếm lại từ 1 cho món mới.
+- Đủ confirm_frames khung liên tiếp cùng món: chốt. Kết quả = trung bình confidence từng món qua đúng các khung đó,
+  món không lọt top-k ở 1 khung tính 0 ở khung đó, giữ số món bằng top-k của khung cuối (hàm `average`).
+- KHÔNG port phần reset_frames của decision.py: phiên điện thoại kết thúc ngay khi chốt, không có cảnh "nhấc món ra
+  rồi đặt lại".
+- Test `TestDeciderMatchesDecisionPy` (internal/scan/session_test.go) chạy đúng các ca của test_decision.py.
+  Đổi decision.py thì sửa cả decider và test này.
+
+
+4. THAY ĐỔI DB VÀ CẤU HÌNH
+--------------------------
+DB (AutoMigrate lúc server khởi động, không cần chạy SQL tay):
+- Bảng mới `checkins`: checkin_id, user_id, store_id, method (qr|scan), scan_id (NULL nếu qr), latitude, longitude
+  (vị trí điện thoại lúc check-in), created_at.
+  - UNIQUE (user_id, store_id) tên idx_checkin_user_store.
+  - Khoá ngoại tới stores và users, ON DELETE CASCADE (xoá quán / user thì xoá check-in).
+- Cột mới `stores.qr_token` varchar(32) NULL. Quán cũ để NULL tới khi admin gọi GET/POST qr-token.
+- `scans.source` có thêm giá trị "Phone" (cột varchar sẵn, không đổi kiểu).
+- `scan_sessions` KHÔNG có bảng: phiên điện thoại và lần bấm "Quét" của máy quét giữ trong RAM (hợp đồng cho phép).
+
+Cấu hình (Server/.env, đã thêm vào .env.example):
+  CONFIRM_FRAMES=5     số khung liên tiếp để chốt ở phiên điện thoại. Phải cùng số với CONFIRM_FRAMES trong
+                       AI/ai-service/config.py. Không phải số nguyên dương thì server dừng khi khởi động.
+                       Không khai báo thì dùng 5.
+
+
+5. DANH SÁCH FILE
+-----------------
+File mới (untracked):
+  Server/internal/scan/session.go         phiên điện thoại, decider, scan-start, latest
+  Server/internal/scan/session_test.go    test decider + luồng phiên điện thoại + máy quét (đồng hồ giả)
+  Server/internal/checkin/checkin.go      model Checkin, POST/GET /checkins, GET /stores/nearby
+  Server/routes/checkin.go                đăng ký route check-in
+  Server/routes/checkin_test.go           test check-in, QR admin, quán gần; đăng ký chung route device + scan + store
+                                          để bắt trùng đường dẫn (/devices/me/latest, /stores/nearby)
+
+File sửa (unstaged, khoảng +100 dòng):
+  Server/config/config.go                 AIConfirmFrames, hàm getPositiveIntENV, đọc CONFIRM_FRAMES
+  Server/.env.example                     CONFIRM_FRAMES=5
+  Server/cmd/api/main.go                  AutoMigrate &checkin.Checkin{}
+  Server/internal/scan/model.go           hằng PHONE = "Phone"
+  Server/internal/scan/repository.go      FirstByDeviceBetween (scan đầu tiên của thiết bị trong khoảng thời gian)
+  Server/internal/store/model.go          trường QRToken (json:"-")
+  Server/internal/store/repository.go     SetQRToken
+  Server/internal/store/service.go        QRResponse, QRToken(id, rotate)
+  Server/internal/store/handler.go        handler QRToken (GET xem, POST tạo lại)
+  Server/routes/scan.go                   route /scan-sessions, /devices/scan-start, /devices/me/latest, /devices/:id/latest
+  Server/routes/store.go                  route /admin/stores/:id/qr-token
+  Server/routes/routes.go                 gọi registerCheckin
+
+Ngoài git (chỉ ở máy này): HOP-DONG-API.md (đổi dòng trạng thái), file bàn giao này.
+
+
+6. ĐÃ KIỂM TRA NHƯ THẾ NÀO
+--------------------------
+Test tự động (SQLite tạm, không cần DB thật): `cd Server && go test ./... -count=1`
+- TestDeciderMatchesDecisionPy: các ca của test_decision.py.
+- TestPhoneSessionConfirms: streak 0 -> 1..5 -> confirmed + scan "Phone", khung sau 409 và không gọi AI,
+  phiên người khác / mã lạ 404, chỉ lưu đúng 1 scan.
+- TestPhoneSessionTimesOut: quá 8 giây -> not_recognized (không gọi AI), rồi 409, quá 30 giây -> 404, không lưu scan.
+- TestDeviceScanStartAndLatest: idle -> scanning -> confirmed (kể cả sau 8 giây) -> bấm lại thì scan cũ không tính
+  -> not_recognized; app chủ xem được, người ngoài 404.
+- TestCheckinFlow: mã QR (tạo, xem lại không đổi, tạo lại đổi, user thường 403, GET /stores không lộ mã),
+  đủ các lỗi ở mục 2.3, 201 rồi 200 first_time false, check-in bằng scan, danh sách, quán gần (sắp xếp, lọc bán kính,
+  quán 2 size chỉ ra 1 dòng, bán kính mặc định, rỗng, tọa độ sai 400).
+- Đã thử phá logic (sửa điều kiện chốt, sửa nhánh confirmed) thì 3 test đỏ, trả lại thì xanh.
+
+Chạy thử trên MySQL/Mongo tạm (giống môi trường thật hơn SQLite):
+- 2 container mysql:8.0 (cổng 3329) và mongo:7 (cổng 27031) dựng riêng, server build ra thư mục tạm với .env riêng,
+  AI giả trả phở 0.9 / 0.4. Đã kiểm server chỉ mở kết nối tới 3329 và 27031.
+- Kết quả: tất cả luồng ở mục 2 chạy đúng (QR, check-in 201/200/403/400, danh sách, quán gần 34 m / 48 m,
+  phiên điện thoại tới confirmed rồi 409, máy quét idle -> scanning -> confirmed qua /devices/recognitions,
+  app người ngoài 404, bấm lại chờ 9 giây -> not_recognized).
+- Lỗi tìm ra và đã sửa: khai báo `foreignKey:StoreID;references:StoreID` làm GORM hiểu ngược thành "quán có 1 check-in"
+  và định thêm khoá ngoại từ stores sang checkins -> MySQL báo Error 1822, server không khởi động. Đã đổi sang
+  `gorm:"constraint:OnDelete:CASCADE"` giống bảng menus. Chạy lại trên DB tạm sạch: khoá ngoại đúng chiều
+  (checkins.store_id -> stores, checkins.user_id -> users). SQLite không báo lỗi này.
+- Xong thì đã tắt server, AI giả, xoá cả 2 container và thư mục tạm.
+
+
+7. VIỆC CÒN LẠI VÀ LƯU Ý
+------------------------
+Chưa làm:
+- Firmware máy quét (người làm IoT): nút "Quét" gọi POST /devices/scan-start, rồi hỏi GET /devices/me/latest khoảng
+  1 lần/giây; hiện sticker, tên món, phát /audio/<vi|en|ja>/<food_id>.mp3 lưu sẵn trên máy (hợp đồng mục 3, 5).
+- App: vẫn chạy dữ liệu giả. Nối server thật bằng build `-PfakeApi=false`. ApiScanSessionRepo / ApiCheckinRepo
+  có comment "CHƯA TEST: server chưa có các API này": giờ server đã có, cần thử thật rồi xoá comment.
+- Web admin: chưa có màn xem / in mã QR của quán (API đã có, mục 2.4).
+
+Cần nhóm quyết:
+- Máy quét kiểu push (/devices/frames): AI (server.py) giữ "món đã chốt" cho từng camera và chỉ quên khi món bị
+  nhấc ra đủ RESET_FRAMES khung. Nên quét lại ĐÚNG món vừa quét (chưa nhấc ra) thì AI không chốt lần 2 ->
+  latest trả not_recognized. Muốn sửa thì AI phải xoá trạng thái của camera đó khi máy bấm Quét, tức là sửa AI,
+  trái với "AI không sửa gì" của hợp đồng.
+- Check-in bằng scan chỉ kiểm scan là của user và khoảng cách <= 100 m, KHÔNG kiểm món của scan có trong menu quán
+  (hợp đồng không yêu cầu). Muốn chặt hơn thì thêm 1 truy vấn menus.
+
+Giới hạn đã biết (cố ý giữ đơn giản, có comment `ponytail:` trong code):
+- Phiên quét và lần bấm Quét nằm trong RAM: server khởi động lại thì mất (app mở phiên mới, máy quét về idle);
+  chạy nhiều instance server sau load balancer thì phải chuyển sang Redis/DB.
+- GET /stores/nearby tính khoảng cách trong Go trên mọi quán có món đó. Vài chục quán thì không sao; lên vài nghìn quán
+  thì lọc trước bằng khung lat/lng trong SQL.
+- Mỗi khung của 1 phiên điện thoại được xử lý lần lượt (giữ khoá cả lúc gọi AI) để không lưu trùng scan.
+  Các phiên khác nhau vẫn chạy song song.
+- Check-in lần 2 cùng quán: INSERT bị chặn bởi UNIQUE rồi trả dòng cũ, nên MySQL nhảy 1 số auto_increment (vô hại).

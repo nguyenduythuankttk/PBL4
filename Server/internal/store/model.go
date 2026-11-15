@@ -19,6 +19,9 @@ type Store struct {
 	CloseTime   clock.Clock `gorm:"type:smallint;not null" validate:"min=0,max=1440"`
 	Rating      float64     `gorm:"type:decimal(3,2);not null;default:0"`
 	RatingCount int         `gorm:"not null;default:0"`
+	// Mã bí mật in trong QR dán tại quán (san://store/<id>?t=<token>), dùng cho POST /checkins.
+	// Không đưa vào Response công khai; admin xem/tạo lại ở /admin/stores/:id/qr-token.
+	QRToken     *string     `gorm:"type:varchar(32)" json:"-"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Images      []StoreImage `gorm:"foreignKey:StoreID;references:StoreID;constraint:OnDelete:CASCADE"`

@@ -14,6 +14,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
@@ -147,6 +148,65 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 		Predictions:     preds,
 		FramesConfirmed: &form.FramesConfirmed,
 	})
+}
+
+// POST /devices/frames  (ESP32, header X-Device-Key, body = 1 khung JPEG thô)
+// Camera ở WiFi bất kỳ gửi khung liên tục lên đây (không phát video cho ai xem, không cần cùng LAN với server).
+// Go chuyển khung sang AI /frames/:device_id, AI giữ logic chốt nhiều khung riêng cho từng camera; đúng khung vừa chốt
+// Go lưu scan (y như /devices/recognitions) và trả scan_id. Response gọn để ESP đọc: status quyết định tốc độ gửi.
+// ponytail: mỗi khung = 1 SELECT + 1 UPDATE last_seen_at trong RequireKey; vài chục camera trở lên thì giãn Touch.
+func (h *Handler) UploadFrame(c *gin.Context) {
+	userID, ok := currentUser(c) // chủ thiết bị, do device.RequireKey gắn vào
+	if !ok {
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(c.Request.Body, MaxImageSize+1))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if len(data) > MaxImageSize {
+		tooLarge(c)
+		return
+	}
+	if len(data) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "jpeg frame required in body"})
+		return
+	}
+	deviceID := device.CurrentDeviceID(c)
+	fr, err := h.svc.ai.Frame(c.Request.Context(), deviceID, data)
+	if errors.Is(err, aiclient.ErrBadImage) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot decode image"})
+		return
+	}
+	if err != nil {
+		log.Printf("scan: goi AI /frames loi: %v", err)
+		respondError(c, ErrAIUnavailable)
+		return
+	}
+	out := gin.H{"status": fr.Status, "streak": fr.Streak}
+	if len(fr.Top) > 0 {
+		out["label"], out["confidence"] = fr.Top[0].Label, fr.Top[0].Confidence
+	}
+	if fr.JustConfirmed && len(fr.Result) > 0 {
+		url, ok := h.images.PutBytes(c, data)
+		if !ok {
+			return // PutBytes đã ghi lỗi
+		}
+		frames := uint(fr.Streak)
+		res, err := h.svc.Create(c.Request.Context(), CreateInput{
+			UserID: userID, DeviceID: &deviceID, Source: ESP32, Image: data, ImageURL: url,
+			Predictions: fr.Result, FramesConfirmed: &frames,
+		})
+		if err != nil {
+			h.images.Discard(c, []string{url})
+			log.Printf("scan: luu khung camera %d vua chot loi: %v", deviceID, err) // vd label chưa có trong bảng foods
+			out["error"] = err.Error()
+		} else {
+			out["scan_id"] = res.ScanID
+		}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // POST /devices/scans  (ESP32 gửi ảnh JPEG thô trong body, header X-Device-Key)

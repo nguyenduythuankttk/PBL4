@@ -67,6 +67,17 @@ func (r *Repository) List(userID uuid.UUID, deviceID *uint, offset, limit int) (
 	return scans, total, err
 }
 
+// FirstByDeviceBetween: scan đầu tiên thiết bị lưu trong [from, to]; không có thì nil (máy quét hỏi trạng thái)
+func (r *Repository) FirstByDeviceBetween(deviceID uint, from, to time.Time) (*Scan, error) {
+	var s []Scan
+	err := preloadResults(r.db).Where("device_id = ? AND created_at BETWEEN ? AND ?", deviceID, from, to).
+		Order("created_at").Limit(1).Find(&s).Error
+	if err != nil || len(s) == 0 {
+		return nil, err
+	}
+	return &s[0], nil
+}
+
 func (r *Repository) Confirm(id, foodID uint) error {
 	return r.db.Model(&Scan{}).Where("scan_id = ?", id).Updates(map[string]any{
 		"confirmed_food_id": foodID,

@@ -11,6 +11,7 @@ type SourceType string
 const (
 	ESP32  SourceType = "ESP32"
 	UPLOAD SourceType = "Upload"
+	PHONE  SourceType = "Phone" // phiên quét bằng camera điện thoại (POST /scan-sessions)
 )
 
 type Scan struct {
@@ -20,7 +21,7 @@ type Scan struct {
 	// thiết bị đã chụp (nil nếu upload từ app). Thành viên của thiết bị xem được scan này.
 	DeviceID        *uint      `gorm:"index"`
 	ImageURL        string     `gorm:"type:varchar(512);not null" validate:"required,url"`
-	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload"`
+	Source          SourceType `gorm:"type:varchar(50);not null" validate:"required,oneof=ESP32 Upload Phone"`
 	Latitude        *float64   `validate:"omitempty,latitude"`
 	Longitude       *float64   `validate:"omitempty,longitude"`
 	ConfirmedFoodID *uint      `gorm:"index"`

@@ -28,6 +28,8 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 		stores.DELETE("/:id", deleteReviews(reviews), h.DeleteStore)
 		stores.POST("/:id/images", h.AddImages)
 		stores.DELETE("/:id/images/:image_id", h.DeleteImage)
+		stores.GET("/:id/qr-token", h.QRToken)
+		stores.POST("/:id/qr-token", h.QRToken)
 	}
 
 	// đề nghị quán: user gửi, admin duyệt thành quán thật hoặc từ chối

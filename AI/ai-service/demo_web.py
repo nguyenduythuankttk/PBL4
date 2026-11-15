@@ -113,7 +113,7 @@ class DemoApp:
             t0 = time.perf_counter()
             top = self.clf.predict(self.prep(frame), topk=TOPK)  # top-5 để gửi Go; web vẫn chỉ hiện top-3
             infer_ms = (time.perf_counter() - t0) * 1000
-            d = self.decider.update(*top[0])
+            d = self.decider.update(top)
             if d.just_confirmed:
                 # gửi đúng khung vừa chốt kèm kết quả (Go lưu đúng con số này), chạy ở luồng nền
                 self.reporter.report(frame, top, d.streak)

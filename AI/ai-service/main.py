@@ -74,7 +74,7 @@ def run_live(source, prep, clf):
             if frame_id != last_id and now - last_infer >= interval:
                 last_id, last_infer = frame_id, now
                 top = clf.predict(prep(frame), topk=TOPK)  # top-5 để gửi Go; cửa sổ chỉ hiện món đứng đầu
-                d = decider.update(*top[0])
+                d = decider.update(top)
                 if d.just_confirmed:
                     print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
                     # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi kèm kết quả ở luồng nền

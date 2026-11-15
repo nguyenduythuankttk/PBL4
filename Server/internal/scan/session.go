@@ -1,0 +1,283 @@
+package scan
+
+import (
+	"errors"
+	"log"
+	"net/http"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
+)
+
+// Phiên quét (HOP-DONG-API.md mục 1, 2, 3, 5). Server giữ toàn bộ trạng thái, AI chỉ trả top-5 qua POST /predict.
+const (
+	SessionScanning      = "scanning"
+	SessionConfirmed     = "confirmed"
+	SessionNotRecognized = "not_recognized"
+	SessionIdle          = "idle"
+
+	sessionFPS     = 2                // app gửi bấy nhiêu khung/giây
+	sessionTimeout = 8 * time.Second  // quá thời gian này chưa chốt -> not_recognized
+	sessionTTL     = 30 * time.Second // sau thời gian này phiên bị xoá -> 404
+)
+
+// decider: quy tắc chốt của AI/ai-service/decision.py viết lại bằng Go. ĐỔI QUY TẮC THÌ SỬA CẢ 2 BÊN.
+// Cùng 1 món >= threshold ở confirmFrames khung liên tiếp thì chốt; kết quả = trung bình top-k của đúng các khung đó.
+// Bỏ phần reset_frames của decision.py: phiên điện thoại kết thúc ngay khi chốt nên không có "nhấc món ra rồi đặt lại".
+type decider struct {
+	threshold     float64
+	confirmFrames int
+	candidate     string
+	window        [][]aiclient.Prediction // top-k của các khung trong chuỗi hiện tại
+}
+
+// update nhận top-k của 1 khung (cao nhất trước). Trả streak và kết quả trung bình (khác nil đúng lúc chốt).
+func (d *decider) update(top []aiclient.Prediction) (int, []aiclient.Prediction) {
+	if len(top) == 0 || top[0].Confidence < d.threshold {
+		d.candidate, d.window = "", nil
+		return 0, nil
+	}
+	if top[0].Label != d.candidate {
+		d.candidate, d.window = top[0].Label, nil
+	}
+	d.window = append(d.window, top)
+	if len(d.window) < d.confirmFrames {
+		return len(d.window), nil
+	}
+	return len(d.window), average(d.window)
+}
+
+// average: trung bình confidence từng món qua các khung; món không lọt top-k của 1 khung tính 0 ở khung đó.
+func average(tops [][]aiclient.Prediction) []aiclient.Prediction {
+	var out []aiclient.Prediction
+	idx := map[string]int{}
+	for _, top := range tops {
+		for _, p := range top {
+			i, ok := idx[p.Label]
+			if !ok {
+				i = len(out)
+				idx[p.Label] = i
+				out = append(out, aiclient.Prediction{Label: p.Label})
+			}
+			out[i].Confidence += p.Confidence
+		}
+	}
+	for i := range out {
+		out[i].Confidence /= float64(len(tops))
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Confidence > out[j].Confidence })
+	if k := len(tops[len(tops)-1]); len(out) > k {
+		out = out[:k]
+	}
+	return out
+}
+
+type phoneSession struct {
+	mu        sync.Mutex // giữ suốt 1 khung (cả lúc gọi AI): khung của 1 phiên xử lý lần lượt, chỉ lưu 1 scan
+	userID    uuid.UUID
+	startedAt time.Time
+	expiresAt time.Time
+	status    string
+	dec       decider
+}
+
+// Sessions giữ phiên quét điện thoại và lần bấm "Quét" của máy quét trong RAM.
+// Server khởi động lại thì mất hết: app mở phiên mới, máy quét về idle.
+// ponytail: 1 process, RAM; chạy nhiều instance server thì chuyển sang Redis/DB.
+type Sessions struct {
+	h             *Handler
+	devices       *device.Service
+	confirmFrames int
+	now           func() time.Time
+
+	mu     sync.Mutex
+	phone  map[string]*phoneSession
+	starts map[uint]time.Time // device_id -> lúc máy quét bấm "Quét"
+}
+
+func NewSessions(h *Handler, devices *device.Service, confirmFrames int) *Sessions {
+	return &Sessions{h: h, devices: devices, confirmFrames: confirmFrames, now: time.Now,
+		phone: map[string]*phoneSession{}, starts: map[uint]time.Time{}}
+}
+
+// POST /scan-sessions (JWT)
+func (s *Sessions) Open(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	now := s.now()
+	ps := &phoneSession{userID: userID, startedAt: now, expiresAt: now.Add(sessionTTL), status: SessionScanning,
+		dec: decider{threshold: s.h.svc.minConfidence, confirmFrames: s.confirmFrames}}
+	id := uuid.NewString()
+	s.mu.Lock()
+	for k, v := range s.phone { // dọn phiên hết hạn mỗi lần mở phiên mới
+		if now.After(v.expiresAt) {
+			delete(s.phone, k)
+		}
+	}
+	s.phone[id] = ps
+	s.mu.Unlock()
+	c.JSON(http.StatusCreated, gin.H{
+		"session_id":     id,
+		"status":         ps.status,
+		"fps":            sessionFPS,
+		"confirm_frames": s.confirmFrames,
+		"threshold":      s.h.svc.minConfidence,
+		"timeout_s":      int(sessionTimeout / time.Second),
+		"expires_at":     ps.expiresAt.UTC(),
+	})
+}
+
+// POST /scan-sessions/:id/frames (JWT, multipart field "file" = 1 khung JPEG)
+func (s *Sessions) Frame(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	ps := s.phone[c.Param("id")]
+	s.mu.Unlock()
+	// phiên của người khác coi như không tồn tại
+	if ps == nil || ps.userID != userID || s.now().After(ps.expiresAt) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "scan session not found"})
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
+	fh, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "file (jpeg) required"})
+		return
+	}
+	data, ok := readFormImage(c, fh)
+	if !ok {
+		return
+	}
+
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	if ps.status != SessionScanning {
+		c.JSON(http.StatusConflict, gin.H{"error": "scan session finished"})
+		return
+	}
+	if s.now().Sub(ps.startedAt) > sessionTimeout {
+		ps.status = SessionNotRecognized
+		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil})
+		return
+	}
+	preds, err := s.h.svc.ai.Predict(c.Request.Context(), data)
+	if err != nil {
+		log.Printf("scan session: goi AI loi: %v", err)
+		respondError(c, ErrAIUnavailable)
+		return
+	}
+	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
+	streak, result := ps.dec.update(preds)
+
+	out := gin.H{"status": ps.status, "streak": streak, "top": nil, "scan": nil}
+	if len(preds) > 0 {
+		if foods, err := s.h.svc.foods.FindByLabels([]string{preds[0].Label}); err == nil && len(foods) > 0 {
+			out["top"] = gin.H{"food_id": foods[0].FoodID, "food_name": foods[0].Name, "confidence": preds[0].Confidence}
+		}
+	}
+	if result != nil {
+		res, ok := s.save(c, userID, data, result, uint(streak))
+		if !ok {
+			ps.dec.candidate, ps.dec.window = "", nil // lưu lỗi: đếm lại, khung sau vẫn chốt được
+			return
+		}
+		ps.status = SessionConfirmed
+		out["status"], out["scan"] = ps.status, res
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// save lưu khung vừa chốt thành scan (source Phone). Lỗi thì đã ghi response và xoá ảnh vừa tải.
+func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint) (*Response, bool) {
+	url, ok := s.h.images.PutBytes(c, img)
+	if !ok {
+		return nil, false
+	}
+	res, err := s.h.svc.Create(c.Request.Context(), CreateInput{
+		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames,
+	})
+	if err != nil {
+		s.h.images.Discard(c, []string{url})
+		respondError(c, err)
+		return nil, false
+	}
+	return res, true
+}
+
+// POST /devices/scan-start (X-Device-Key): máy quét bấm nút "Quét"
+func (s *Sessions) DeviceStart(c *gin.Context) {
+	id := device.CurrentDeviceID(c)
+	started := s.now().Truncate(time.Millisecond) // DB lưu tới mili giây: so created_at >= started không bị lệch
+	s.mu.Lock()
+	s.starts[id] = started
+	s.mu.Unlock()
+	c.JSON(http.StatusOK, gin.H{"status": SessionScanning, "timeout_s": int(sessionTimeout / time.Second), "started_at": started})
+}
+
+// GET /devices/me/latest (X-Device-Key)
+func (s *Sessions) DeviceLatestMe(c *gin.Context) {
+	s.deviceLatest(c, device.CurrentDeviceID(c))
+}
+
+// GET /devices/:id/latest (JWT, chủ hoặc thành viên thiết bị)
+func (s *Sessions) DeviceLatest(c *gin.Context) {
+	userID, ok := currentUser(c)
+	if !ok {
+		return
+	}
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	if _, err := s.devices.Get(id, userID); err != nil {
+		if errors.Is(err, device.ErrDeviceNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		} else {
+			respondError(c, err)
+		}
+		return
+	}
+	s.deviceLatest(c, id)
+}
+
+// deviceLatest: scan đầu tiên của thiết bị trong timeout kể từ lúc bấm "Quét" -> confirmed.
+// Không cần biết scan tới từ đường nào (/devices/frames hay /devices/recognitions): cả 2 đều lưu device_id.
+func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
+	s.mu.Lock()
+	started, ok := s.starts[deviceID]
+	s.mu.Unlock()
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"status": SessionIdle, "started_at": nil, "scan": nil})
+		return
+	}
+	sc, err := s.h.svc.repo.FirstByDeviceBetween(deviceID, started, started.Add(sessionTimeout))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	out := gin.H{"status": SessionScanning, "started_at": started, "scan": nil}
+	switch {
+	case sc != nil:
+		names, err := s.h.svc.foodNames([]Scan{*sc})
+		if err != nil {
+			respondError(c, err)
+			return
+		}
+		out["status"], out["scan"] = SessionConfirmed, s.h.svc.toResponse(sc, names)
+	case s.now().Sub(started) > sessionTimeout:
+		out["status"] = SessionNotRecognized
+	}
+	c.JSON(http.StatusOK, out)
+}
