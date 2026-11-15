@@ -170,13 +170,17 @@ class ProfileEditViewModel : ViewModel() {
         }
     }
 
-    /** Gọi sau khi người dùng xác nhận ở hộp "Xoá tài khoản?" (mockup G). */
-    fun deleteAccount() {
+    /**
+     * Gọi sau khi người dùng xác nhận ở hộp "Xoá tài khoản?" (mockup G). Xoá xong phiên trên máy mất -> app tự về màn chào;
+     * [onDone] chạy ngay sau khi xoá thành công (vd hiện "Đã xoá tài khoản.").
+     */
+    fun deleteAccount(onDone: () -> Unit = {}) {
         if (_state.value.deleting) return
         _state.update { it.copy(deleting = true, errorRes = null) }
         viewModelScope.launch {
             try {
                 AppGraph.account.deleteAccount()
+                onDone()
                 _state.update { it.copy(deleting = false, deleted = true) }
             } catch (e: Exception) {
                 _state.update { it.copy(deleting = false, errorRes = ErrorMessages.of(e)) }

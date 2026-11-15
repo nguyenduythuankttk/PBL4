@@ -72,6 +72,8 @@ sealed interface Route {
     data object Regions : Route
     /** Trang 11 (tab người) */
     data object Profile : Route
+    /** Sửa hồ sơ (4b, mockup bump-man-g-1 màn phải) */
+    data object ProfileEdit : Route
     /** Trang 12 (tab chat) */
     data object Community : Route
     data class PostDetail(val postId: String) : Route
@@ -217,7 +219,10 @@ fun BumpAppRoot() {
             onPost = { push(Route.PostDetail(it)) },
             onFood = { push(Route.Detail(it)) },
             onStore = { push(Route.StoreCard(it)) },
+            onEditProfile = { push(Route.ProfileEdit) },
         )
+
+        Route.ProfileEdit -> ProfileEditRoute(onBack = ::pop)
 
         Route.Community -> CommunityRoute(onMenu = openMenu, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
 

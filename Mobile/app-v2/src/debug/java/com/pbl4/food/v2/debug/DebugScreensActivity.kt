@@ -194,6 +194,14 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     // Trang 9: tim / ruy băng chỉ đổi icon tại chỗ; bấm sticker món -> Trang 6
+                    // 4b: Sửa hồ sơ + hộp Xoá tài khoản
+                    "profile-edit", "dlg-delete-account" -> {
+                        com.pbl4.food.v2.ui.profile.ProfileEditScreen(
+                            com.pbl4.food.v2.ui.profile.PreviewProfileEdit, onBack = { screen = "profile" }, onName = {}, onPhone = {},
+                            onPickAvatar = {}, onSave = {}, onDelete = { screen = "dlg-delete-account" },
+                        )
+                        if (screen == "dlg-delete-account") com.pbl4.food.v2.ui.profile.DeleteAccountDialog(false, onConfirm = {}, onDismiss = { screen = "profile-edit" })
+                    }
                     // 4a: Trang 5 có link "Không phải món này?" + hộp chọn 3 món đoán tiếp theo
                     "wrong-dish", "wrong-dish-link" -> {
                         var pick by androidx.compose.runtime.remember { mutableStateOf<Long?>(2L) }
@@ -255,6 +263,7 @@ class DebugScreensActivity : ComponentActivity() {
                     "profile" -> ProfileScreen(
                         PreviewProfile.copy(tab = profileTab), onMenu = { screen = "settings" }, onSettings = { screen = "settings" }, onTab = { profileTab = it },
                         onPost = { screen = "post" }, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
+                        onEditProfile = { screen = "profile-edit" },
                     )
                     "community" -> CommunityScreen(PreviewFeed, false, null, onMenu = { screen = "settings" }, onCreate = {}, onOpen = { screen = "post" }, onReact = { _, _ -> }, onSelectTab = debugTab)
                     "post" -> {

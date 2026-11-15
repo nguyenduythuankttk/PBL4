@@ -164,6 +164,7 @@ fun ProfileRoute(
     onPost: (String) -> Unit,
     onFood: (Long) -> Unit,
     onStore: (Long) -> Unit,
+    onEditProfile: () -> Unit = {},
 ) {
     val vm: ProfileViewModel = viewModel()
     LaunchedEffect(Unit) { vm.load() }
@@ -192,7 +193,7 @@ fun ProfileRoute(
             ProfileScreen(
                 ui, onMenu = onMenu, onSettings = onSettings, onTab = vm::setTab,
                 onPost = { onPost(it.id) }, onFood = onFood, onStore = onStore,
-                onScan = { it.foodId?.let(onFood) }, onSelectTab = onTab,
+                onScan = { it.foodId?.let(onFood) }, onSelectTab = onTab, onEditProfile = onEditProfile,
             )
         }
     }
@@ -233,17 +234,62 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
     )
 }
 
-/** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ 1600px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn kích thước). */
-private suspend fun readJpeg(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+// ======================= 4b Sửa hồ sơ (mockup bump-man-g-1 / g-2) =======================
+
+@Composable
+fun ProfileEditRoute(onBack: () -> Unit) {
+    val vm: ProfileEditViewModel = viewModel()
+    LaunchedEffect(Unit) { vm.load() }
+    val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { readJpeg(context, uri, maxSide = 1024)?.let(vm::uploadAvatar) }
+    }
+    LaunchedEffect(s.messageRes) {
+        val res = s.messageRes ?: return@LaunchedEffect
+        toast(context, res)
+        vm.consumeMessage()
+        if (res == R.string.profile_saved) onBack()
+    }
+    LaunchedEffect(s.errorRes) { s.errorRes?.let { toast(context, it) } }
+    val title = stringResource(R.string.profile_edit_title)
+    if (s.loading) {
+        StatusScreen(title, null, loading = true, onBack = onBack)
+        return
+    }
+    BackHandler(enabled = asking) { asking = false }
+    com.pbl4.food.v2.ui.profile.ProfileEditScreen(
+        com.pbl4.food.v2.ui.profile.ProfileEditUiState(s.name, s.phone, s.avatarUrl, s.saving, s.uploading, s.nameError, s.phoneError),
+        onBack = onBack,
+        onName = vm::setName,
+        onPhone = vm::setPhone,
+        onPickAvatar = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onSave = vm::save,
+        onDelete = { asking = true },
+    )
+    if (asking) {
+        com.pbl4.food.v2.ui.profile.DeleteAccountDialog(
+            deleting = s.deleting,
+            // xoá xong phiên mất -> app tự về màn chào (BumpAppRoot thấy session = null)
+            onConfirm = { vm.deleteAccount { toast(context, R.string.account_deleted) } },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+/** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ [maxSide] px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn 5MB). */
+private suspend fun readJpeg(context: Context, uri: Uri, maxSide: Int = 1600): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val bmp = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return@runCatching null
-        val scale = 1600f / maxOf(bmp.width, bmp.height)
+        val scale = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
         val sized = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
         ByteArrayOutputStream().also { sized.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }.getOrNull()
