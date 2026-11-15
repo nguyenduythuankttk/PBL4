@@ -356,16 +356,18 @@ fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> 
             loading = s.loading,
             errorRes = s.errorRes,
             searched = s.searched,
+            recent = s.recent,
         ),
         onBack = onBack,
         onQuery = vm::setQuery,
         onToggleFoods = vm::toggleFoods,
         onToggleStores = vm::toggleStores,
-        // bấm kết quả mới ghi từ khoá vào lịch sử (chip "Gần đây": giao diện làm ở bước sau)
+        // bấm kết quả mới ghi từ khoá vào lịch sử (chip "Gần đây")
         onFood = { vm.remember(); onFood(it.id) },
         onStore = { vm.remember(); onStore(it.id) },
         onScanQr = onScanQr,
         onSelectTab = onTab,
+        onClearRecent = vm::clearRecent,
     )
 }
 

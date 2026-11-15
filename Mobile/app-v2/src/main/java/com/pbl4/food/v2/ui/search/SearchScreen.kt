@@ -1,5 +1,7 @@
 package com.pbl4.food.v2.ui.search
 
+import com.pbl4.food.v2.ui.components.BumpTextLink
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import com.pbl4.food.v2.ui.components.scaled
@@ -88,6 +90,8 @@ data class SearchUiState(
     val loading: Boolean = false,
     val errorRes: Int? = null,
     val searched: Boolean = false,
+    /** Chip "Gần đây" khi ô tìm trống (≤ 5, mới nhất trước; khách = rỗng) */
+    val recent: List<String> = emptyList(),
 )
 
 /**
@@ -107,6 +111,7 @@ fun SearchScreen(
     onScanQr: () -> Unit,
     onSelectTab: (BumpTab) -> Unit,
     modifier: Modifier = Modifier,
+    onClearRecent: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -150,6 +155,7 @@ fun SearchScreen(
                     }
                     state.errorRes != null -> Message(stringResource(state.errorRes))
                     state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> NotFound(w, onQuery)
+                    state.query.isBlank() && state.recent.isNotEmpty() -> Recent(state.recent, w, onQuery, onClearRecent)
                     else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = side, vertical = 4.dp)) {
                         // tiêu đề nhóm "MÓN", "QUÁN" như mockup (SUA-TRANG-10-17 bỏ quy tắc cũ cho màn này)
                         if (state.showFoods && state.foods.isNotEmpty()) item { GroupTitle(R.string.search_group_foods) }
@@ -212,6 +218,44 @@ private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit) 
                             .padding(horizontal = w * 0.025f, vertical = w * 0.012f),
                     ) { Text(q, style = scaled(BumpScale.sp(0.065f, 20f, 26f), FontWeight.Normal), color = c.ink, maxLines = 1) }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Chip "Gần đây" (BAO-CAO-CLAUDE-CHAT-GUI-CLAUDE-CODE-15-11 mục 4d, Claude chat duyệt không cần mockup): khi ô tìm trống,
+ * dòng "Gần đây" + link "Xoá" (xoá hết) ở mép phải, dưới là các thẻ từ khoá cùng kiểu thẻ "Thử:" của màn Tìm không thấy
+ * (viền mực, chữ 0,065W), tự xuống dòng. Bấm thẻ = tìm lại từ đó. Bỏ "sửa từ khoá" của app cũ.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Recent(keywords: List<String>, w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, onClear: () -> Unit) {
+    val c = BumpTheme.colors
+    Column(Modifier.fillMaxWidth().padding(start = w * 0.06f, end = w * 0.06f, top = w * 0.02f)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.search_recent), style = scaled(BumpScale.field(), FontWeight.SemiBold), color = c.ink,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            BumpTextLink(stringResource(R.string.search_recent_clear), onClear, color = c.brick, weight = FontWeight.Normal)
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth().padding(top = w * 0.02f),
+            horizontalArrangement = Arrangement.spacedBy(w * 0.025f),
+            verticalArrangement = Arrangement.spacedBy(w * 0.025f),
+        ) {
+            keywords.forEachIndexed { i, q ->
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(BumpTheme.shapes.small)
+                        .background(c.paper)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery(q) }
+                        .handBorder(c.ink, BumpTheme.shapes.small, seed = 171 + i, width = 2.dp)
+                        .padding(horizontal = w * 0.025f, vertical = w * 0.012f),
+                    contentAlignment = Alignment.Center,
+                ) { Text(q, style = scaled(BumpScale.sp(0.065f, 20f, 26f), FontWeight.Normal), color = c.ink, maxLines = 1) }
             }
         }
     }
@@ -321,6 +365,10 @@ private fun SearchPreviewCommon() = SearchPreview()
 @Preview(name = "16 · Không thấy · tiếng Anh", locale = "en", widthDp = 393, heightDp = 852)
 @Composable
 private fun SearchPreviewNone() = SearchPreview(SearchUiState("pizza", searched = true))
+
+@Preview(name = "Ô trống + chip Gần đây · 360×800", widthDp = 360, heightDp = 800)
+@Composable
+private fun SearchPreviewRecent() = SearchPreview(SearchUiState("", recent = listOf("bún bò", "phở", "mì quảng", "bánh xèo", "cao lầu")))
 
 @Preview(name = "16 · Cỡ chữ 1,3", widthDp = 393, heightDp = 852, fontScale = 1.3f)
 @Composable

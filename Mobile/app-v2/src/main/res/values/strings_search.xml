@@ -17,4 +17,6 @@
     <string name="search_try_1">Phở</string>
     <string name="search_try_2">Bún bò Huế</string>
     <string name="search_try_3">Bánh xèo</string>
+    <string name="search_recent">Gần đây</string>
+    <string name="search_recent_clear">Xoá</string>
 </resources>

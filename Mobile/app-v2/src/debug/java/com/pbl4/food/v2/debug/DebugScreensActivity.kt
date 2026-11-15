@@ -194,9 +194,14 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     // Trang 9: tim / ruy băng chỉ đổi icon tại chỗ; bấm sticker món -> Trang 6
-                    "store-card", "store-card-long" -> {
+                    "store-card", "store-card-long", "store-card-soldout" -> {
                         BackHandler { screen = "stores" }
-                        val base = if (screen == "store-card-long") PreviewStoreCardLong else PreviewStoreCard
+                        val base = when (screen) {
+                            "store-card-long" -> PreviewStoreCardLong
+                            // 4d: món giữa hết mọi size -> sticker mờ + "Tạm hết"
+                            "store-card-soldout" -> PreviewStoreCard.copy(dishes = PreviewStoreCard.dishes.mapIndexed { i, d -> d.copy(available = i != 1) })
+                            else -> PreviewStoreCard
+                        }
                         StoreCardScreen(
                             base.copy(isFavorite = favorite || base.isFavorite, isCollected = collected || base.isCollected),
                             onBack = { screen = "stores" },
@@ -253,6 +258,8 @@ class DebugScreensActivity : ComponentActivity() {
                         onPost = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScan = {}, onSelectTab = debugTab,
                     )
                     "search-none" -> SearchScreen(SearchUiState("phở cuốn chiên", searched = true), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
+                    // 4d: ô tìm trống + chip "Gần đây"
+                    "search-recent" -> SearchScreen(SearchUiState("", recent = listOf("bún bò", "phở", "mì quảng", "bánh xèo", "cao lầu")), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
                     "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = {})
                     "login-error" -> LoginScreen(
                         LoginUiState(busy = true, errorRes = com.pbl4.food.v2.R.string.error_invalid_login), "", { _, _ -> },
