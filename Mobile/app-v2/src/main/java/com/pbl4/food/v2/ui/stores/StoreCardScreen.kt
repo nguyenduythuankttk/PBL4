@@ -1,5 +1,10 @@
 package com.pbl4.food.v2.ui.stores
 
+import androidx.compose.ui.text.font.FontWeight
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.components.BumpScale
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,6 +79,39 @@ import kotlin.math.roundToInt
 @Immutable
 /** Món ở Trang 9. [available] = false: mọi size đều hết (`is_available`) -> sticker mờ + nhãn "Tạm hết" (Claude chat duyệt 15/11). */
 data class StoreDish(val foodId: Long, val name: String, val available: Boolean = true)
+
+/**
+ * Sticker món ở Trang 9. Hết mọi size ([StoreDish.available] = false): sticker mờ 45% + nhãn nhỏ "Tạm hết" (nền mực
+ * chữ kem, đè mép dưới sticker) — Claude chat duyệt 15/11, không cần mockup. Vẫn bấm được để xem món.
+ */
+@Composable
+private fun DishSticker(dish: StoreDish, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val c = BumpTheme.colors
+    val soldOut = stringResource(R.string.store_sold_out)
+    Box(
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { if (!dish.available) stateDescription = soldOut },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        FoodSticker(
+            contentDescription = dish.name,
+            size = size,
+            modifier = if (dish.available) Modifier else Modifier.alpha(0.45f),
+        )
+        if (!dish.available) {
+            Text(
+                soldOut,
+                style = scaled(BumpScale.sp(0.042f, 13f, 18f), FontWeight.Bold),
+                color = c.paper,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(BumpTheme.shapes.small)
+                    .background(c.ink)
+                    .padding(horizontal = size * 0.08f, vertical = size * 0.02f),
+            )
+        }
+    }
+}
 
 /**
  * Dữ liệu Trang 9. [openHours] đã định dạng sẵn ("6h – 22h"). [imageUrl] null = quán chưa có ảnh, khung tem dùng tranh
@@ -194,13 +232,7 @@ fun StoreCardScreen(
                             Modifier.padding(top = d.blockGap).width(blockW),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            state.dishes.take(3).forEach { dish ->
-                                FoodSticker(
-                                    contentDescription = dish.name,
-                                    size = sticker,
-                                    modifier = Modifier.clickable(role = Role.Button) { onDish(dish) },
-                                )
-                            }
+                            state.dishes.take(3).forEach { dish -> DishSticker(dish, sticker) { onDish(dish) } }
                         }
                     }
                 }
@@ -354,7 +386,7 @@ internal val PreviewStoreCardLong = PreviewStoreCard.copy(
     address = "K280/23 Hoàng Diệu, Hải Châu, Đà Nẵng",
     isOpen = false,
     ratingCount = 0,
-    dishes = listOf(StoreDish(3, "Bánh xèo")),
+    dishes = listOf(StoreDish(3, "Bánh xèo", available = false)),
     isFavorite = true,
     isCollected = true,
 )
