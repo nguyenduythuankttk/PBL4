@@ -142,6 +142,17 @@ fun BumpAppRoot() {
 
         is Route.Result -> {
             val scan = route.scan
+            // 4a báo sai món: không đóng dấu, không hỏi quán (spec 1.19)
+            val fixVm: WrongDishViewModel = viewModel(key = "wrong-dish-${scan.id}")
+            val fix by fixVm.state.collectAsStateWithLifecycle()
+            var asking by rememberSaveable(scan.id) { mutableStateOf(false) }
+            val context = LocalContext.current
+            LaunchedEffect(fix.done) {
+                if (fix.done && asking) {
+                    toast(context, R.string.wrong_dish_thanks)
+                    asking = false
+                }
+            }
             ResultScreen(
                 ResultUiState(scan.id, scan.results),
                 onBack = ::pop,
@@ -149,7 +160,14 @@ fun BumpAppRoot() {
                 onShowStores = { scan.results.firstOrNull()?.let { push(Route.Stores(it.foodId, it.name)) } },
                 onNotifications = {},
                 onSelectTab = onTab,
+                onWrongDish = { fixVm.open(scan); asking = true },
             )
+            if (asking) {
+                com.pbl4.food.v2.ui.result.WrongDishDialog(
+                    fix.guesses, fix.selected, fix.sending, fix.errorRes,
+                    onSelect = fixVm::select, onSubmit = fixVm::submit, onDismiss = { asking = false },
+                )
+            }
         }
 
         is Route.Unknown -> {

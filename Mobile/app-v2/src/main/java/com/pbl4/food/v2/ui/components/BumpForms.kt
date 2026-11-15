@@ -161,6 +161,8 @@ fun BumpTextLink(
     modifier: Modifier = Modifier,
     color: Color = BumpTheme.colors.ink,
     weight: androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+    /** null = thang hàng 0,075W; link phụ nhỏ (Trang 5 "Không phải món này?") truyền cỡ nhỏ hơn */
+    textSize: androidx.compose.ui.unit.TextUnit? = null,
 ) {
     Box(
         modifier
@@ -171,7 +173,7 @@ fun BumpTextLink(
     ) {
         Text(
             text,
-            style = scaled(BumpScale.row(), weight).copy(textDecoration = TextDecoration.Underline),
+            style = scaled(textSize ?: BumpScale.row(), weight).copy(textDecoration = TextDecoration.Underline),
             color = color,
         )
     }
