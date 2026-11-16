@@ -58,7 +58,7 @@ interface ScanSessionRepo {
     suspend fun sendFrame(sessionId: String, jpeg: ByteArray): FrameResult
 }
 
-/** Gọi API thật (bật bằng `-PfakeApi=false`). CHƯA TEST: server chưa có các API này. */
+/** Gọi API thật (mặc định; `-PfakeApi=true` để dùng dữ liệu giả). Đã thử với server thật 16/11. */
 class ApiScanSessionRepo(private val auth: AuthRepository) : ScanSessionRepo {
     override suspend fun open(): ScanSession = parseScanSession(auth.authed("POST", "/scan-sessions") as JSONObject)
 

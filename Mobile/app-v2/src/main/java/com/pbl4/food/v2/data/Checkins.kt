@@ -55,7 +55,7 @@ interface CheckinRepo {
     suspend fun nearby(latitude: Double?, longitude: Double?, foodId: Long, radiusM: Int = 100): List<NearbyStoreHit>
 }
 
-/** Gọi API thật (bật bằng `-PfakeApi=false`). CHƯA TEST: server chưa có các API này. */
+/** Gọi API thật (mặc định; `-PfakeApi=true` để dùng dữ liệu giả). Đã thử với server thật 16/11. */
 class ApiCheckinRepo(private val auth: AuthRepository) : CheckinRepo {
     override suspend fun checkin(request: CheckinRequest): CheckinResult =
         parseCheckinResult(auth.authed("POST", "/checkins", request.toJson()) as JSONObject)

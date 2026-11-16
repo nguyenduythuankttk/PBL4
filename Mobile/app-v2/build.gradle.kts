@@ -13,8 +13,8 @@ val local = Properties().apply {
 }
 val apiUrl = (project.findProperty("apiUrl") as String?) ?: local.getProperty("API_URL") ?: "http://10.0.2.2:8080"
 // Công tắc dữ liệu giả cho API chưa có ở server (HOP-DONG-API mục 6: phiên quét điện thoại, check-in):
-// mặc định giả; -PfakeApi=false khi build để gọi API thật (khi server đã làm xong).
-val fakeApi = ((project.findProperty("fakeApi") as String?) ?: "true").toBoolean()
+// server đã làm xong (PR #18) nên mặc định gọi API thật; -PfakeApi=true khi build để dùng lại dữ liệu giả.
+val fakeApi = ((project.findProperty("fakeApi") as String?) ?: "false").toBoolean()
 
 android {
     namespace = "com.pbl4.food.v2"

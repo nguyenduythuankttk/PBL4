@@ -109,6 +109,19 @@ func (h *Handler) Create(c *gin.Context) {
 	reply(c, http.StatusCreated, result, err)
 }
 
+// Update: PUT /posts/:post_id, body như tạo bài (gửi lại cả caption lẫn image_urls)
+func (h *Handler) Update(c *gin.Context) {
+	userID, ok := me(c)
+	var req CreateRequest
+	if !ok || !bindJSON(c, &req) || !h.images.RequireOwned(c, req.ImageURLs) {
+		return
+	}
+	if id, ok := httpx.ParseObjectID(c, "post_id"); ok {
+		result, err := h.svc.Update(c.Request.Context(), userID, id, &req)
+		reply(c, http.StatusOK, result, err)
+	}
+}
+
 func (h *Handler) Delete(c *gin.Context) {
 	userID, ok := me(c)
 	if !ok {

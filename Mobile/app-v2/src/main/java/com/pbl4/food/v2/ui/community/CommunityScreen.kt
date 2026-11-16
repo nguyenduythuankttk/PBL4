@@ -67,6 +67,7 @@ import com.pbl4.food.v2.ui.common.RemoteImage
 import com.pbl4.food.v2.ui.common.agoText
 import com.pbl4.food.v2.ui.components.Avatar
 import com.pbl4.food.v2.ui.components.BumpBottomNav
+import com.pbl4.food.v2.ui.components.BumpDialog
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.BumpTab
@@ -180,9 +181,23 @@ fun PostDetailScreen(
     onReact: (Reaction) -> Unit,
     onSend: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Bài của mình: hiện bút chì trên header, mở hộp sửa caption (PUT /posts/:id). null = bài người khác. */
+    onEditCaption: ((String) -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     var draft by rememberSaveable(post.id) { mutableStateOf("") }
+    var editing by rememberSaveable(post.id) { mutableStateOf<String?>(null) }
+    editing?.let { text ->
+        BumpDialog(
+            title = stringResource(R.string.post_edit),
+            onDismiss = { editing = null },
+            confirmText = stringResource(R.string.settings_save),
+            onConfirm = { onEditCaption?.invoke(text); editing = null },
+            dismissText = stringResource(R.string.common_cancel),
+        ) {
+            BumpTextField(text, { editing = it.take(1000) }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.community_caption))
+        }
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val side = max(maxWidth * 0.05f, 16.dp)
         val bw = maxWidth
@@ -193,6 +208,9 @@ fun PostDetailScreen(
                 BumpHeader(
                     title = stringResource(R.string.community_title),
                     start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
+                    end = listOfNotNull(onEditCaption?.let {
+                        HeaderAction(BumpIcons.Pencil, stringResource(R.string.post_edit), onClick = { editing = post.caption.orEmpty() })
+                    }),
                 )
             },
             bottomBar = {

@@ -264,7 +264,21 @@ class PostDetailViewModel : ViewModel() {
         }
     }
 
-    /** Xoá bài đang xem (sau hộp "Xoá bài?"). Server chưa có API sửa bài: bài chỉ có "Xoá". */
+    /** Sửa caption bài của mình (giữ nguyên ảnh); [onUpdated] để bảng tin thay bài cũ. */
+    fun editCaption(text: String, onUpdated: (Post) -> Unit) {
+        val post = _state.value.post ?: return
+        viewModelScope.launch {
+            try {
+                val updated = AppGraph.posts.update(post.id, text, post.images)
+                _state.update { it.copy(post = updated, errorRes = null) }
+                onUpdated(updated)
+            } catch (e: Exception) {
+                _state.update { it.copy(errorRes = ErrorMessages.of(e)) }
+            }
+        }
+    }
+
+    /** Xoá bài đang xem (sau hộp "Xoá bài?"). */
     fun deletePost() {
         val post = _state.value.post ?: return
         viewModelScope.launch {

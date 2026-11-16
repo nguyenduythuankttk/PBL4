@@ -80,6 +80,12 @@ func (r *Repository) Delete(ctx context.Context, id bson.ObjectID, userID string
 	return err
 }
 
+// Update thay caption + ảnh bài của chính p.UserID, rồi đọc lại bản đã lưu vào p
+func (r *Repository) Update(ctx context.Context, p *Post) error {
+	return r.posts.FindOneAndUpdate(ctx, bson.M{"_id": p.ID, "user_id": p.UserID},
+		bson.M{"$set": bson.M{"caption": p.Caption, "images": p.Images}}, after()).Decode(p)
+}
+
 func (r *Repository) React(ctx context.Context, id bson.ObjectID, userID, kind string) (*Post, error) {
 	var p Post
 	err := r.posts.FindOneAndUpdate(ctx, bson.M{"_id": id}, react("reactions."+userID, kind), after()).Decode(&p)

@@ -21,6 +21,7 @@ func registerPost(api *gin.RouterGroup, db *gorm.DB, mdb *mongo.Database, cfg *c
 
 	auth := posts.Group("", middleware.RequireAuth(cfg), requireActiveUser(db))
 	auth.POST("", h.Create)
+	auth.PUT("/:post_id", h.Update)
 	auth.DELETE("/:post_id", h.Delete)
 	auth.PUT("/:post_id/reaction", h.React)
 	auth.DELETE("/:post_id/reaction", h.Unreact)
