@@ -163,6 +163,14 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	call(400, b, "PUT", "/posts/"+pid+"/reaction", map[string]any{"type": "meh"})
 	call(401, "", "PUT", "/posts/"+pid+"/reaction", map[string]any{"type": "love"})
 
+	edit := map[string]any{"caption": "  ", "image_urls": []string{"http://img/2.jpg"}}
+	call(404, b, "PUT", "/posts/"+pid, edit)     // bài người khác
+	call(404, admin, "PUT", "/posts/"+pid, edit) // admin chỉ xoá, không sửa
+	call(400, a, "PUT", "/posts/"+pid, map[string]any{"caption": "x"})
+	p = call(200, a, "PUT", "/posts/"+pid, edit)
+	check(p["caption"] == nil && len(p["images"].([]any)) == 1 && p["reaction_count"] == 1.0, "sửa bài giữ react", p)
+	call(200, a, "PUT", "/posts/"+pid, map[string]any{"caption": "Bún chả", "image_urls": []string{"http://img/1.jpg", "http://img/2.jpg"}})
+
 	call(400, b, "POST", "/posts/"+pid+"/comments", map[string]any{"content": "  "})
 	cid := call(201, b, "POST", "/posts/"+pid+"/comments", map[string]any{"content": "Ngon!"})["comment_id"].(string)
 	call(404, a, "PUT", "/posts/"+pid+"/comments/"+cid, map[string]any{"content": "sửa trộm"})

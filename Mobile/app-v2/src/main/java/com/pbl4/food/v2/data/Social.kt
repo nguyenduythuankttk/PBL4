@@ -145,10 +145,14 @@ class PostRepository(private val http: HttpClient, private val auth: AuthReposit
     /** Tải 1 ảnh JPEG lên (POST /uploads, multipart, trường "image") -> URL ảnh. Hết hạn token thì gia hạn 1 lần. */
     suspend fun upload(jpeg: ByteArray): String = auth.authedUpload("POST", "/uploads", jpeg).getString("url")
 
-    /**
-     * Xoá bài của mình (DELETE /posts/:id; server cho chủ bài hoặc admin, bài người khác -> 404 "post not found").
-     * Server CHƯA có API sửa bài (không có PATCH /posts/:id) -> nút ⋯ trên bài chỉ có "Xoá".
-     */
+    /** Sửa bài của mình (PUT /posts/:id thay cả caption lẫn ảnh; bài người khác -> 404). Caption rỗng = bỏ caption. */
+    suspend fun update(id: String, caption: String?, images: List<String>): Post {
+        val body = JSONObject().put("image_urls", JSONArray(images))
+        if (!caption.isNullOrBlank()) body.put("caption", caption.trim())
+        return parsePost(auth.authed("PUT", "/posts/$id", body) as JSONObject)
+    }
+
+    /** Xoá bài của mình (DELETE /posts/:id; server cho chủ bài hoặc admin, bài người khác -> 404 "post not found"). */
     suspend fun deletePost(id: String) {
         auth.authed("DELETE", "/posts/$id")
     }

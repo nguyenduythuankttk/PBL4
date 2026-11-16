@@ -75,6 +75,15 @@ func (s *Service) Create(ctx context.Context, userID string, req *CreateRequest)
 	return s.one(ctx, userID, p)
 }
 
+// Update thay toàn bộ caption + ảnh (như sửa bình luận); bài của người khác trả 404, admin cũng không sửa được
+func (s *Service) Update(ctx context.Context, userID string, id bson.ObjectID, req *CreateRequest) (*Response, error) {
+	p := &Post{ID: id, UserID: userID, Caption: clean(req.Caption), Images: req.ImageURLs}
+	if err := s.repo.Update(ctx, p); err != nil {
+		return nil, notFound(err, ErrPostNotFound)
+	}
+	return s.one(ctx, userID, p)
+}
+
 // Delete: bài của người khác trả 404, trừ admin (kiểm duyệt)
 func (s *Service) Delete(ctx context.Context, userID string, admin bool, id bson.ObjectID) error {
 	return notFound(s.repo.Delete(ctx, id, userID, admin), ErrPostNotFound)

@@ -50,4 +50,5 @@
     <string name="profile_phone_cannot_clear">Chưa xoá được số điện thoại, nhập số mới hoặc giữ số cũ.</string>
     <string name="post_deleted">Đã xoá bài.</string>
     <string name="comment_deleted">Đã xoá bình luận.</string>
+    <string name="post_edit">Sửa bài</string>
 </resources>

@@ -318,6 +318,7 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
         onBack = onBack,
         onReact = { r -> vm.react(r) { feed.replace(it) } },
         onSend = vm::send,
+        onEditCaption = if (post.userId == s.myId) { text -> vm.editCaption(text) { feed.replace(it) } } else null,
     )
 }
 
