@@ -1,7 +1,8 @@
 # Chạy test tự động mỗi khi push lên main hoặc mở/cập nhật Pull Request.
 # PR có dấu X đỏ = có test hỏng: bấm "Details" để xem lỗi, sửa trước khi merge.
 #
-# Chưa có job cho app Android (Mobile/): cần Android SDK + compileSdk 37, chưa thử được trên máy nhóm.
+# Job Android chỉ chạy unit test của app-v2 (JVM, không cần emulator); runner Ubuntu có sẵn Android SDK,
+# AGP tự tải platform 37 nếu thiếu. App cũ (Mobile/app) không chạy test.
 # TestMongoReviewsAndPosts tự bỏ qua vì CI không có MongoDB (cần biến PBL4_TEST_MONGO_URI).
 name: CI
 
@@ -60,3 +61,27 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  android:
+    name: App Android (unit test app-v2)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Mobile
+    steps:
+      - uses: actions/checkout@v4
+      # Gradle 9 + AGP 9 cần JDK 17 trở lên (app biên dịch ra bytecode Java 11)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # cache thư viện + bản Gradle tải về, lần chạy sau nhanh hơn
+      - uses: gradle/actions/setup-gradle@v4
+      # không có local.properties trên CI: API_URL lấy mặc định http://10.0.2.2:8080, không cần key nào
+      - run: ./gradlew :app-v2:testDebugUnitTest --no-daemon
+      - name: Lưu báo cáo test khi hỏng
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report
+          path: Mobile/app-v2/build/reports/tests/
