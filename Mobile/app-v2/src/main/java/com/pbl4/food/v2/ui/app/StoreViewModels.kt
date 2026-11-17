@@ -41,14 +41,16 @@ class NearbyStoresViewModel : ViewModel() {
 
     /** [foodId] khác null: chỉ quán có bán món này (mở từ "Tìm quán" ở Trang 6 / Trang 5). */
     fun load(foodId: Long?, force: Boolean = false) {
-        if (loaded && !force) return
+        // vào lại màn: giữ danh sách đang hiện, đọc lại ngầm (nhãn "Đóng cửa" server tính theo giờ lúc gọi)
+        val silent = loaded && !force && _state.value.stores.isNotEmpty()
         loaded = true
-        _state.update { it.copy(loading = true, errorRes = null) }
+        if (!silent) _state.update { it.copy(loading = true, errorRes = null) }
         viewModelScope.launch {
             try {
                 val stores = if (foodId != null) AppGraph.stores.withFood(foodId) else AppGraph.stores.list()
                 _state.update { it.copy(loading = false, stores = stores) }
             } catch (e: Exception) {
+                if (silent) return@launch // lỗi mạng lúc đọc lại: giữ danh sách cũ
                 loaded = false
                 _state.update { it.copy(loading = false, errorRes = ErrorMessages.of(e)) }
             }
@@ -83,19 +85,23 @@ class StoreCardViewModel : ViewModel() {
     private var loadedId: Long? = null
 
     fun load(storeId: Long, force: Boolean = false) {
-        if (!force && loadedId == storeId && _state.value.store != null) return
+        // vào lại quán đã mở (ViewModel sống theo Activity): giữ thẻ đang hiện, đọc lại ngầm
+        // (vừa check-in bằng quét điện thoại -> dấu "ĐÃ ĐẾN" phải hiện ngay)
+        val silent = !force && loadedId == storeId && _state.value.store != null
         loadedId = storeId
-        _state.value = StoreCardLoadState(loading = true)
+        if (!silent) _state.value = StoreCardLoadState(loading = true)
+        val old = _state.value
         viewModelScope.launch {
             try {
-                val menu = async { runCatching { AppGraph.stores.menu(storeId) }.getOrDefault(emptyList()) }
-                val favorite = async { runCatching { AppGraph.stores.isFavorite(storeId) }.getOrDefault(false) }
+                // lỗi từng phần thì giữ giá trị đang có (lần đầu: rỗng / false)
+                val menu = async { runCatching { AppGraph.stores.menu(storeId) }.getOrDefault(old.menu) }
+                val favorite = async { runCatching { AppGraph.stores.isFavorite(storeId) }.getOrDefault(old.isFavorite) }
                 // đã check-in quán này chưa -> dấu "ĐÃ ĐẾN" (GET /checkins; server chưa có thì coi như chưa)
-                val visited = async { runCatching { AppGraph.checkins.list().any { it.storeId == storeId } }.getOrDefault(false) }
+                val visited = async { runCatching { AppGraph.checkins.list().any { it.storeId == storeId } }.getOrDefault(old.visited) }
                 val store = AppGraph.stores.get(storeId)
                 _state.value = StoreCardLoadState(loading = false, store = store, menu = menu.await(), isFavorite = favorite.await(), visited = visited.await())
             } catch (e: Exception) {
-                _state.value = StoreCardLoadState(loading = false, errorRes = ErrorMessages.of(e))
+                if (!silent) _state.value = StoreCardLoadState(loading = false, errorRes = ErrorMessages.of(e))
             }
         }
     }

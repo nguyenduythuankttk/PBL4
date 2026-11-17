@@ -222,7 +222,14 @@ class PostDetailViewModel : ViewModel() {
     private var id: String? = null
 
     fun load(postId: String, initial: Post?) {
-        if (id == postId && _state.value.post != null) return
+        // vào lại bài đã mở (ViewModel sống theo Activity): giữ bài đang hiện, đọc lại ngầm bài + bình luận
+        if (id == postId && _state.value.post != null) {
+            viewModelScope.launch {
+                runCatching { coroutineScope { val p = async { AppGraph.posts.get(postId) }; AppGraph.posts.comments(postId) to p.await() } }
+                    .onSuccess { (comments, post) -> _state.update { it.copy(post = post, comments = comments, loading = false) } }
+            }
+            return
+        }
         id = postId
         _state.value = PostDetailLoad(post = initial, loading = true)
         viewModelScope.launch {
@@ -417,6 +424,12 @@ class SearchViewModel : ViewModel() {
         }
     }
 
+    /** Mở Tìm kiếm từ Trang chủ: ô trống, bỏ kết quả lần trước (giữ chip "Gần đây"). Quay lại từ 1 kết quả thì không gọi. */
+    fun clear() {
+        job?.cancel()
+        _state.update { SearchLoad(recent = it.recent) }
+    }
+
     /** Đọc chip "Gần đây" (lỗi mạng thì giữ danh sách cũ). */
     fun loadRecent() {
         viewModelScope.launch {
@@ -515,6 +528,12 @@ class QrViewModel : ViewModel() {
 
     fun showError(res: Int) {
         _state.value = QrUiState(errorRes = res)
+    }
+
+    /** Vào màn: bỏ kết quả lần quét trước (ViewModel sống theo Activity). */
+    fun reset() {
+        target = null
+        _state.value = QrUiState()
     }
 
     fun momentDone() {
