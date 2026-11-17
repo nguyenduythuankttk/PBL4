@@ -336,7 +336,7 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     "checkin-moment" -> com.pbl4.food.v2.ui.checkin.CheckinMoment("Bún bò mụ Rơi", onDone = { screen = "store-card" }, autoCloseMs = 0)
-                    "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {})
+                    "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {}, onUseKiosk = { screen = "scan" })
                     // mockup bump-man-moi-2: "Đã check-in rồi" (Trang 9 + dấu ĐÃ ĐẾN + thông báo), "Quá xa quán", "Xin quyền vị trí"
                     "qr-checkin" -> StoreCardScreen(
                         PreviewStoreCard.copy(visited = true, notice = androidx.compose.ui.res.stringResource(com.pbl4.food.v2.R.string.checkin_already)),

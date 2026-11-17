@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -154,7 +156,11 @@ fun SearchScreen(
                         CircularProgressIndicator(color = c.turmeric)
                     }
                     state.errorRes != null -> Message(stringResource(state.errorRes))
-                    state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> NotFound(w, onQuery)
+                    state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> NotFound(
+                        w, onQuery,
+                        // máy thấp (360x640dp) khối này cao hơn phần còn lại của màn -> cho cuộn
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    )
                     state.query.isBlank() && state.recent.isNotEmpty() -> Recent(state.recent, w, onQuery, onClearRecent)
                     else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = side, vertical = 4.dp)) {
                         // tiêu đề nhóm "MÓN", "QUÁN" như mockup (SUA-TRANG-10-17 bỏ quy tắc cũ cho màn này)
@@ -191,9 +197,9 @@ private fun Message(text: String) {
  * Kính lúp = `illus_search_none` (lượt E, đã cắt phần phích dính + xóa ✦).
  */
 @Composable
-private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit) {
+private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
-    Column(Modifier.fillMaxWidth().padding(top = w * 0.12f), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.padding(top = w * 0.12f, bottom = w * 0.06f), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.illus_search_none), contentDescription = null,
             modifier = Modifier.size(w * 0.59f), // đo 15/11: phần nhìn thấy = 0,862 × cỡ đặt -> 0,59W ≈ mockup 0,506W
