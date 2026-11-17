@@ -44,8 +44,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.pbl4.food.v2.ui.theme.BumpTheme
+import com.pbl4.food.v2.ui.theme.ScaledDialog
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -238,7 +238,7 @@ fun BumpDialog(
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
     val w = BumpScale.w().dp
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    ScaledDialog(onDismiss) {
         Column(
             Modifier
                 .width(w * 0.84f)

@@ -50,8 +50,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpDialog
 import com.pbl4.food.v2.ui.components.BumpIcons
@@ -66,6 +64,7 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.theme.BumpFonts
 import com.pbl4.food.v2.ui.theme.BumpTheme
+import com.pbl4.food.v2.ui.theme.ScaledDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -151,7 +150,7 @@ private fun StoreAskOne(store: NearbyStoreHit, foodName: String?, onPick: (Nearb
     val w = BumpScale.w().dp
     val shape = BumpTheme.shapes.card
     val sticker = w * 0.36f
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScaledDialog(onDismiss) {
         Box(Modifier.width(w * 0.84f), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
