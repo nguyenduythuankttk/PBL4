@@ -1,0 +1,91 @@
+label	lang	name	description	ingredients	reviewed
+banh_beo	vi	Bánh bèo	Bánh bột gạo hấp trong chén nhỏ, rắc tôm chấy, tóp mỡ và mỡ hành, chan nước mắm ngọt. Món ăn chơi quen thuộc của Huế và miền Trung.		1
+banh_beo	en				0
+banh_beo	ja				0
+banh_bot_loc	vi	Bánh bột lọc	Bánh bột năng dẻo trong, nhân tôm thịt rim, gói lá chuối hoặc để trần, ăn kèm nước mắm ớt. Đặc sản Huế.		1
+banh_bot_loc	en				0
+banh_bot_loc	ja				0
+banh_can	vi	Bánh căn	Bánh bột gạo đổ khuôn đất nung, nhân trứng cút, tôm hoặc mực; chấm nước mắm hay mắm nêm với xoài xanh. Đặc sản Phan Rang, Nha Trang.		1
+banh_can	en				0
+banh_can	ja				0
+banh_canh	vi	Bánh canh	Sợi bánh canh to, dai từ bột gạo và bột năng, nước dùng sệt với chả cá, cua hoặc giò heo.		1
+banh_canh	en				0
+banh_canh	ja				0
+banh_chung	vi	Bánh chưng	Bánh nếp vuông gói lá dong, nhân đậu xanh và thịt ba chỉ, luộc nhiều giờ. Món không thể thiếu ngày Tết của người miền Bắc.		1
+banh_chung	en				0
+banh_chung	ja				0
+banh_cuon	vi	Bánh cuốn	Bánh bột gạo tráng mỏng, cuốn nhân thịt băm và mộc nhĩ, rắc hành phi; ăn kèm chả lụa và nước chấm chua ngọt.		1
+banh_cuon	en				0
+banh_cuon	ja				0
+banh_duc	vi	Bánh đúc	Bánh từ bột gạo hoặc bột năng nấu đặc: bánh đúc nóng chan nước sốt, rắc thịt băm mộc nhĩ; hay bánh đúc lạc chấm tương.		1
+banh_duc	en				0
+banh_duc	ja				0
+banh_gio	vi	Bánh giò	Bánh bột gạo hình chóp gói lá chuối, nhân thịt băm, mộc nhĩ, có khi thêm trứng cút; ăn nóng với tương ớt.		1
+banh_gio	en				0
+banh_gio	ja				0
+banh_khot	vi	Bánh khọt	Bánh nhỏ đổ khuôn, giòn rụm màu vàng nghệ, trên mỗi chiếc có con tôm; cuốn rau sống chấm nước mắm chua ngọt. Đặc sản Vũng Tàu.		1
+banh_khot	en				0
+banh_khot	ja				0
+banh_mi	vi	Bánh mì	Ổ bánh mì giòn kẹp pa tê, chả, thịt, đồ chua, dưa leo, ngò và ớt. Món ăn đường phố nổi tiếng nhất của Việt Nam.		1
+banh_mi	en				0
+banh_mi	ja				0
+banh_pia	vi	Bánh pía	Bánh nhiều lớp vỏ mỏng, nhân đậu xanh, sầu riêng và lòng đỏ trứng muối. Đặc sản Sóc Trăng.		1
+banh_pia	en				0
+banh_pia	ja				0
+banh_tet	vi	Bánh tét	Bánh nếp hình trụ gói lá chuối, nhân đậu xanh và mỡ heo, cắt khoanh khi ăn. Món Tết quen thuộc của miền Trung và miền Nam.		1
+banh_tet	en				0
+banh_tet	ja				0
+banh_trang_nuong	vi	Bánh tráng nướng	Bánh tráng nướng trên than hồng với trứng, hành lá, tôm khô, xúc xích, phô mai… Món ăn vặt nổi tiếng của Đà Lạt.		1
+banh_trang_nuong	en				0
+banh_trang_nuong	ja				0
+banh_xeo	vi	Bánh xèo	Bánh bột gạo pha nghệ đổ chảo giòn, nhân tôm, thịt, giá; cuốn bánh tráng với rau sống, chấm nước mắm hoặc nước lèo đậu phộng.		1
+banh_xeo	en				0
+banh_xeo	ja				0
+bun_bo_hue	vi	Bún bò Huế	Bún sợi to trong nước dùng xương bò thơm sả và mắm ruốc, có bắp bò, giò heo, chả cua, huyết; cay nồng sa tế. Đặc sản cố đô Huế.		1
+bun_bo_hue	en				0
+bun_bo_hue	ja				0
+bun_dau_mam_tom	vi	Bún đậu mắm tôm	Mẹt bún lá ăn với đậu hũ rán giòn, thịt luộc, chả cốm, dồi, rau thơm và chén mắm tôm đánh chanh ớt. Món ăn quen thuộc của Hà Nội.		1
+bun_dau_mam_tom	en				0
+bun_dau_mam_tom	ja				0
+bun_mam	vi	Bún mắm	Bún chan nước dùng nấu từ mắm cá linh, cá sặc, có tôm, mực, thịt heo quay, cà tím; ăn với rất nhiều rau sống. Đặc sản miền Tây Nam Bộ.		1
+bun_mam	en				0
+bun_mam	ja				0
+bun_rieu	vi	Bún riêu	Bún trong nước dùng chua nhẹ từ cua đồng xay và cà chua, có riêu cua, đậu hũ chiên, huyết, chả; ăn kèm rau sống và mắm tôm.		1
+bun_rieu	en				0
+bun_rieu	ja				0
+bun_thit_nuong	vi	Bún thịt nướng	Bún tươi với thịt heo nướng than, chả giò, rau sống, đồ chua, đậu phộng, mỡ hành, chan nước mắm chua ngọt.		1
+bun_thit_nuong	en				0
+bun_thit_nuong	ja				0
+ca_kho_to	vi	Cá kho tộ	Cá lóc hoặc cá basa kho trong tộ đất với nước màu, nước mắm, tiêu, ớt đến khi sánh keo; ăn với cơm trắng.		1
+ca_kho_to	en				0
+ca_kho_to	ja				0
+canh_chua	vi	Canh chua	Canh chua me nấu cá với thơm, cà chua, bạc hà, giá, đậu bắp, rắc ngò om, ngò gai. Món canh đặc trưng miền Nam.		1
+canh_chua	en				0
+canh_chua	ja				0
+cao_lau	vi	Cao lầu	Sợi mì vàng dai đặc trưng của Hội An, ăn với thịt xá xíu, rau sống, tóp mỡ giòn và chút nước sốt đậm đà.		1
+cao_lau	en				0
+cao_lau	ja				0
+chao_long	vi	Cháo lòng	Cháo nấu bằng nước dùng xương, ăn với lòng heo, gan, tim, dồi, huyết; rắc hành, tiêu, ăn kèm quẩy.		1
+chao_long	en				0
+chao_long	ja				0
+com_tam	vi	Cơm tấm	Cơm gạo tấm với sườn nướng, bì, chả trứng, trứng ốp la, mỡ hành, đồ chua và nước mắm ngọt. Món ăn đặc trưng của Sài Gòn.		1
+com_tam	en				0
+com_tam	ja				0
+goi_cuon	vi	Gỏi cuốn	Bánh tráng cuốn tôm, thịt luộc, bún và rau sống, chấm tương đậu phộng hoặc nước mắm chua ngọt.		1
+goi_cuon	en				0
+goi_cuon	ja				0
+hu_tieu	vi	Hủ tiếu	Sợi hủ tiếu dai trong nước dùng xương heo ngọt thanh, có tôm, thịt băm, gan, trứng cút; ăn nước hoặc ăn khô. Món quen thuộc của Nam Bộ.		1
+hu_tieu	en				0
+hu_tieu	ja				0
+mi_quang	vi	Mì Quảng	Sợi mì gạo bản to với ít nước dùng đậm đà, có tôm, thịt, trứng cút hoặc gà, ếch; rắc đậu phộng, ăn cùng bánh tráng mè và rau sống. Đặc sản Quảng Nam – Đà Nẵng.		1
+mi_quang	en				0
+mi_quang	ja				0
+nem_chua	vi	Nem chua	Thịt heo lên men chua với thính và bì, gói lá chuối, ăn kèm tỏi, ớt, lá đinh lăng. Đặc sản Thanh Hoá.		1
+nem_chua	en				0
+nem_chua	ja				0
+pho	vi	Phở	Bánh phở mềm trong nước dùng xương bò hầm với quế, hồi, gừng nướng; thêm thịt bò tái, chín, nạm, ăn kèm hành và rau thơm. Món ăn biểu tượng của Việt Nam.		1
+pho	en				0
+pho	ja				0
+xoi_xeo	vi	Xôi xéo	Xôi nếp nhuộm nghệ, phủ đậu xanh thái mỏng, hành phi giòn và mỡ gà. Món sáng quen thuộc của người Hà Nội.		1
+xoi_xeo	en				0
+xoi_xeo	ja				0
