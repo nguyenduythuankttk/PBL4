@@ -109,8 +109,12 @@ data class ProfilePost(val id: String, val imageUrl: String?, val reactions: Int
 @Immutable
 data class BookDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean)
 
+/**
+ * 1 bưu thiếp = 1 quán đã check-in (Q1 17/11). [note] = ngày đến "17/11/2026"; [foodLabel] = món của lượt quét khi
+ * check-in bằng quét, null khi check-in bằng QR -> tem hiện tranh quán [stallVariant] như mockup bump-trang-11-sach.
+ */
 @Immutable
-data class Postcard(val storeName: String, val note: String, val foodLabel: String? = null)
+data class Postcard(val storeName: String, val note: String, val foodLabel: String? = null, val stallVariant: Int = 0)
 
 @Immutable
 data class ScanItem(val id: Long, val foodName: String, val foodId: Long?, val createdAtMillis: Long?, val confidence: Float, val recognized: Boolean)
@@ -125,7 +129,7 @@ data class Footprint(val storeId: Long, val storeName: String, val dateText: Str
 /**
  * Dữ liệu Trang 11. 3 số (người dùng chốt 13/11): [triedCount] món đã thử · [favoriteStores] quán đã bấm tim ·
  * [postCount] bài đã đăng. Mỗi tab 1 danh sách; [loading] = tab đang tải.
- * Chưa có API: [postcards] (bưu thiếp, cần check-in), Dấu chân, Đăng lại -> danh sách rỗng, hiện câu trống tự suy.
+ * [postcards] và [footprints] lấy từ GET /checkins (A5). Chưa có API: Đăng lại -> danh sách rỗng, hiện câu trống tự suy.
  */
 @Immutable
 data class ProfileUiState(
@@ -140,7 +144,7 @@ data class ProfileUiState(
     val postcards: List<Postcard> = emptyList(),
     val scans: List<ScanItem> = emptyList(),
     val saved: List<SavedItem> = emptyList(),
-    /** Cần backend: GET /checkins (HOP-DONG-API mục 4.2). App thật hiện câu trống. */
+    /** GET /checkins (HOP-DONG-API mục 4.2), mới nhất trên cùng. */
     val footprints: List<Footprint> = emptyList(),
     val loading: Boolean = false,
     val errorRes: Int? = null,
@@ -382,26 +386,32 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
             textAlign = TextAlign.End,
         )
         if (postcards.isEmpty()) EmptyLine(stringResource(R.string.profile_postcards_empty))
-        else Box(Modifier.fillMaxWidth().height(w * (0.78f / 1.525f + 0.22f + 0.04f))) {
-            // tấm 1 xoay −4°, tấm 2 xoay +3° và lệch xuống 0,22W; mỗi tấm rộng 0,78W (SUA-LAN-2 Trang 11)
-            postcards.take(2).forEachIndexed { i, card ->
-                PostcardView(
-                    card, w * 0.78f,
-                    Modifier.offset(x = if (i == 0) 0.dp else w * 0.1f, y = w * 0.22f * i).rotate(if (i == 0) -4f else 3f),
-                )
+        else {
+            // tấm 1 xoay −4°, tấm 2 xoay +3°; mỗi tấm rộng 0,78W (SUA-LAN-2 Trang 11). Tấm 2 lệch xuống 0,46W (SUA-LAN-2 ghi 0,22W):
+            // dòng kẻ viết chữ của khung nằm ở 65–90% chiều cao thiệp, lệch 0,22W thì tấm 2 che mất tên quán + ngày của tấm 1 (A5)
+            val drop = if (postcards.size > 1) 0.46f else 0f
+            Box(Modifier.fillMaxWidth().height(w * (0.78f / 1.418f + drop + 0.04f))) {
+                postcards.take(2).forEachIndexed { i, card ->
+                    PostcardView(
+                        card, w * 0.78f,
+                        Modifier.offset(x = if (i == 0) 0.dp else w * 0.1f, y = w * drop * i).rotate(if (i == 0) -4f else 3f),
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Bưu thiếp (asset-frame.png 2048² hình 3, 848×598, tỉ lệ 1,418): sticker món trong ô tem đỏ bên trái, chữ viết tay Patrick Hand bên phải.
+ * Bưu thiếp (asset-frame.png 2048² hình 3, 848×598, tỉ lệ 1,418): trong ô tem đỏ bên trái là sticker món (check-in bằng quét)
+ * hoặc tranh quán (check-in bằng QR, như mockup); bên phải chữ viết tay Patrick Hand: tên quán, dòng dưới ngày đến.
  * Lòng ô tem đo lúc cắt: trái 0,111 trên 0,166 phải 0,654 dưới 0,370.
  */
 @Composable
 private fun PostcardView(card: Postcard, width: Dp, modifier: Modifier) {
     val c = BumpTheme.colors
     val height = width / (848f / 598f)
+    val hand = TextStyle(fontFamily = BumpFonts.Hand, fontSize = BumpScale.sp(0.05f, 16f, 20f), lineHeight = BumpScale.sp(0.06f, 19f, 24f))
     Box(modifier.size(width, height)) {
         Box(
             Modifier
@@ -409,14 +419,16 @@ private fun PostcardView(card: Postcard, width: Dp, modifier: Modifier) {
                 .fillMaxSize()
                 .background(c.paper),
             contentAlignment = Alignment.Center,
-        ) { FoodSticker("", size = width * 0.22f, food = card.foodLabel ?: card.storeName) } // lòng ô tem rộng 0,235 bề ngang thiệp
+        ) {
+            // lòng ô tem rộng 0,235 bề ngang thiệp
+            if (card.foodLabel != null) FoodSticker("", size = width * 0.22f, food = card.foodLabel)
+            else StallPicture(Modifier.fillMaxSize().padding(3.dp), card.stallVariant)
+        }
         androidx.compose.foundation.Image(painterResource(R.drawable.frame_postcard), contentDescription = null, modifier = Modifier.fillMaxSize())
-        Text(
-            card.note,
-            style = TextStyle(fontFamily = BumpFonts.Hand, fontSize = BumpScale.sp(0.05f, 16f, 20f), lineHeight = BumpScale.sp(0.06f, 19f, 24f)),
-            color = c.ink,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = width * 0.05f, top = height * 0.15f).width(width * 0.4f),
-        )
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = width * 0.05f, top = height * 0.15f).width(width * 0.4f)) {
+            Text(card.storeName, style = hand, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (card.note.isNotEmpty()) Text(card.note, style = hand, color = c.ink, maxLines = 1)
+        }
     }
 }
 
@@ -562,7 +574,8 @@ internal val PreviewProfile = ProfileUiState(
     posts = (1..6).map { ProfilePost("p$it", null, listOf(24, 18, 9, 31, 12, 6)[it - 1]) },
     book = PreviewBookLabels.mapIndexed { i, (l, t) -> BookDish(l, l, i + 1L, t) } +
         (11..30).map { BookDish("x$it", "Món $it", null, false) },
-    postcards = listOf(Postcard("Bún bò mụ Rơi", "Bún bò mụ Rơi, cay đã đời", "bun_bo_hue"), Postcard("Gánh bún cô Ba", "Gánh bún cô Ba, ăn sáng", "bun_rieu")),
+    // tấm 1 check-in bằng quét (sticker món), tấm 2 bằng QR (tranh gánh hàng như mockup)
+    postcards = listOf(Postcard("Bún bò mụ Rơi", "17/11/2026", "bun_bo_hue"), Postcard("Gánh bún cô Ba", "12/11/2026", null, 1)),
     scans = listOf(
         ScanItem(3, "Bún bò Huế", 1, System.currentTimeMillis() - 3_600_000, 0.87f, true),
         ScanItem(2, "Bánh xèo", 2, System.currentTimeMillis() - 26 * 3_600_000L, 0.92f, true),
