@@ -61,7 +61,8 @@ sealed interface Route {
     /** Quét món bằng camera điện thoại (luồng phụ, HOP-DONG-API mục 2) */
     data object PhoneScan : Route
     data class Result(val scan: com.pbl4.food.v2.data.Scan) : Route
-    data class Unknown(val scan: com.pbl4.food.v2.data.Scan) : Route
+    /** [fromPhone]: tới từ quét bằng điện thoại -> "Quét lại" mở lại màn quét (không về Trang chủ). */
+    data class Unknown(val scan: com.pbl4.food.v2.data.Scan, val fromPhone: Boolean = false) : Route
     data class Detail(val foodId: Long) : Route
     data object Home : Route
     /** Trang 8. [foodId] khác null: chỉ quán có món này (từ "Tìm quán" / "Quán gần"). */
@@ -101,12 +102,12 @@ sealed interface Route {
  */
 @Composable
 fun BumpAppRoot() {
-    LocalNetworkPermission()
     val session by AppGraph.auth.session.collectAsStateWithLifecycle()
     if (session == null) {
-        SignedOutRoot()
+        SignedOutRoot() // tự xin quyền mạng nội bộ sau màn chào
         return
     }
+    LocalNetworkPermission()
 
     val context = LocalContext.current
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
@@ -134,7 +135,7 @@ fun BumpAppRoot() {
             onTab = onTab,
             onUseKiosk = { push(Route.Scan) },
             onResult = { scan -> stack.removeAt(stack.lastIndex); push(Route.Result(scan)) },
-            onNotRecognized = { scan -> stack.removeAt(stack.lastIndex); push(Route.Unknown(scan)) },
+            onNotRecognized = { scan -> stack.removeAt(stack.lastIndex); push(Route.Unknown(scan, fromPhone = true)) },
             onMessage = { toast(context, it) },
         )
 
@@ -178,7 +179,8 @@ fun BumpAppRoot() {
                 UnknownUiState(confidence = scan.results.firstOrNull()?.confidence ?: 0f, threshold = scan.threshold),
                 onBack = ::pop,
                 onNotifications = {},
-                onRescan = ::pop, // về Trang 4, chờ lần chốt tiếp theo
+                // về Trang 4 chờ lần chốt tiếp theo; quét bằng điện thoại thì mở lại màn quét (phiên mới)
+                onRescan = { if (route.fromPhone) { stack.removeAt(stack.lastIndex); push(Route.PhoneScan) } else pop() },
             )
         }
 
@@ -426,7 +428,7 @@ internal fun openDirections(context: Context, latitude: Double, longitude: Doubl
 
 /** Android 17+ (API 37): gọi IP trong mạng LAN cần quyền ACCESS_LOCAL_NETWORK, xin 1 lần khi mở app. */
 @Composable
-private fun LocalNetworkPermission() {
+internal fun LocalNetworkPermission() {
     if (Build.VERSION.SDK_INT < 37) return
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
