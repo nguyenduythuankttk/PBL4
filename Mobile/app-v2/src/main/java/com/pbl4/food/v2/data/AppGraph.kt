@@ -48,7 +48,7 @@ object AppGraph {
         val http = HttpClient(apiUrl)
         auth = AuthRepository(http, TokenStore(context.applicationContext))
         scans = ScanRepository(auth)
-        foods = FoodRepository(http)
+        foods = FoodRepository(http, fakeI18n = fakeApi)
         devices = DeviceRepository(auth)
         stores = StoreRepository(http, auth)
         account = AccountRepository(auth)

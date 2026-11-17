@@ -63,9 +63,10 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
 /**
- * Dữ liệu Trang 6. CHƯA CÓ API: thành phần, dị ứng và bản dịch EN/JA mới là đề xuất ở mục 6 của
- * docs/api-thay-doi-11-2026.txt (GET /foods/:id?lang=, field "ingredients", "allergens"). Hiện GET /foods/:id
- * chỉ có name, description (tiếng Việt). Mọi chữ dưới đây đã theo ngôn ngữ [lang].
+ * Dữ liệu Trang 6 theo HOP-DONG-DA-NGON-NGU mục 4.2 (A7): GET /foods/:id?lang= trả tên, mô tả, thành phần theo ngôn ngữ
+ * (thiếu thì lùi tiếng Việt), dị ứng là mã. Server chưa có đa ngôn ngữ thì mọi thứ là tiếng Việt, thành phần / dị ứng rỗng.
+ * Mọi chữ dưới đây đã theo ngôn ngữ [lang]. [stickerKey]: mã món (hoặc tên tiếng Việt) để chọn sticker, vì [name] có thể
+ * là tiếng Anh / Nhật.
  */
 @Immutable
 data class FoodDetailUiState(
@@ -79,6 +80,7 @@ data class FoodDetailUiState(
     val isSaved: Boolean,
     /** Ngôn ngữ người dùng chọn. Khác [lang] (ngôn ngữ API trả về) = món chưa có bản dịch, API trả tiếng Việt. */
     val requestedLang: ContentLang = lang,
+    val stickerKey: String = name,
 ) {
     val missingTranslation: Boolean get() = requestedLang != lang
 }
@@ -147,7 +149,7 @@ fun FoodDetailScreen(
                     // Khối tranh + hàng ngôn ngữ vắt ngang mép dưới (nửa trên nằm trên nền vàng)
                     Box {
                         Column {
-                            Hero(state.name, heroH)
+                            Hero(state.name, state.stickerKey, heroH)
                             Spacer(Modifier.height(ChipsHeight / 2))
                         }
                         LanguageChips(
@@ -205,7 +207,7 @@ fun FoodDetailScreen(
  * sticker món lớn ở giữa. Ảnh K3 chỉ liền mạch theo chiều ngang nên KHÔNG lặp dọc: 1 ô 1024px phóng theo bề ngang là đủ cao.
  */
 @Composable
-private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
+private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.ui.unit.Dp) {
     val c = BumpTheme.colors
     Box(
         Modifier
@@ -219,7 +221,7 @@ private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
             androidx.compose.ui.res.painterResource(R.drawable.pattern_herbs), contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
-        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f))
+        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f), food = stickerKey)
     }
 }
 

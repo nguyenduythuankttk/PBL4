@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
+<!-- Mã dị ứng (HOP-DONG-DA-NGON-NGU mục 3): server trả mã, app tự dịch -->
+<resources>
+    <string name="allergen_peanut">Đậu phộng</string>
+    <string name="allergen_shellfish">Tôm, cua, hải sản có vỏ</string>
+    <string name="allergen_fish">Cá</string>
+    <string name="allergen_egg">Trứng</string>
+    <string name="allergen_milk">Sữa</string>
+    <string name="allergen_gluten">Lúa mì (gluten)</string>
+    <string name="allergen_soy">Đậu nành</string>
+    <string name="allergen_sesame">Mè</string>
+    <string name="allergen_fish_sauce">Nước mắm</string>
+</resources>
