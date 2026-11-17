@@ -27,6 +27,18 @@ jobs:
       # test dùng SQLite (gorm.io/driver/sqlite) nên cần CGO; runner Ubuntu có sẵn gcc
       - run: go test ./...
 
+  i18n:
+    name: Bản dịch i18n (kiểm TSV + file sinh)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # đỏ khi: thiếu vi, vượt max_len, ký hiệu giữ chỗ (%1$s, %d…) khác nhau giữa các tiếng, file sinh ra cũ hơn i18n/*.tsv.
+      # Thiếu en/ja, JA chưa duyệt chỉ là cảnh báo. Cách sửa: i18n/README.txt
+      - run: python scripts/i18n_build.py --check
+
   ai:
     name: AI service (test không cần model)
     runs-on: ubuntu-latest
