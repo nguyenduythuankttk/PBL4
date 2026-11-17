@@ -1,0 +1,80 @@
+CHECKLIST DEMO PBL4 (app SAN + kiosk + web admin) — máy A (laptop Windows)
+Chuẩn: dịch vụ Windows MySQL80 cổng 3306 + dịch vụ MongoDB cổng 27017.
+KHÔNG dùng bộ chạy cũ trong "A. PBL4\demo-env" (MySQL portable 3307, dữ liệu khác, tranh cổng 27017).
+
+Hai lệnh chính (PowerShell, ở thư mục gốc repo):
+  .\scripts\start-demo.ps1            bật MySQL80/MongoDB nếu đang dừng, Server Go, AI, Web admin; in bảng xanh/đỏ + IP LAN
+  .\scripts\kiem-demo.ps1 -Image <ảnh món.jpg> -Expect <mã món>     kiểm nhanh 6 dòng, không đăng nhập
+
+==================================================================
+A. NGÀY TRƯỚC DEMO
+==================================================================
+[ ] git pull main (lấy bản đã merge mới nhất); Server\bin\api.exe tự build lại khi code đổi.
+[ ] Server\.env: DB_PORT=3306 (MySQL80). start-demo báo đỏ nếu sai.
+[ ] MySQL80 và MongoDB để Automatic (1 lần, PowerShell "Run as administrator"):
+      Set-Service MySQL80 -StartupType Automatic
+      Set-Service MongoDB -StartupType Automatic
+[ ] Tường lửa mở cổng 8080 (1 lần, quyền admin). Wi-Fi trường / hotspot thường là mạng Public nên dùng -Profile Any:
+      New-NetFirewallRule -DisplayName 'PBL4 Server 8080' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any
+[ ] Có model AI\ai-service\model\food30.onnx (không có trên GitHub).
+[ ] Dữ liệu: kiem-demo.ps1 dòng "GET /api/v1/stores" ra 200 và có quán (seed 31 quán Đà Nẵng).
+[ ] Quán demo đúng toạ độ phòng bảo vệ (web admin, màn "Tạo quán demo tại chỗ" của máy B) + in mã QR quán.
+      Check-in chỉ được trong 100 m quanh quán.
+[ ] Chọn mạng demo cố định (hotspot điện thoại "PBL4demo" hoặc router riêng). Chạy start-demo.ps1 trên mạng đó, ghi IP LAN.
+[ ] App: build với API_URL=http://<IP LAN>:8080 (Mobile\local.properties hoặc -PapiUrl), cài lên điện thoại demo.
+      Đổi mạng là đổi IP: phải build lại app (xem C.1 nếu không kịp).
+[ ] Kiosk: SERVER_URL=http://<IP LAN>:8080 + device key đúng trong secrets.h, nạp firmware; key không chụp / gửi đi.
+[ ] Tài khoản demo đăng nhập sẵn trên điện thoại (không dùng tài khoản admin cho phần trình diễn app).
+[ ] 2-3 ảnh món thật (đúng 30 món) để thử AI: chép ra 1 thư mục ngoài repo, KHÔNG commit ảnh.
+[ ] Tắt cập nhật Windows tự khởi động lại, tắt ngủ máy khi cắm sạc. Sạc đầy laptop, điện thoại.
+
+==================================================================
+B. 30 PHÚT TRƯỚC
+==================================================================
+[ ] Bật mạng demo; laptop, điện thoại, kiosk vào cùng 1 Wi-Fi.
+[ ] .\scripts\start-demo.ps1  -> mọi dòng xanh. IP LAN in ra phải trùng IP đã build vào app / kiosk.
+[ ] .\scripts\kiem-demo.ps1 -Image <ảnh món.jpg> -Expect <mã món>  -> 6 dòng xanh.
+      Lần đoán đầu AI chậm hơn (nạp model): chạy lệnh này trước để "làm nóng".
+[ ] Điện thoại mở trình duyệt: http://<IP LAN>:8080/health ra chữ -> mạng + tường lửa ổn.
+[ ] App: thử 1 vòng ngắn: Nhận diện món -> kết quả -> Trang 9 quán -> check-in (đứng gần quán demo) -> 1 bài đăng.
+[ ] Kiosk: bật, lên màn, bấm "Quét" 1 lần, app (Trang 4) nhảy sang kết quả hoặc "Chưa rõ".
+[ ] Web admin: http://localhost:8000 mở được, đăng nhập sẵn.
+[ ] Bật "Không làm phiền" trên laptop và điện thoại (khi chiếu màn hình thông báo Zalo / Messenger sẽ hiện lên).
+[ ] Đóng phần mềm nặng (Android Studio, máy ảo, trình duyệt nhiều tab).
+
+==================================================================
+C. KHI GẶP SỰ CỐ
+==================================================================
+C.1 Mất mạng / IP laptop đổi
+  - Chạy lại start-demo.ps1 xem IP mới.
+  - App đã build IP cũ: cắm điện thoại bằng cáp USB (bật Gỡ lỗi USB) rồi
+        adb reverse tcp:8080 tcp:8080
+    và dùng bản app build sẵn với API_URL=http://127.0.0.1:8080 (nên build trước 1 bản này để dự phòng).
+  - Kiosk đã nạp IP cũ: nạp lại firmware với IP mới, hoặc trình diễn bằng quét điện thoại.
+
+C.2 Một dòng đỏ trong start-demo.ps1
+  - Đọc chữ trên dòng đỏ (có lệnh sửa). Sửa xong chạy lại script: dịch vụ đã chạy không bị bật lại.
+  - Server Go đỏ: xem cửa sổ "PBL4 Server Go". Lỗi DB -> kiểm MySQL80/MongoDB; lỗi cổng 8080 bận -> tắt chương trình cũ.
+  - Muốn tắt hết: bấm vào từng cửa sổ "PBL4 ..." rồi Ctrl+C.
+
+C.3 MySQL / MongoDB không chạy
+  - PowerShell "Run as administrator": Start-Service MySQL80   /   Start-Service MongoDB
+  - Không bật được: xem Event Viewer, hoặc khởi động lại máy (2 dịch vụ để Automatic).
+
+C.4 AI chậm hoặc đoán sai
+  - Lần đầu chậm là bình thường (nạp model). Chạy kiem-demo.ps1 -Image ... 1 lần trước khi trình diễn.
+  - Chậm kéo dài: đóng phần mềm nặng; xem cửa sổ "PBL4 AI server.py" có lỗi không.
+  - Đoán "Chưa rõ": đưa đĩa lại gần, thêm đèn, chụp cả đĩa (đúng 3 gợi ý trên màn Chưa rõ). Nói rõ ngưỡng tin cậy 60%.
+
+C.5 Kiosk không lên màn / không quét
+  - Kiểm dây theo "A. PBL4\kiosk\PHAN-CUNG-NOI-DAY-VA-TEST.md"; bấm RST; mở Serial Monitor (115200) xem log.
+  - Nạp lại sketch test T2 để chắc màn còn sống.
+  - Không kịp sửa: trình diễn bằng "Nhận diện món" trên điện thoại (cùng AI, cùng server).
+
+C.6 Check-in báo "Bạn đang ở xa quán"
+  - Bật vị trí điện thoại; trong phòng GPS kém -> đứng gần cửa sổ, chờ vài giây.
+  - Vẫn xa: check-in bằng mã QR của quán demo; kiểm toạ độ quán demo trên web admin.
+
+C.7 Điện thoại không vào được server
+  - Cùng Wi-Fi chưa? Mở http://<IP LAN>:8080/health trên trình duyệt điện thoại.
+  - Không mở được: tường lửa (lệnh ở mục A), hoặc Wi-Fi chặn máy trong mạng gọi nhau (client isolation) -> dùng hotspot điện thoại.
