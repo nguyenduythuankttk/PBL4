@@ -17,6 +17,12 @@ class ScanRepository(private val auth: AuthRepository) {
 
     suspend fun get(id: Long): Scan = parseScan(auth.authed("GET", "/scans/$id") as JSONObject)
 
+    /** Lượt bấm "Quét" gần nhất của máy quét (GET /devices/:id/latest, hợp đồng mục 4). Chỉ chủ / thành viên camera. */
+    suspend fun deviceLatest(deviceId: Long): DeviceLatest {
+        val o = auth.authed("GET", "/devices/$deviceId/latest") as JSONObject
+        return DeviceLatest(o.optString("status", DeviceLatest.IDLE), o.stringOrNull("started_at"), o.optJSONObject("scan")?.let(::parseScan))
+    }
+
     /** Lịch sử quét mới nhất trước: các trang GET /scans (tối đa 50 / trang), dừng khi hết hoặc đủ [maxPages] trang. */
     suspend fun recent(maxPages: Int = 6): List<Scan> {
         val out = mutableListOf<Scan>()

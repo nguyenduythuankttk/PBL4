@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 /**
  * Trạng thái Trang 4. App CHƯA xem trực tiếp được luồng ESP32 (ESP chỉ phát cho 1 bên: demo_web.py), nên Trang 4
  * hiện ảnh của scan mới nhất và đọc lại GET /scans mỗi [POLL_MS]. Có scan MỚI hơn lúc mở màn = camera + AI vừa chốt
- * món -> chuyển sang Trang 5 (recognized) hoặc Trang 7 (không nhận ra).
+ * món -> chuyển sang Trang 5 (recognized) hoặc Trang 7 (không nhận ra). Kèm GET /devices/:id/latest (mức 2): máy quét
+ * bấm "Quét" mà hết giờ không chốt được -> Trang 7 "Chưa rõ".
  */
 data class LiveUiState(
     val loading: Boolean = true,
@@ -45,6 +46,9 @@ class LiveScanViewModel : ViewModel() {
      */
     suspend fun watch(onNewScan: (Scan) -> Unit) {
         var baseline: Long? = null
+        // lượt bấm "Quét" làm mốc theo từng camera (GET /devices/:id/latest); chưa có key = chưa đọc lần nào
+        val pressBaseline = mutableMapOf<Long, String?>()
+        var threshold = DEFAULT_THRESHOLD
         var round = 0
         var devices = emptyList<Device>()
         while (true) {
@@ -52,7 +56,10 @@ class LiveScanViewModel : ViewModel() {
                 try {
                     // danh sách camera đổi chậm: đọc lúc đầu và mỗi ~30 giây (cập nhật chấm "đang kết nối")
                     if (round % 15 == 0) devices = AppGraph.devices.list()
+                    // GET /scans vẫn giữ: luồng stream (demo_web.py -> /devices/recognitions) không bấm nút "Quét",
+                    // GET /devices/:id/latest khi đó luôn "idle" -> chỉ /scans thấy được scan mới
                     val latest = AppGraph.scans.latest()
+                    latest?.let { threshold = it.threshold }
                     if (baseline == null) {
                         baseline = latest?.id ?: 0L
                     } else if (latest != null && latest.id > baseline) {
@@ -62,6 +69,23 @@ class LiveScanViewModel : ViewModel() {
                     }
                     // camera hiện trên thẻ: camera của scan mới nhất, không có thì camera đầu tiên của tài khoản
                     val camera = devices.find { it.id == latest?.deviceId } ?: devices.firstOrNull()
+                    // mức 2: máy quét bấm "Quét" -> hết giờ không chốt = not_recognized -> Trang 7 "Chưa rõ".
+                    // Server cũ chưa có API / lỗi mạng thì bỏ qua, vẫn chạy theo /scans như trên.
+                    if (camera != null) {
+                        val press = runCatching { AppGraph.scans.deviceLatest(camera.id) }.getOrNull()
+                        if (press != null) {
+                            if (camera.id !in pressBaseline) {
+                                pressBaseline[camera.id] = press.baseline()
+                            } else if (press.isNewOutcome(pressBaseline[camera.id])) {
+                                val scan = press.scan
+                                    // server không trả độ tin cậy khi không chốt được -> Trang 7 hiện thanh trống
+                                    ?: Scan(0, camera.id, null, emptyList(), false, threshold, null, null, source = "Device")
+                                _state.update { it.copy(latestImageUrl = scan.imageUrl ?: it.latestImageUrl) }
+                                onNewScan(scan)
+                                return
+                            }
+                        }
+                    }
                     _state.update { s ->
                         s.copy(
                             loading = false,
@@ -82,6 +106,8 @@ class LiveScanViewModel : ViewModel() {
 
     companion object {
         const val POLL_MS = 2_000L
+        /** Ngưỡng khi chưa đọc được scan nào (server mặc định AI_MIN_CONFIDENCE = 0,6) */
+        const val DEFAULT_THRESHOLD = 0.6f
     }
 }
 
