@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,14 +77,20 @@ fun BumpTextField(
     onTrailing: () -> Unit = {},
     /** Viền báo lỗi (Đăng nhập lỗi, mockup bump-man-thieu-3: ô Mật khẩu viền đỏ gạch dày) */
     errorBorder: Color? = null,
+    /** > 1 = ô nhiều dòng (sửa chú thích / bình luận, A4): cao tối thiểu [minLines] dòng, giãn tới [maxLines] rồi cuộn trong ô */
+    minLines: Int = 1,
+    maxLines: Int = minLines,
 ) {
     val c = BumpTheme.colors
     val shape = shape ?: BumpTheme.shapes.small
+    val multi = minLines > 1
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
-        singleLine = true,
+        singleLine = !multi,
+        minLines = minLines,
+        maxLines = if (multi) maxOf(maxLines, minLines) else 1,
         textStyle = (textStyle ?: fieldText()).copy(color = c.ink),
         cursorBrush = SolidColor(c.ink),
         keyboardOptions = keyboardOptions,
@@ -94,16 +101,16 @@ fun BumpTextField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(height ?: BumpScale.fieldHeight())
+                    .then(if (multi) Modifier.heightIn(min = height ?: BumpScale.fieldHeight()) else Modifier.height(height ?: BumpScale.fieldHeight()))
                     .clip(shape)
                     .background(c.paper)
                     .handBorder(errorBorder ?: c.ink, shape, seed = seed, width = if (errorBorder != null) 3.5.dp else 2.dp)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 12.dp, vertical = if (multi) 10.dp else 0.dp),
+                verticalAlignment = if (multi) Alignment.Top else Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (icon != null) ColorIcon(icon, iconSize ?: BumpScale.fieldIcon(), fill = iconFill, stroke = if (iconFill != null) c.ink else iconTint ?: c.ink)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.weight(1f), contentAlignment = if (multi) Alignment.TopStart else Alignment.CenterStart) {
                     if (value.isEmpty() && placeholder != null) {
                         Text(placeholder, style = textStyle ?: fieldText(), color = BumpScale.PlaceholderColor, maxLines = 1)
                     }

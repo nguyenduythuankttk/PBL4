@@ -229,12 +229,14 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
         return
     }
     CommunityScreen(
-        s.posts.map { it.toFeed() }, s.loading, s.errorRes,
+        s.posts.map { it.toFeed(s.myId) }, s.loading, s.errorRes,
         onMenu = onMenu,
         onCreate = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onOpen = { onOpen(it.id) },
         onReact = { post, r -> vm.react(post.id, r) { toast(context, it) } },
         onSelectTab = onTab,
+        onEditPost = { post, text -> vm.editCaption(post.id, text) { toast(context, it) } },
+        onDeletePost = { post -> vm.deletePost(post.id) { err -> toast(context, err ?: R.string.post_deleted) } },
     )
 }
 
@@ -307,6 +309,10 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
     val feed: CommunityViewModel = viewModel()
     LaunchedEffect(postId) { vm.load(postId, feed.state.value.posts.firstOrNull { it.id == postId }) }
     val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // xoá bài xong (menu ⋯ -> Xoá): bỏ khỏi bảng tin rồi quay lại; câu "Đã xoá bài." / "Đã xoá bình luận." hiện bằng toast
+    LaunchedEffect(s.messageRes) { s.messageRes?.let { toast(context, it); vm.consumeMessage() } }
+    LaunchedEffect(s.deleted) { if (s.deleted) { feed.remove(postId); onBack() } }
     val post = s.post
     val title = stringResource(R.string.community_title)
     if (post == null) {
@@ -315,13 +321,16 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
         return
     }
     PostDetailScreen(
-        post.toFeed(),
-        s.comments.map { CommentItem(it.id, it.author, it.avatarUrl, it.content) },
+        post.toFeed(s.myId),
+        s.comments.map { CommentItem(it.id, it.author, it.avatarUrl, it.content, mine = s.myId != null && it.userId == s.myId) },
         s.sending, s.errorRes,
         onBack = onBack,
         onReact = { r -> vm.react(r) { feed.replace(it) } },
         onSend = vm::send,
         onEditCaption = if (post.userId == s.myId) { text -> vm.editCaption(text) { feed.replace(it) } } else null,
+        onDeletePost = if (post.userId == s.myId) vm::deletePost else null,
+        onEditComment = vm::editComment,
+        onDeleteComment = vm::deleteComment,
     )
 }
 

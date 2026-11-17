@@ -67,7 +67,6 @@ import com.pbl4.food.v2.ui.common.RemoteImage
 import com.pbl4.food.v2.ui.common.agoText
 import com.pbl4.food.v2.ui.components.Avatar
 import com.pbl4.food.v2.ui.components.BumpBottomNav
-import com.pbl4.food.v2.ui.components.BumpDialog
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
 import com.pbl4.food.v2.ui.components.BumpTab
@@ -103,16 +102,19 @@ data class FeedPost(
     val reactions: Map<String, Int>,
     val myReaction: String?,
     val commentCount: Int,
+    /** bài của người đang đăng nhập -> nút ⋯ Sửa / Xoá (A4) */
+    val mine: Boolean = false,
 )
 
+/** [mine] = bình luận của người đang đăng nhập -> nút ⋯ Sửa / Xoá (A4). */
 @Immutable
-data class CommentItem(val id: String, val author: String, val avatarUrl: String?, val text: String)
+data class CommentItem(val id: String, val author: String, val avatarUrl: String?, val text: String, val mine: Boolean = false)
 
 /**
  * Trang 12 — Cộng đồng (mockup bump-dot-C.png, khung phải). Bảng tin: mỗi bài là thẻ kem viền mực: tác giả + thời gian,
  * ảnh trong tem vàng nghệ nghiêng nhẹ, chú thích chữ nghiêng, 3 nút cảm xúc (nút đã chọn tô màu) + số bình luận.
  * Bấm bài -> [PostDetailScreen] (giống phần dưới mockup: bình luận trên nền chàm + ô nhập). Header: ☰ / "Cộng đồng" /
- * bút chì (đăng bài). Thanh dưới: tab chat sáng.
+ * bút chì (đăng bài). Thanh dưới: tab chat sáng. Bài của mình có nút ⋯ Sửa / Xoá (A4, mockup bump-man-g-2).
  */
 @Composable
 fun CommunityScreen(
@@ -125,8 +127,26 @@ fun CommunityScreen(
     onReact: (FeedPost, Reaction) -> Unit,
     onSelectTab: (BumpTab) -> Unit,
     modifier: Modifier = Modifier,
+    onEditPost: (FeedPost, String) -> Unit = { _, _ -> },
+    onDeletePost: (FeedPost) -> Unit = {},
 ) {
     val c = BumpTheme.colors
+    // mã bài đang sửa / đang hỏi xoá (giữ qua xoay màn)
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    posts.firstOrNull { it.id == editingId }?.let { post ->
+        EditTextDialog(
+            stringResource(R.string.post_edit), post.caption.orEmpty(),
+            onSave = { onEditPost(post, it); editingId = null }, onDismiss = { editingId = null }, allowEmpty = true,
+            placeholder = stringResource(R.string.community_caption),
+        )
+    }
+    posts.firstOrNull { it.id == deletingId }?.let { post ->
+        ConfirmDeleteDialog(
+            stringResource(R.string.post_delete_title), stringResource(R.string.post_delete_body),
+            onConfirm = { onDeletePost(post); deletingId = null }, onDismiss = { deletingId = null },
+        )
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val w = maxWidth
         val side = max(w * 0.05f, 16.dp)
@@ -165,7 +185,11 @@ fun CommunityScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             items(posts, key = { it.id }) { post ->
-                                PostCard(post, onReact = { onReact(post, it) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) })
+                                PostCard(
+                                    post, onReact = { onReact(post, it) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) },
+                                    onEdit = if (post.mine) { { editingId = post.id } } else null,
+                                    onDelete = if (post.mine) { { deletingId = post.id } } else null,
+                                )
                             }
                         }
                     }
@@ -177,7 +201,8 @@ fun CommunityScreen(
 
 /**
  * Chi tiết bài (phần dưới mockup Trang 12): thẻ bài + bình luận dạng bong bóng kem trên nền chàm + ô nhập dính đáy
- * (không chữ gợi ý, spec 1.11) với nút gửi vàng nghệ.
+ * (không chữ gợi ý, spec 1.11) với nút gửi vàng nghệ. A4: bỏ bút chì "Sửa bài" trên header (PR #19); bài và bình luận
+ * của mình có nút ⋯ Sửa / Xoá như bảng tin.
  */
 @Composable
 fun PostDetailScreen(
@@ -189,22 +214,40 @@ fun PostDetailScreen(
     onReact: (Reaction) -> Unit,
     onSend: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Bài của mình: hiện bút chì trên header, mở hộp sửa caption (PUT /posts/:id). null = bài người khác. */
+    /** Bài của mình: ⋯ -> Sửa mở hộp sửa caption (PUT /posts/:id). null = bài người khác (không có ⋯). */
     onEditCaption: ((String) -> Unit)? = null,
+    /** Bài của mình: ⋯ -> Xoá -> hộp "Xoá bài?" -> gọi hàm này. */
+    onDeletePost: (() -> Unit)? = null,
+    /** Bình luận của mình ([CommentItem.mine]): (mã, chữ mới) / (mã). */
+    onEditComment: (String, String) -> Unit = { _, _ -> },
+    onDeleteComment: (String) -> Unit = {},
 ) {
     val c = BumpTheme.colors
     var draft by rememberSaveable(post.id) { mutableStateOf("") }
-    var editing by rememberSaveable(post.id) { mutableStateOf<String?>(null) }
-    editing?.let { text ->
-        BumpDialog(
-            title = stringResource(R.string.post_edit),
-            onDismiss = { editing = null },
-            confirmText = stringResource(R.string.settings_save),
-            onConfirm = { onEditCaption?.invoke(text); editing = null },
-            dismissText = stringResource(R.string.common_cancel),
-        ) {
-            BumpTextField(text, { editing = it.take(1000) }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.community_caption))
-        }
+    var editingPost by rememberSaveable(post.id) { mutableStateOf(false) }
+    var deletingPost by rememberSaveable(post.id) { mutableStateOf(false) }
+    var editingComment by rememberSaveable(post.id) { mutableStateOf<String?>(null) }
+    var deletingComment by rememberSaveable(post.id) { mutableStateOf<String?>(null) }
+    if (editingPost) EditTextDialog(
+        stringResource(R.string.post_edit), post.caption.orEmpty(),
+        onSave = { onEditCaption?.invoke(it); editingPost = false }, onDismiss = { editingPost = false }, allowEmpty = true,
+        placeholder = stringResource(R.string.community_caption),
+    )
+    if (deletingPost) ConfirmDeleteDialog(
+        stringResource(R.string.post_delete_title), stringResource(R.string.post_delete_body),
+        onConfirm = { onDeletePost?.invoke(); deletingPost = false }, onDismiss = { deletingPost = false },
+    )
+    comments.firstOrNull { it.id == editingComment }?.let { cm ->
+        EditTextDialog(
+            stringResource(R.string.comment_edit), cm.text,
+            onSave = { onEditComment(cm.id, it); editingComment = null }, onDismiss = { editingComment = null },
+        )
+    }
+    comments.firstOrNull { it.id == deletingComment }?.let { cm ->
+        ConfirmDeleteDialog(
+            stringResource(R.string.comment_delete_title), stringResource(R.string.comment_delete_body),
+            onConfirm = { onDeleteComment(cm.id); deletingComment = null }, onDismiss = { deletingComment = null },
+        )
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val side = max(maxWidth * 0.05f, 16.dp)
@@ -216,9 +259,6 @@ fun PostDetailScreen(
                 BumpHeader(
                     title = stringResource(R.string.community_title),
                     start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
-                    end = listOfNotNull(onEditCaption?.let {
-                        HeaderAction(BumpIcons.Pencil, stringResource(R.string.post_edit), onClick = { editing = post.caption.orEmpty() })
-                    }),
                 )
             },
             bottomBar = {
@@ -261,18 +301,34 @@ fun PostDetailScreen(
             ) {
                 item {
                     Box(Modifier.fillMaxWidth().background(c.paper).paperGrain(c.ink, seed = 123).padding(horizontal = side, vertical = 14.dp)) {
-                        PostCard(post, onReact = onReact)
+                        PostCard(
+                            post, onReact = onReact,
+                            onEdit = onEditCaption?.let { { editingPost = true } },
+                            onDelete = onDeletePost?.let { { deletingPost = true } },
+                        )
                     }
                 }
                 errorRes?.let { item { Text(stringResource(it), style = BumpTheme.typography.label, color = c.paper, modifier = Modifier.padding(horizontal = side)) } }
-                items(comments, key = { it.id }) { comment -> CommentBubble(comment, w, Modifier.padding(horizontal = side)) }
+                items(comments, key = { it.id }) { comment ->
+                    CommentBubble(
+                        comment, w, Modifier.padding(horizontal = side),
+                        onEdit = { editingComment = comment.id }, onDelete = { deletingComment = comment.id },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modifier = Modifier) {
+private fun PostCard(
+    post: FeedPost,
+    onReact: (Reaction) -> Unit,
+    modifier: Modifier = Modifier,
+    /** cả 2 khác null (bài của mình) -> nút ⋯ góc phải dòng tác giả, menu Sửa / Xoá (mockup bump-man-g-2) */
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
     Box(modifier.fillMaxWidth()) {
@@ -289,9 +345,16 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modi
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Avatar(post.author, BumpScale.dp(0.11f, 40f, 52f), image = post.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(post.author, style = scaled(BumpScale.sp(0.06f, 20f, 24f), FontWeight.Bold), color = c.ink)
                     Text(agoText(post.createdAtMillis), style = scaled(BumpScale.small(), FontWeight.Normal), color = c.ink.copy(alpha = 0.7f))
+                }
+                if (onEdit != null && onDelete != null) {
+                    var open by rememberSaveable(post.id) { mutableStateOf(false) }
+                    Box {
+                        MoreDots(stringResource(R.string.cd_post_more), onClick = { open = true })
+                        EditDeleteMenu(open, onDismiss = { open = false }, onEdit = onEdit, onDelete = onDelete)
+                    }
                 }
             }
             // khung tem vàng nghệ dọc (asset-frame.png hình 1), ảnh lấp hết lòng khung
@@ -346,20 +409,31 @@ private fun ReactionButton(reaction: Reaction, post: FeedPost, onReact: (Reactio
     }
 }
 
-/** Bình luận: ảnh đại diện 0,11W + bong bóng kem chữ hẹp 0,055W (bỏ dòng tên như mockup). */
+/**
+ * Bình luận: ảnh đại diện 0,11W + bong bóng kem chữ hẹp 0,055W (bỏ dòng tên như mockup).
+ * Bình luận của mình: nút ⋯ màu kem ngay sau bong bóng, menu Sửa / Xoá (A4).
+ */
 @Composable
-private fun CommentBubble(comment: CommentItem, w: Dp, modifier: Modifier = Modifier) {
+private fun CommentBubble(comment: CommentItem, w: Dp, modifier: Modifier = Modifier, onEdit: () -> Unit = {}, onDelete: () -> Unit = {}) {
     val c = BumpTheme.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Avatar(comment.author, w * 0.11f, image = comment.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
         Box(
             Modifier
+                .weight(1f, fill = false)
                 .clip(RoundedCornerShape(50))
                 .background(c.paper)
                 .semantics(mergeDescendants = true) { contentDescription = comment.author + ": " + comment.text }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(comment.text, style = scaled(BumpScale.sp(0.055f, 18f, 22f), FontWeight.SemiBold), color = c.ink)
+        }
+        if (comment.mine) {
+            var open by rememberSaveable(comment.id) { mutableStateOf(false) }
+            Box {
+                MoreDots(stringResource(R.string.cd_comment_more), onClick = { open = true }, color = c.paper)
+                EditDeleteMenu(open, onDismiss = { open = false }, onEdit = onEdit, onDelete = onDelete)
+            }
         }
     }
 }
@@ -375,12 +449,13 @@ private fun CenterText(text: String) {
 
 internal val PreviewFeed = listOf(
     FeedPost("a", "Thảo", null, System.currentTimeMillis() - 2 * 3_600_000L, null, "Bánh xèo miền Trung ngon xuất sắc", mapOf("love" to 12, "wow" to 3, "like" to 5), "love", 2),
-    FeedPost("b", "Minh Anh", null, System.currentTimeMillis() - 26 * 3_600_000L, null, "Bún bò mụ Rơi, cay đã đời", mapOf("like" to 4), null, 0),
+    FeedPost("b", "Minh Anh", null, System.currentTimeMillis() - 26 * 3_600_000L, null, "Bún bò mụ Rơi, cay đã đời", mapOf("like" to 4), null, 0, mine = true),
 )
 
 internal val PreviewComments = listOf(
     CommentItem("1", "Lan", null, "Quán này ở đâu vậy?"),
     CommentItem("2", "Huy", null, "Mình cũng muốn thử"),
+    CommentItem("3", "Minh Anh", null, "Quán ở 18 Nguyễn Huệ nha", mine = true),
 )
 
 @Preview(name = "12 · Bảng tin · 393×852", widthDp = 393, heightDp = 852)

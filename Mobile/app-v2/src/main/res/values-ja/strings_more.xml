@@ -51,4 +51,14 @@
     <string name="post_deleted">Đã xoá bài.</string>
     <string name="comment_deleted">Đã xoá bình luận.</string>
     <string name="post_edit">Sửa bài</string>
+    <!-- A4 menu ⋯ bài / bình luận của mình (mockup bump-man-g-2, Q5 17/11) -->
+    <string name="common_edit">Sửa</string>
+    <string name="common_delete">Xoá</string>
+    <string name="post_delete_title">Xoá bài?</string>
+    <string name="post_delete_body">Bài và các bình luận sẽ bị xoá.</string>
+    <string name="comment_edit">Sửa bình luận</string>
+    <string name="comment_delete_title">Xoá bình luận?</string>
+    <string name="comment_delete_body">Bình luận này sẽ bị xoá.</string>
+    <string name="cd_post_more">Tuỳ chọn bài</string>
+    <string name="cd_comment_more">Tuỳ chọn bình luận</string>
 </resources>
