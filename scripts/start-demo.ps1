@@ -57,7 +57,9 @@ function Read-DotEnv($path) {
 }
 
 function Test-Port($hostName, [int]$port) {
-    $client = New-Object System.Net.Sockets.TcpClient
+    # địa chỉ IPv6 (::1) phải dùng socket IPv6; TcpClient mặc định chỉ IPv4
+    $family = if ("$hostName".Contains(":")) { [System.Net.Sockets.AddressFamily]::InterNetworkV6 } else { [System.Net.Sockets.AddressFamily]::InterNetwork }
+    $client = New-Object System.Net.Sockets.TcpClient($family)
     try {
         $wait = $client.BeginConnect($hostName, $port, $null, $null)
         if (-not $wait.AsyncWaitHandle.WaitOne(1000)) { return $false }
@@ -66,9 +68,12 @@ function Test-Port($hostName, [int]$port) {
     } catch { return $false } finally { $client.Close() }
 }
 
+# Cổng trên chính máy này, IPv4 hoặc IPv6: Vite (web admin) chỉ nghe [::1] ("localhost" trên Node mới), không nghe 127.0.0.1
+function Test-Local([int]$port) { return (Test-Port "127.0.0.1" $port) -or (Test-Port "::1" $port) }
+
 function Wait-Port([int]$port, [int]$seconds) {
     for ($i = 0; $i -lt $seconds; $i++) {
-        if (Test-Port "127.0.0.1" $port) { return $true }
+        if (Test-Local $port) { return $true }
         Start-Sleep -Seconds 1
     }
     return $false
@@ -187,9 +192,9 @@ $goReady = Test-Http "http://127.0.0.1:8080/health"
 if ($goReady) {
     Row "Server Go (8080)" $true "đã chạy sẵn, không bật lại (code mới thì tắt cửa sổ 'PBL4 Server Go' rồi chạy lại script)"
 } elseif ($CheckOnly) {
-    $note = if (Test-Port "127.0.0.1" 8080) { "cổng 8080 bị chương trình khác chiếm" } else { "chưa chạy" }
+    $note = if (Test-Local 8080) { "cổng 8080 bị chương trình khác chiếm" } else { "chưa chạy" }
     Row "Server Go (8080)" $false $note
-} elseif (Test-Port "127.0.0.1" 8080) {
+} elseif (Test-Local 8080) {
     Row "Server Go (8080)" $false "cổng 8080 bị chương trình khác chiếm nhưng /health không trả lời: tắt chương trình đó rồi chạy lại"
 } elseif (-not $configOk) {
     Row "Server Go (8080)" $false "không bật vì Server\.env chưa đúng (dòng trên)"
@@ -230,7 +235,7 @@ if (Test-Http "http://127.0.0.1:8001/health") {
     Row "AI server.py (8001)" $true "đã chạy sẵn"
 } elseif ($CheckOnly) {
     Row "AI server.py (8001)" $false "chưa chạy"
-} elseif (Test-Port "127.0.0.1" 8001) {
+} elseif (Test-Local 8001) {
     Row "AI server.py (8001)" $false "cổng 8001 bị chương trình khác chiếm"
 } elseif (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     Row "AI server.py (8001)" $false "không có lệnh python trong PATH"
@@ -244,7 +249,7 @@ if (Test-Http "http://127.0.0.1:8001/health") {
 
 # ---------- 5. Web admin ----------
 if (-not $NoWeb) {
-    if (Test-Port "127.0.0.1" 8000) {
+    if (Test-Local 8000) {
         Row "Web admin (8000)" $true "đã chạy sẵn"
     } elseif ($CheckOnly) {
         Row "Web admin (8000)" $false "chưa chạy"
@@ -265,7 +270,7 @@ if ($EspIp -or $Webcam) {
     $source = if ($Webcam) { "0" } else { "http://${EspIp}:81/stream" }
     if ($Webcam -or (Test-Port $EspIp 81)) {
         if ($CheckOnly) { Row "demo_web.py (8002)" $true "nguồn video trả lời" }
-        elseif (Test-Port "127.0.0.1" 8002) { Row "demo_web.py (8002)" $true "đã chạy sẵn" }
+        elseif (Test-Local 8002) { Row "demo_web.py (8002)" $true "đã chạy sẵn" }
         else {
             $env:PBL4_DEVICE_KEY = $DeviceKey
             $env:PBL4_GO_URL = "http://127.0.0.1:8080"
@@ -302,7 +307,8 @@ if ($lan) {
     Say ""
     Say "  App Android (Mobile\local.properties): API_URL=http://$($lan.Ip):8080" "White"
     Say "  Kiosk / ESP32 (SERVER_URL trong secrets.h): http://$($lan.Ip):8080" "White"
-    if (-not $NoWeb) { Say "  Web admin: http://localhost:8000   (máy khác cùng Wi-Fi: http://$($lan.Ip):8000)" "White" }
+    # Vite chỉ nghe localhost và server chỉ cho CORS từ http://localhost:8000: web admin chỉ mở trên chính laptop này
+    if (-not $NoWeb) { Say "  Web admin: http://localhost:8000 (chỉ mở trên laptop này)" "White" }
 }
 Say ""
 $bad = @($Rows | Where-Object { $_.Ok -eq $false }).Count
