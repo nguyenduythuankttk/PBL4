@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,7 +83,8 @@ private fun PaperPrompt(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { picture(w) }
+            // ô hình lấy phần cao còn lại; hình dùng widthIn + aspectRatio nên tự thu nhỏ khi ô thấp hơn hình
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { picture(w) }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(w * 0.03f)) {
                 Text(title, style = bigTitle(), color = c.ink, textAlign = TextAlign.Center)
                 Text(body, style = scaled(BumpScale.field(), FontWeight.Normal), color = c.ink, textAlign = TextAlign.Center)
@@ -117,13 +118,14 @@ fun TooFarScreen(distanceM: Int?, onBack: () -> Unit, onDirections: () -> Unit, 
         PaperPrompt(
             picture = { w ->
                 val pic = painterResource(R.drawable.illus_too_far)
-                Box(Modifier.width(w * 0.8f).aspectRatio(pic.intrinsicSize.width / pic.intrinsicSize.height)) {
+                // widthIn (không phải width): máy thấp 360x640dp thì hình thu nhỏ vừa ô, không tràn đè header / tiêu đề
+                BoxWithConstraints(Modifier.widthIn(max = w * 0.8f).aspectRatio(pic.intrinsicSize.width / pic.intrinsicSize.height)) {
                     Image(pic, contentDescription = null, modifier = Modifier.fillMaxSize())
-                    // chữ khoảng cách đặt vào khoảng trống phía trên đường chấm, giữa người và ghim
+                    // chữ khoảng cách đặt vào khoảng trống phía trên đường chấm, giữa người và ghim (theo bề ngang hình thật)
                     distance?.let {
                         Text(
                             it, style = scaled(BumpScale.field(), FontWeight.SemiBold), color = c.ink,
-                            modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.12f, top = w * 0.2f),
+                            modifier = Modifier.align(Alignment.TopStart).padding(start = maxWidth * 0.15f, top = maxWidth * 0.25f),
                         )
                     }
                 }
@@ -150,7 +152,7 @@ fun LocationAskScreen(onAllow: () -> Unit, onLater: () -> Unit) {
         PaperPrompt(
             picture = { w ->
                 val pic = painterResource(R.drawable.illus_location_map)
-                Image(pic, contentDescription = null, modifier = Modifier.width(w * 0.78f).aspectRatio(pic.intrinsicSize.width / pic.intrinsicSize.height))
+                Image(pic, contentDescription = null, modifier = Modifier.widthIn(max = w * 0.78f).aspectRatio(pic.intrinsicSize.width / pic.intrinsicSize.height))
             },
             title = stringResource(R.string.location_title),
             body = stringResource(R.string.location_body),
