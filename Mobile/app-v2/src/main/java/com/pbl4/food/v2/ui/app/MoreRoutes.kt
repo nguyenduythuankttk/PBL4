@@ -104,9 +104,12 @@ fun SignedOutRoot() {
         })
         return
     }
+    LocalNetworkPermission() // Android 17+: xin sau màn chào (đăng nhập cũng cần mạng nội bộ khi server ở IP LAN)
     when (screen) {
         "register" -> {
             val vm: RegisterViewModel = viewModel()
+            // ViewModel sống theo Activity: đăng ký xong -> đăng xuất -> "Đăng ký" lại từng hiện màn OTP của email cũ
+            remember { if (vm.state.value.done) vm.backToForm(); true }
             val state by vm.state.collectAsStateWithLifecycle()
             val otpEmail = state.otpEmail
             if (otpEmail != null) {
@@ -343,6 +346,8 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
             vm.load()
         }
     }
+    // đã gửi mã đổi email -> đóng hộp "Email mới" (trước đây đổi xong hộp tự mở lại vì dialog vẫn = "email")
+    LaunchedEffect(email.otpEmail) { if (email.otpEmail != null && dialog == "email") dialog = null }
     // đã gửi mã đổi email -> Trang 19
     val otpEmail = email.otpEmail
     if (otpEmail != null) {
