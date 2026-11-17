@@ -153,12 +153,20 @@ fun CommunityScreen(
                         buttonText = stringResource(R.string.community_write_first),
                         onButton = onCreate,
                     )
-                    else -> LazyColumn(
-                        contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        items(posts, key = { it.id }) { post ->
-                            PostCard(post, onReact = { onReact(post, it) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) })
+                    else -> {
+                        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        // bài đầu đổi (vừa đăng bài mới) và đang ở gần đầu danh sách: cuộn lên để thấy bài mới
+                        androidx.compose.runtime.LaunchedEffect(posts.first().id) {
+                            if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+                        }
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(horizontal = side, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            items(posts, key = { it.id }) { post ->
+                                PostCard(post, onReact = { onReact(post, it) }, modifier = Modifier.clickable(role = Role.Button) { onOpen(post) })
+                            }
                         }
                     }
                 }

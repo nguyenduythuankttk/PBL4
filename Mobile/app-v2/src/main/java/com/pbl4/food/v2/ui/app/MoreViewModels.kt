@@ -472,6 +472,10 @@ class QrViewModel : ViewModel() {
                 _state.value = QrUiState(busy = true)
                 viewModelScope.launch {
                     val name = storeName(t.id)
+                    if (!AppGraph.fakeApi && (latitude == null || longitude == null)) {
+                        _state.value = QrUiState(resultName = name, noteRes = R.string.error_location_required)
+                        return@launch
+                    }
                     _state.value = try {
                         val r = AppGraph.checkins.checkin(
                             com.pbl4.food.v2.data.CheckinRequest(t.id, com.pbl4.food.v2.data.CheckinMethod.Qr, qrToken = t.token, latitude = latitude, longitude = longitude),

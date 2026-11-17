@@ -101,6 +101,7 @@ fun LoginScreen(
             email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_email),
             icon = BumpIcons.Mail, iconFill = com.pbl4.food.v2.ui.auth.MailCream,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), seed = 141,
+            errorBorder = if (state.errorRes == R.string.register_email_invalid) c.brick else null,
         )
         BumpTextField(
             password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
@@ -108,7 +109,7 @@ fun LoginScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onLogin(email, password) }),
             visualTransformation = PasswordVisualTransformation(), seed = 142,
-            errorBorder = if (state.errorRes != null) c.brick else null,
+            errorBorder = if (state.errorRes != null && state.errorRes != R.string.register_email_invalid) c.brick else null,
         )
         ErrorLine(state.errorRes)
         // 2 nút cách nhau đúng 0,05W (SUA-LAN-2 Trang 14); phần trống dư chia cho các khối khác

@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -141,6 +142,25 @@ class PhoneScanViewModel : ViewModel() {
     val state: StateFlow<PhoneScanUiState> = _state.asStateFlow()
     private var job: Job? = null
     private var location: Pair<Double, Double>? = null
+    /** Đang đọc vị trí (có thể mất tới 8 giây khi GPS chưa có vị trí mới) -> lúc chốt món thì CHỜ, không bỏ qua hộp hỏi quán. */
+    private var locating: kotlinx.coroutines.Deferred<Pair<Double, Double>?>? = null
+
+    /**
+     * Mỗi lần vào màn: phiên mới. ViewModel sống theo Activity nên trạng thái lần trước (finished / not_recognized) còn
+     * nguyên -> trước đây vào lần 2 là nhảy thẳng sang kết quả cũ (kiểm trên emulator 17/11).
+     */
+    fun reset() {
+        job?.cancel()
+        location = null
+        locating = null
+        _state.value = PhoneScanUiState()
+    }
+
+    /** Đọc vị trí nền, [onConfirmed] chờ kết quả này. */
+    fun locate(context: android.content.Context) {
+        val app = context.applicationContext
+        locating = viewModelScope.async { runCatching { LocationReader.current(app) }.getOrNull()?.let { it.latitude to it.longitude } }
+    }
 
     fun start(capture: suspend () -> ByteArray?) {
         job?.cancel()
@@ -157,8 +177,14 @@ class PhoneScanViewModel : ViewModel() {
             while (isActive) {
                 val t0 = System.currentTimeMillis()
                 val jpeg = capture()
-                // bản thật: khung lỗi thì bỏ qua; bản giả: gửi ảnh rỗng vẫn được
-                if (jpeg == null && !AppGraph.fakeApi) { delay(period); continue }
+                // bản thật: khung lỗi thì bỏ qua; bản giả: gửi ảnh rỗng vẫn được.
+                // camera không cho khung nào quá timeout_s + 3 giây: dừng (trước đây quay vòng mãi, không gửi gì)
+                if (jpeg == null && !AppGraph.fakeApi) {
+                    if (System.currentTimeMillis() - started > (session.timeoutS + 3) * 1000L) {
+                        _state.update { it.copy(status = SessionStatus.Idle, errorRes = R.string.error_server) }; return@launch
+                    }
+                    delay(period); continue
+                }
                 val r = try {
                     AppGraph.scanSessions.sendFrame(session.sessionId, jpeg ?: ByteArray(0))
                 } catch (e: Exception) {
@@ -166,7 +192,10 @@ class PhoneScanViewModel : ViewModel() {
                 }
                 val left = (session.timeoutS - ((System.currentTimeMillis() - started) / 1000).toInt()).coerceAtLeast(0)
                 _state.update {
-                    it.copy(status = r.status, streak = r.streak, topName = r.top?.foodName, topConfidence = r.top?.confidence ?: 0f, secondsLeft = left)
+                    it.copy(
+                        status = r.status, streak = r.streak, secondsLeft = left,
+                        topName = r.top?.foodName ?: it.topName, topConfidence = r.top?.confidence ?: it.topConfidence,
+                    )
                 }
                 when (r.status) {
                     SessionStatus.Confirmed -> { r.scan?.let { onConfirmed(it) }; return@launch } // dừng gửi ngay
@@ -183,6 +212,7 @@ class PhoneScanViewModel : ViewModel() {
 
     private suspend fun onConfirmed(scan: Scan) {
         _state.update { it.copy(scan = scan) }
+        if (location == null) location = locating?.await()
         val food = scan.results.firstOrNull()?.foodId
         val hits = if (food == null) emptyList() else runCatching {
             AppGraph.checkins.nearby(location?.first, location?.second, food)
@@ -237,7 +267,10 @@ fun PhoneScanRoute(
 ) {
     val context = LocalContext.current
     val vm: PhoneScanViewModel = viewModel()
+    remember { vm.reset(); true } // phải chạy TRƯỚC khi đọc state (đọc state cũ là LaunchedEffect bên dưới chuyển màn ngay)
     val s by vm.state.collectAsStateWithLifecycle()
+    // rời màn (back, sang Trang 4, sang kết quả): dừng vòng gửi khung, không chạy nền
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stop() } }
     var granted by remember { mutableStateOf(hasCamera(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
@@ -249,7 +282,7 @@ fun PhoneScanRoute(
     LaunchedEffect(needLocationAsk) {
         if (needLocationAsk) return@LaunchedEffect
         if (!granted && !asked) ask.launch(Manifest.permission.CAMERA)
-        if (!AppGraph.fakeApi) LocationReader.current(context)?.let { vm.setLocation(it.latitude, it.longitude) }
+        if (!AppGraph.fakeApi) vm.locate(context)
     }
     if (needLocationAsk) {
         LocationAskScreen(
