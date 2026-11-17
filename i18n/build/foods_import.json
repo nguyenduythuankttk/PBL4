@@ -1,0 +1,422 @@
+[
+  {
+    "label": "banh_beo",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh bèo",
+        "description": "Bánh bột gạo hấp trong chén nhỏ, rắc tôm chấy, tóp mỡ và mỡ hành, chan nước mắm ngọt. Món ăn chơi quen thuộc của Huế và miền Trung.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_bot_loc",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh bột lọc",
+        "description": "Bánh bột năng dẻo trong, nhân tôm thịt rim, gói lá chuối hoặc để trần, ăn kèm nước mắm ớt. Đặc sản Huế.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_can",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh căn",
+        "description": "Bánh bột gạo đổ khuôn đất nung, nhân trứng cút, tôm hoặc mực; chấm nước mắm hay mắm nêm với xoài xanh. Đặc sản Phan Rang, Nha Trang.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_canh",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh canh",
+        "description": "Sợi bánh canh to, dai từ bột gạo và bột năng, nước dùng sệt với chả cá, cua hoặc giò heo.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_chung",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh chưng",
+        "description": "Bánh nếp vuông gói lá dong, nhân đậu xanh và thịt ba chỉ, luộc nhiều giờ. Món không thể thiếu ngày Tết của người miền Bắc.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_cuon",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh cuốn",
+        "description": "Bánh bột gạo tráng mỏng, cuốn nhân thịt băm và mộc nhĩ, rắc hành phi; ăn kèm chả lụa và nước chấm chua ngọt.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_duc",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh đúc",
+        "description": "Bánh từ bột gạo hoặc bột năng nấu đặc: bánh đúc nóng chan nước sốt, rắc thịt băm mộc nhĩ; hay bánh đúc lạc chấm tương.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_gio",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh giò",
+        "description": "Bánh bột gạo hình chóp gói lá chuối, nhân thịt băm, mộc nhĩ, có khi thêm trứng cút; ăn nóng với tương ớt.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_khot",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh khọt",
+        "description": "Bánh nhỏ đổ khuôn, giòn rụm màu vàng nghệ, trên mỗi chiếc có con tôm; cuốn rau sống chấm nước mắm chua ngọt. Đặc sản Vũng Tàu.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_mi",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh mì",
+        "description": "Ổ bánh mì giòn kẹp pa tê, chả, thịt, đồ chua, dưa leo, ngò và ớt. Món ăn đường phố nổi tiếng nhất của Việt Nam.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_pia",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh pía",
+        "description": "Bánh nhiều lớp vỏ mỏng, nhân đậu xanh, sầu riêng và lòng đỏ trứng muối. Đặc sản Sóc Trăng.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_tet",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh tét",
+        "description": "Bánh nếp hình trụ gói lá chuối, nhân đậu xanh và mỡ heo, cắt khoanh khi ăn. Món Tết quen thuộc của miền Trung và miền Nam.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_trang_nuong",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh tráng nướng",
+        "description": "Bánh tráng nướng trên than hồng với trứng, hành lá, tôm khô, xúc xích, phô mai… Món ăn vặt nổi tiếng của Đà Lạt.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "banh_xeo",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bánh xèo",
+        "description": "Bánh bột gạo pha nghệ đổ chảo giòn, nhân tôm, thịt, giá; cuốn bánh tráng với rau sống, chấm nước mắm hoặc nước lèo đậu phộng.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "bun_bo_hue",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bún bò Huế",
+        "description": "Bún sợi to trong nước dùng xương bò thơm sả và mắm ruốc, có bắp bò, giò heo, chả cua, huyết; cay nồng sa tế. Đặc sản cố đô Huế.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "bun_dau_mam_tom",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bún đậu mắm tôm",
+        "description": "Mẹt bún lá ăn với đậu hũ rán giòn, thịt luộc, chả cốm, dồi, rau thơm và chén mắm tôm đánh chanh ớt. Món ăn quen thuộc của Hà Nội.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "bun_mam",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bún mắm",
+        "description": "Bún chan nước dùng nấu từ mắm cá linh, cá sặc, có tôm, mực, thịt heo quay, cà tím; ăn với rất nhiều rau sống. Đặc sản miền Tây Nam Bộ.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "bun_rieu",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bún riêu",
+        "description": "Bún trong nước dùng chua nhẹ từ cua đồng xay và cà chua, có riêu cua, đậu hũ chiên, huyết, chả; ăn kèm rau sống và mắm tôm.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "bun_thit_nuong",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Bún thịt nướng",
+        "description": "Bún tươi với thịt heo nướng than, chả giò, rau sống, đồ chua, đậu phộng, mỡ hành, chan nước mắm chua ngọt.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "ca_kho_to",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Cá kho tộ",
+        "description": "Cá lóc hoặc cá basa kho trong tộ đất với nước màu, nước mắm, tiêu, ớt đến khi sánh keo; ăn với cơm trắng.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "canh_chua",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Canh chua",
+        "description": "Canh chua me nấu cá với thơm, cà chua, bạc hà, giá, đậu bắp, rắc ngò om, ngò gai. Món canh đặc trưng miền Nam.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "cao_lau",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Cao lầu",
+        "description": "Sợi mì vàng dai đặc trưng của Hội An, ăn với thịt xá xíu, rau sống, tóp mỡ giòn và chút nước sốt đậm đà.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "chao_long",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Cháo lòng",
+        "description": "Cháo nấu bằng nước dùng xương, ăn với lòng heo, gan, tim, dồi, huyết; rắc hành, tiêu, ăn kèm quẩy.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "com_tam",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Cơm tấm",
+        "description": "Cơm gạo tấm với sườn nướng, bì, chả trứng, trứng ốp la, mỡ hành, đồ chua và nước mắm ngọt. Món ăn đặc trưng của Sài Gòn.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "goi_cuon",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Gỏi cuốn",
+        "description": "Bánh tráng cuốn tôm, thịt luộc, bún và rau sống, chấm tương đậu phộng hoặc nước mắm chua ngọt.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "hu_tieu",
+    "region": "nam",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Hủ tiếu",
+        "description": "Sợi hủ tiếu dai trong nước dùng xương heo ngọt thanh, có tôm, thịt băm, gan, trứng cút; ăn nước hoặc ăn khô. Món quen thuộc của Nam Bộ.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "mi_quang",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Mì Quảng",
+        "description": "Sợi mì gạo bản to với ít nước dùng đậm đà, có tôm, thịt, trứng cút hoặc gà, ếch; rắc đậu phộng, ăn cùng bánh tráng mè và rau sống. Đặc sản Quảng Nam – Đà Nẵng.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "nem_chua",
+    "region": "trung",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Nem chua",
+        "description": "Thịt heo lên men chua với thính và bì, gói lá chuối, ăn kèm tỏi, ớt, lá đinh lăng. Đặc sản Thanh Hoá.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "pho",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Phở",
+        "description": "Bánh phở mềm trong nước dùng xương bò hầm với quế, hồi, gừng nướng; thêm thịt bò tái, chín, nạm, ăn kèm hành và rau thơm. Món ăn biểu tượng của Việt Nam.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  },
+  {
+    "label": "xoi_xeo",
+    "region": "bac",
+    "vegetarian": null,
+    "allergens": [],
+    "translations": {
+      "vi": {
+        "name": "Xôi xéo",
+        "description": "Xôi nếp nhuộm nghệ, phủ đậu xanh thái mỏng, hành phi giòn và mỡ gà. Món sáng quen thuộc của người Hà Nội.",
+        "ingredients": [],
+        "reviewed": true
+      }
+    }
+  }
+]
