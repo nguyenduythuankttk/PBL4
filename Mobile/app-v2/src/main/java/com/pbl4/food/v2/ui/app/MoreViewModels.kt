@@ -172,6 +172,21 @@ class CommunityViewModel : ViewModel() {
 
     fun replace(post: Post) = _state.update { s -> s.copy(posts = s.posts.map { if (it.id == post.id) post else it }) }
 
+    /** Bài vừa xoá ở màn chi tiết: bỏ khỏi bảng tin, không cần đọc lại. */
+    fun remove(postId: String) = _state.update { s -> s.copy(posts = s.posts.filterNot { it.id == postId }) }
+
+    /** Sửa chú thích bài của mình ngay trên bảng tin (menu ⋯ -> Sửa, A4); giữ nguyên ảnh. */
+    fun editCaption(postId: String, text: String, onError: (Int) -> Unit = {}) {
+        val post = _state.value.posts.firstOrNull { it.id == postId } ?: return
+        viewModelScope.launch {
+            try {
+                replace(AppGraph.posts.update(postId, text, post.images))
+            } catch (e: Exception) {
+                onError(ErrorMessages.of(e))
+            }
+        }
+    }
+
     /** Xoá bài của mình (sau hộp "Xoá bài?"). Xong bỏ khỏi danh sách; [onDone] null = thành công, khác = câu lỗi. */
     fun deletePost(postId: String, onDone: (Int?) -> Unit) {
         viewModelScope.launch {

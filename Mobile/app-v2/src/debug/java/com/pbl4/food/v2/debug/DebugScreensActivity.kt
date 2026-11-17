@@ -82,7 +82,7 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * (bấm bài -> post). Thanh dưới: nhà -> home, la bàn -> regions, chat -> community, người -> profile.
  * 15 màn thêm theo bump-man-thieu-1..5: notifications | menu | compose | profile-footprints | profile-saved | profile-reposts |
  * search-none | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
- * dlg-logout | community-empty.
+ * dlg-logout | community-empty. A4: community (bài Minh Anh có ⋯) | post-mine.
  * Phần 2 (HOP-DONG-API mục 6, dữ liệu giả): phone-scan (camera thật + phiên giả chốt món) | phone-scan-fail (phiên giả
  * hết giờ -> Trang 7) | phone-mid (trạng thái giữa phiên, không bật camera) | phone-ask | phone-ask-many | checkin-moment |
  * camera-denied | qr-checkin (đã check-in trước) | qr-far (ở xa quán) | qr-moment (QR lần đầu -> khoảnh khắc -> Trang 9).
@@ -269,6 +269,11 @@ class DebugScreensActivity : ComponentActivity() {
                     "post" -> {
                         BackHandler { screen = "community" }
                         PostDetailScreen(PreviewFeed[0], PreviewComments, false, null, onBack = { screen = "community" }, onReact = {}, onSend = {})
+                    }
+                    // A4: bài + bình luận của mình -> nút ⋯ Sửa / Xoá (bấm thử menu, hộp sửa nhiều dòng, hộp "Xoá bài?")
+                    "post-mine" -> {
+                        BackHandler { screen = "community" }
+                        PostDetailScreen(PreviewFeed[1], PreviewComments, false, null, onBack = { screen = "community" }, onReact = {}, onSend = {}, onEditCaption = {}, onDeletePost = { screen = "community" })
                     }
                     // ---------- 15 màn thêm (bump-man-thieu-1..5) ----------
                     "notifications" -> NotificationsScreen(PreviewNotifications, onMenu = { screen = "menu" }, onOpen = {}, onSelectTab = debugTab)
