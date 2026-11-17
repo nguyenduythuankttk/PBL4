@@ -1,0 +1,12 @@
+{
+  "_generated": "FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py",
+  "allergen_peanut": "落花生",
+  "allergen_shellfish": "甲殻類",
+  "allergen_fish": "魚",
+  "allergen_egg": "卵",
+  "allergen_milk": "乳",
+  "allergen_gluten": "小麦",
+  "allergen_soy": "大豆",
+  "allergen_sesame": "ごま",
+  "allergen_fish_sauce": "ヌクマム（魚醤）"
+}
