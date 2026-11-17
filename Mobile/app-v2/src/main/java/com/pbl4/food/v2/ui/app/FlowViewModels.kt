@@ -36,6 +36,9 @@ class LiveScanViewModel : ViewModel() {
 
     fun togglePause() = _state.update { it.copy(paused = !it.paused) }
 
+    /** Vào màn: luôn đang quét (trước đây tạm dừng lần trước vẫn giữ khi mở lại Trang 4). */
+    fun resume() = _state.update { it.copy(paused = false) }
+
     /**
      * Vòng đọc scan, chạy trong LaunchedEffect của Trang 4 (rời màn = tự dừng). Gọi [onNewScan] đúng 1 lần
      * khi có scan mới hơn lúc bắt đầu theo dõi, rồi thoát.
@@ -91,15 +94,17 @@ class FoodDetailViewModel : ViewModel() {
     private var loadedId: Long? = null
 
     fun load(foodId: Long, force: Boolean = false) {
-        if (!force && loadedId == foodId && _state.value.food != null) return
+        // vào lại món đã mở (ViewModel sống theo Activity): giữ món đang hiện, đọc lại ngầm (tim đổi ở màn khác)
+        val silent = !force && loadedId == foodId && _state.value.food != null
         loadedId = foodId
-        _state.value = FoodUiState(loading = true)
+        if (!silent) _state.value = FoodUiState(loading = true)
+        val old = _state.value
         viewModelScope.launch {
-            _state.value = try {
-                val saved = async { runCatching { AppGraph.favorites.isFood(foodId) }.getOrDefault(false) }
-                FoodUiState(loading = false, food = AppGraph.foods.get(foodId), isSaved = saved.await())
+            try {
+                val saved = async { runCatching { AppGraph.favorites.isFood(foodId) }.getOrDefault(old.isSaved) }
+                _state.value = FoodUiState(loading = false, food = AppGraph.foods.get(foodId), isSaved = saved.await())
             } catch (e: Exception) {
-                FoodUiState(loading = false, errorRes = ErrorMessages.of(e))
+                if (!silent) _state.value = FoodUiState(loading = false, errorRes = ErrorMessages.of(e))
             }
         }
     }

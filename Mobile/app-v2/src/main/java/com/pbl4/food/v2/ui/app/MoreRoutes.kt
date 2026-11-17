@@ -438,6 +438,7 @@ private fun roundTo10(m: Int) = ((m + 5) / 10) * 10
 @Composable
 fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
+    remember { vm.reset(); true } // trước collectAsState: không hiện kết quả lần trước
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -465,7 +466,16 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -
                         if (needAsk) pendingRaw = raw else submit(raw)
                     }
                 }
-                .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
+                .addOnFailureListener { e ->
+                    // Chỉ báo "máy chưa có trình quét" khi đúng là thiếu / Play services quá cũ. Bấm Back trên máy quét
+                    // của Google trả MlKitException mã 13 (INTERNAL, thử trên emulator Android 17) -> giữ màn trống, bấm "Quét" lại
+                    val code = (e as? com.google.mlkit.common.MlKitException)?.errorCode
+                    if (code == null || code == com.google.mlkit.common.MlKitException.CODE_SCANNER_UNAVAILABLE ||
+                        code == com.google.mlkit.common.MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD
+                    ) {
+                        vm.showError(R.string.qr_scanner_missing)
+                    }
+                }
         Unit
     }
     // vào màn là mở máy quét ngay (mockup không có nút "Quét"); xoay màn không mở lại
