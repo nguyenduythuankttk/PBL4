@@ -31,7 +31,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db := testdb.Open(t)
 	// device_members: điều kiện "scan user được xem" (repository.visible) đọc bảng này
-	if err := db.AutoMigrate(&food.Food{}, &Scan{}, &ScanResult{}, &device.DeviceMember{}); err != nil {
+	if err := db.AutoMigrate(&food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &Scan{}, &ScanResult{}, &device.DeviceMember{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []food.Food{{Name: "Phở", Label: "pho"}, {Name: "Bún bò Huế", Label: "bun_bo_hue"}} {
@@ -168,5 +168,55 @@ func TestParsePredictions(t *testing.T) {
 		if _, err := ParsePredictions(raw); err == nil {
 			t.Errorf("ParsePredictions(%.40q) khong bao loi", raw)
 		}
+	}
+}
+
+// N2-S4: mọi chỗ trả scan có "food" (tên 3 thứ tiếng + mã dị ứng): món đã xác nhận, chưa xác nhận thì món hạng 1
+// khi nhận diện được, còn lại null. Thiếu bản dịch thì tên lùi về vi (kiosk luôn có chữ để hiện).
+func TestScanResponseCarriesFood(t *testing.T) {
+	db := newTestDB(t)
+	if err := food.BackfillVI(db); err != nil {
+		t.Fatal(err)
+	}
+	var pho, bun food.Food
+	db.First(&pho, "label = ?", "pho")
+	db.First(&bun, "label = ?", "bun_bo_hue")
+	db.Create(&food.FoodTranslation{FoodID: pho.FoodID, Lang: "en", Name: "Pho"})
+	db.Create(&food.FoodTranslation{FoodID: pho.FoodID, Lang: "ja", Name: "フォー"})
+	db.Create(&food.FoodAllergen{FoodID: pho.FoodID, AllergenCode: "fish_sauce"})
+
+	user := uuid.New()
+	create := func(preds string) *Response {
+		res, err := newTestService(t, db, preds, 0.6).Create(context.Background(), CreateInput{
+			UserID: user, Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := create(`[{"label":"pho","confidence":0.9},{"label":"bun_bo_hue","confidence":0.05}]`)
+	if f := res.Food; f == nil || f.Label != "pho" || f.Names["vi"] != "Phở" || f.Names["en"] != "Pho" || f.Names["ja"] != "フォー" ||
+		len(f.Allergens) != 1 || f.Allergens[0] != "fish_sauce" {
+		t.Fatalf("food: %+v", res.Food)
+	}
+	if res.Results[0].FoodName != "Phở" { // tên trong results giữ vi như trước
+		t.Fatalf("results[0].food_name = %q", res.Results[0].FoodName)
+	}
+	if low := create(`[{"label":"pho","confidence":0.3}]`); low.Food != nil {
+		t.Fatalf("chua nhan dien duoc thi food = null, nhan %+v", low.Food)
+	}
+	// người dùng chọn món khác -> food = món đã xác nhận; bún bò chưa có en/ja -> lùi vi
+	svc := newTestService(t, db, `[]`, 0.6)
+	got, err := svc.Confirm(res.ScanID, user, &ConfirmRequest{FoodID: bun.FoodID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := got.Food; f == nil || f.FoodID != bun.FoodID || f.Names["en"] != "Bún bò Huế" || f.Names["ja"] != "Bún bò Huế" || len(f.Allergens) != 0 {
+		t.Fatalf("food sau confirm: %+v", got.Food)
+	}
+	list, err := svc.List(user, ListQuery{Page: 1, Size: 10})
+	if err != nil || len(list.Items) != 2 || list.Items[0].Food != nil && list.Items[0].Food.FoodID == 0 {
+		t.Fatalf("list: %v %+v", err, list)
 	}
 }

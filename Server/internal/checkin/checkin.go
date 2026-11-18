@@ -19,6 +19,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
 )
 
 const maxDistanceM = 100 // phải đứng trong bán kính này quanh quán mới check-in được
@@ -71,15 +72,6 @@ func internal(c *gin.Context, err error) {
 	fail(c, http.StatusInternalServerError, "internal server error")
 }
 
-// distanceM: khoảng cách 2 điểm (mét), công thức haversine (giống distanceM ở app).
-func distanceM(lat1, lng1, lat2, lng2 float64) float64 {
-	const r = 6371000.0
-	rad := math.Pi / 180
-	dLat, dLng := (lat2-lat1)*rad, (lng2-lng1)*rad
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
-	return r * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-}
-
 func toJSON(ck *Checkin, first bool) gin.H {
 	return gin.H{"checkin_id": ck.CheckinID, "store_id": ck.StoreID, "first_time": first, "created_at": ck.CreatedAt}
 }
@@ -123,7 +115,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 	}
-	if distanceM(*req.Latitude, *req.Longitude, st.Latitude, st.Longitude) > maxDistanceM {
+	if geo.DistanceM(*req.Latitude, *req.Longitude, st.Latitude, st.Longitude) > maxDistanceM {
 		fail(c, http.StatusForbidden, "too far from store")
 		return
 	}
@@ -155,15 +147,21 @@ type listItem struct {
 	Longitude float64   `json:"longitude"`
 	Method    string    `json:"method"`
 	CreatedAt time.Time `json:"created_at"`
+	ScanID    *uint     `json:"scan_id"`    // null khi check-in bằng QR
+	FoodLabel *string   `json:"food_label"` // món của lượt quét: món đã xác nhận, chưa có thì món hạng 1; null khi QR
 }
 
-// GET /checkins (JWT): các quán đã check-in, cũ trước mới sau (vệt trên bản đồ)
+// GET /checkins (JWT): các quán đã check-in, cũ trước mới sau (vệt trên bản đồ). 1 truy vấn.
 func (h *Handler) List(c *gin.Context) {
 	userID, _ := middleware.UserID(c)
 	items := []listItem{}
 	err := h.db.Table("checkins").
-		Select("checkins.store_id, stores.name AS store_name, stores.latitude, stores.longitude, checkins.method, checkins.created_at").
+		Select("checkins.store_id, stores.name AS store_name, stores.latitude, stores.longitude, checkins.method, checkins.created_at, "+
+			"checkins.scan_id, foods.label AS food_label").
 		Joins("JOIN stores ON stores.store_id = checkins.store_id").
+		Joins("LEFT JOIN scans ON scans.scan_id = checkins.scan_id").
+		Joins("LEFT JOIN scan_results ON scan_results.scan_id = scans.scan_id AND scan_results.`rank` = 1"). // rank là từ khoá MySQL 8
+		Joins("LEFT JOIN foods ON foods.food_id = COALESCE(scans.confirmed_food_id, scan_results.food_id)").
 		Where("checkins.user_id = ?", userID).Order("checkins.created_at, checkins.checkin_id").Scan(&items).Error
 	if err != nil {
 		internal(c, err)
@@ -201,7 +199,7 @@ func (h *Handler) Nearby(c *gin.Context) {
 	}
 	items := []nearbyItem{}
 	for _, r := range rows {
-		if d := distanceM(*q.Latitude, *q.Longitude, r.Latitude, r.Longitude); d <= q.RadiusM {
+		if d := geo.DistanceM(*q.Latitude, *q.Longitude, r.Latitude, r.Longitude); d <= q.RadiusM {
 			items = append(items, nearbyItem{StoreID: r.StoreID, Name: r.Name, DistanceM: int(math.Round(d)), distExactM: d})
 		}
 	}

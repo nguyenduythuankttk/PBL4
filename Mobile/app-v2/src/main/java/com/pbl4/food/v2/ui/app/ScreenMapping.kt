@@ -59,7 +59,8 @@ fun Scan.toItem(): ScanItem {
     return ScanItem(id, top?.name.orEmpty(), top?.foodId?.takeIf { it > 0 }, createdAtMillis, top?.confidence ?: 0f, recognized && top != null)
 }
 
-fun Post.toFeed(): FeedPost = FeedPost(
+/** [myId] = người đang đăng nhập: bài của mình có nút ⋯ Sửa / Xoá (A4). */
+fun Post.toFeed(myId: String? = null): FeedPost = FeedPost(
     id = id,
     author = author,
     avatarUrl = avatarUrl,
@@ -69,4 +70,5 @@ fun Post.toFeed(): FeedPost = FeedPost(
     reactions = reactions,
     myReaction = myReaction,
     commentCount = commentCount,
+    mine = myId != null && userId == myId,
 )

@@ -205,7 +205,11 @@ export function initAdmin(active) {
   const claims = adminClaims()
   if (!claims) {
     location.replace(`/login.html?next=${encodeURIComponent(location.pathname + location.search)}`)
-    throw new Error('Chưa đăng nhập')
+    // Ném lỗi để dừng script của trang (nếu chạy tiếp sẽ gọi API không có token),
+    // nhưng đánh dấu đã xử lý để console không in "Uncaught Error" trong lúc chờ chuyển trang.
+    const stop = new Error('Chưa đăng nhập')
+    addEventListener('error', (e) => e.error === stop && e.preventDefault())
+    throw stop
   }
 
   const shell = document.getElementById('shell')

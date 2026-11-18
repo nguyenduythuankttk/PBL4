@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thùng rác nét (mục "Xoá" của menu ⋯, A4). Tô màu bằng tint (đỏ gạch). Vẽ tay bằng vector, chưa có asset Gemini. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#141A1B" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M3.8,6.4 L20.2,6.6 M9.4,6.4 L9.5,4.4 Q9.6,3.4 10.6,3.4 L13.5,3.5 Q14.5,3.5 14.5,4.5 L14.6,6.5 M5.6,6.6 L6.8,19.4 Q6.9,20.5 8,20.5 L16.1,20.4 Q17.2,20.4 17.3,19.3 L18.4,6.6 M10,10 L10.1,17 M14.1,10 L14,17" />
+</vector>

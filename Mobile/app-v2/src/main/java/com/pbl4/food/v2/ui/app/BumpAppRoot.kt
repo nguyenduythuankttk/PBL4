@@ -129,6 +129,8 @@ fun BumpAppRoot() {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val openMenu: () -> Unit = { menuOpen = true }
     BackHandler(enabled = stack.size > 1 && !menuOpen) { pop() }
+    // cùng ViewModel với SearchRoute (theo Activity): mở Tìm kiếm từ Trang chủ thì ô trống, quay lại từ kết quả thì giữ từ khoá
+    val searchVm: SearchViewModel = viewModel()
 
     Box(Modifier.fillMaxSize()) {
     when (val route = stack.last()) {
@@ -206,7 +208,7 @@ fun BumpAppRoot() {
             PreviewHome, // TODO(map): dữ liệu giả, chưa có API quán / check-in / Vietmap
             onMenu = openMenu,
             onNotifications = { resetTo(Route.Notifications) },
-            onSearch = { push(Route.Search) },
+            onSearch = { searchVm.clear(); push(Route.Search) },
             onPin = {},
             onCart = {},
             onStore = { push(Route.Stores(null, null)) },
@@ -277,6 +279,7 @@ fun BumpAppRoot() {
 @Composable
 private fun LiveScanRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onNewScan: (Scan) -> Unit) {
     val vm: LiveScanViewModel = viewModel()
+    remember { vm.resume(); true } // trước collectAsState: mở lại Trang 4 không còn tạm dừng
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.watch(onNewScan) }
     val title = stringResource(R.string.scan_title)

@@ -26,6 +26,26 @@ data class Scan(
     val confirmedFoodId: Long? = null,
 )
 
+/**
+ * Lượt bấm "Quét" của máy quét (GET /devices/:id/latest): [status] idle / scanning / confirmed / not_recognized;
+ * [startedAt] = lúc bấm (chuỗi giờ server, dùng làm mã lượt); [scan] khác null khi confirmed.
+ */
+data class DeviceLatest(val status: String, val startedAt: String?, val scan: Scan?) {
+    /** Lượt ĐÃ XONG và khác lượt làm mốc lúc mở Trang 4 -> mở Trang 5 / Trang 7. */
+    fun isNewOutcome(baselineStart: String?): Boolean =
+        (status == CONFIRMED || status == NOT_RECOGNIZED) && startedAt != null && startedAt != baselineStart
+
+    /** Mốc lúc mở Trang 4: lượt đang quét dở KHÔNG làm mốc (mở màn giữa lúc máy đang quét vẫn thấy kết quả). */
+    fun baseline(): String? = if (status == SCANNING) null else startedAt
+
+    companion object {
+        const val IDLE = "idle"
+        const val SCANNING = "scanning"
+        const val CONFIRMED = "confirmed"
+        const val NOT_RECOGNIZED = "not_recognized"
+    }
+}
+
 /** Món ăn (GET /foods/:id). API hiện chưa có thành phần, dị ứng, bản dịch (Cần backend). */
 data class Food(val id: Long, val name: String, val description: String?, val imageUrls: List<String>)
 

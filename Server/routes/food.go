@@ -20,6 +20,9 @@ func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploa
 	foods := admin.Group("/foods")
 	{
 		foods.POST("", h.CreateFood)
+		foods.POST("/import", h.Import)
+		foods.PUT("/:id/translations/:lang", h.SaveTranslation)
+		foods.PUT("/:id/allergens", h.SetAllergens)
 		foods.PATCH("/:id", h.UpdateFood)
 		foods.DELETE("/:id", deleteReviews(reviews), h.DeleteFood)
 		foods.POST("/:id/images", h.AddPicture)

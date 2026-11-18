@@ -300,7 +300,7 @@ fun PhoneScanRoute(
     LaunchedEffect(s.messageRes) { s.messageRes?.let { onMessage(it); vm.consumeMessage() } }
 
     if (!granted) {
-        CameraDenied(onBack, onTab, onRetry = { if (asked) openAppSettings(context) else ask.launch(Manifest.permission.CAMERA) })
+        CameraDenied(onBack, onTab, onRetry = { if (asked) openAppSettings(context) else ask.launch(Manifest.permission.CAMERA) }, onUseKiosk = onUseKiosk)
         return
     }
     PhoneScanScreen(
@@ -488,7 +488,7 @@ private suspend fun captureJpeg(context: Context, ic: ImageCapture): ByteArray? 
 
 /** Từ chối quyền camera: giải thích + nút (lần đầu: hỏi lại; đã từ chối: mở Cài đặt của app). */
 @Composable
-fun CameraDenied(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onRetry: () -> Unit) {
+fun CameraDenied(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onRetry: () -> Unit, onUseKiosk: (() -> Unit)? = null) {
     val c = BumpTheme.colors
     StatusScreen(
         title = stringResource(R.string.phone_scan_title),
@@ -497,13 +497,23 @@ fun CameraDenied(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onRetry: () -> Un
         selectedTab = BumpTab.Explore,
         onSelectTab = onTab,
         content = {
-            EmptyState(
-                text = stringResource(R.string.phone_scan_denied),
-                textColor = c.paper,
-                picture = { ColorIcon(BumpIcons.Camera, BumpScale.w().dp * 0.32f, fill = c.turmeric) },
-                buttonText = stringResource(R.string.phone_scan_open_settings),
-                onButton = onRetry,
-            )
+            Column(Modifier.fillMaxSize()) {
+                // không có quyền camera vẫn phải sang được máy quét (Trang 4): cùng thẻ camera dưới header như màn quét thường (spec 1.19)
+                if (onUseKiosk != null) {
+                    val w = BumpScale.w().dp
+                    Row(Modifier.fillMaxWidth().padding(top = w * 0.06f), horizontalArrangement = Arrangement.Center) {
+                        Row(Modifier.width(w * 0.87f)) { CameraChip(stringResource(R.string.phone_scan_camera), online = true, onClick = onUseKiosk) }
+                    }
+                }
+                EmptyState(
+                    text = stringResource(R.string.phone_scan_denied),
+                    modifier = Modifier.weight(1f),
+                    textColor = c.paper,
+                    picture = { ColorIcon(BumpIcons.Camera, BumpScale.w().dp * 0.32f, fill = c.turmeric) },
+                    buttonText = stringResource(R.string.phone_scan_open_settings),
+                    onButton = onRetry,
+                )
+            }
         },
     )
 }

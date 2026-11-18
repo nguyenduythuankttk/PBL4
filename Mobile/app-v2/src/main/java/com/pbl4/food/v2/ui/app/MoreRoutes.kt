@@ -235,12 +235,14 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
         return
     }
     CommunityScreen(
-        s.posts.map { it.toFeed() }, s.loading, s.errorRes,
+        s.posts.map { it.toFeed(s.myId) }, s.loading, s.errorRes,
         onMenu = onMenu,
         onCreate = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onOpen = { onOpen(it.id) },
         onReact = { post, r -> vm.react(post.id, r) { toast(context, it) } },
         onSelectTab = onTab,
+        onEditPost = { post, text -> vm.editCaption(post.id, text) { toast(context, it) } },
+        onDeletePost = { post -> vm.deletePost(post.id) { err -> toast(context, err ?: R.string.post_deleted) } },
     )
 }
 
@@ -313,6 +315,10 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
     val feed: CommunityViewModel = viewModel()
     LaunchedEffect(postId) { vm.load(postId, feed.state.value.posts.firstOrNull { it.id == postId }) }
     val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // xoá bài xong (menu ⋯ -> Xoá): bỏ khỏi bảng tin rồi quay lại; câu "Đã xoá bài." / "Đã xoá bình luận." hiện bằng toast
+    LaunchedEffect(s.messageRes) { s.messageRes?.let { toast(context, it); vm.consumeMessage() } }
+    LaunchedEffect(s.deleted) { if (s.deleted) { feed.remove(postId); onBack() } }
     val post = s.post
     val title = stringResource(R.string.community_title)
     if (post == null) {
@@ -321,13 +327,16 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
         return
     }
     PostDetailScreen(
-        post.toFeed(),
-        s.comments.map { CommentItem(it.id, it.author, it.avatarUrl, it.content) },
+        post.toFeed(s.myId),
+        s.comments.map { CommentItem(it.id, it.author, it.avatarUrl, it.content, mine = s.myId != null && it.userId == s.myId) },
         s.sending, s.errorRes,
         onBack = onBack,
         onReact = { r -> vm.react(r) { feed.replace(it) } },
         onSend = vm::send,
         onEditCaption = if (post.userId == s.myId) { text -> vm.editCaption(text) { feed.replace(it) } } else null,
+        onDeletePost = if (post.userId == s.myId) vm::deletePost else null,
+        onEditComment = vm::editComment,
+        onDeleteComment = vm::deleteComment,
     )
 }
 
@@ -444,6 +453,7 @@ private fun roundTo10(m: Int) = ((m + 5) / 10) * 10
 @Composable
 fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -> Unit) {
     val vm: QrViewModel = viewModel()
+    remember { vm.reset(); true } // trước collectAsState: không hiện kết quả lần trước
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -471,7 +481,16 @@ fun QrRoute(onBack: () -> Unit, onStore: (Long, Boolean) -> Unit, onCamera: () -
                         if (needAsk) pendingRaw = raw else submit(raw)
                     }
                 }
-                .addOnFailureListener { vm.showError(R.string.qr_scanner_missing) }
+                .addOnFailureListener { e ->
+                    // Chỉ báo "máy chưa có trình quét" khi đúng là thiếu / Play services quá cũ. Bấm Back trên máy quét
+                    // của Google trả MlKitException mã 13 (INTERNAL, thử trên emulator Android 17) -> giữ màn trống, bấm "Quét" lại
+                    val code = (e as? com.google.mlkit.common.MlKitException)?.errorCode
+                    if (code == null || code == com.google.mlkit.common.MlKitException.CODE_SCANNER_UNAVAILABLE ||
+                        code == com.google.mlkit.common.MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD
+                    ) {
+                        vm.showError(R.string.qr_scanner_missing)
+                    }
+                }
         Unit
     }
     // vào màn là mở máy quét ngay (mockup không có nút "Quét"); xoay màn không mở lại

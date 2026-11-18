@@ -1,0 +1,149 @@
+SỐ LIỆU SERVER CHO BÁO CÁO (đợt 5 B12, máy B, đo ngày 18/11/2026)
+======================================================================
+
+Mọi số dưới đây là số đo thật trên máy ở mục 1, kèm lệnh đo. Không có số ước tính.
+Code lúc đo: main c684a1e (#32) + các PR máy B chưa merge lúc đó: N5 (server-on-dinh), SAN, N6, B8 (server-du-lieu-demo),
+N7, N9, N10, N2 (#33). Máy demo chuẩn là Windows (dịch vụ MySQL80 + MongoDB, docs/demo-checklist.txt): sau khi các PR
+vào main, chạy lại mục 2 trên máy demo để có số chính thức cho báo cáo, ghi thêm cột bên cạnh, không xoá số cũ.
+
+
+1. MÁY ĐO
+---------
+- MacBook Pro (Mac16,1), Apple M4 10 nhân (4 nhân hiệu năng + 6 nhân tiết kiệm điện), RAM 16 GB, macOS 26.2.
+- Server Go: go1.26.5 darwin/arm64, build bằng go build, Gin chạy chế độ mặc định (debug: in 1 dòng log mỗi request).
+- MySQL 8.0.46 và MongoDB 7.0.32 chạy trong Docker 28.5.1 (máy ảo 10 CPU, 7,75 GB RAM), nối qua localhost.
+- AI: AI/ai-service/server.py, model food30.onnx (ResNet50, 23,57 triệu tham số, 94 MB, 30 món), onnxruntime 1.31.1 chạy CPU,
+  Python 3.12.16.
+- Máy đo (client) chạy cùng máy, 1 kết nối giữ sống, gửi lần lượt từng request (không song song).
+
+
+2. THỜI GIAN PHẢN HỒI
+---------------------
+Dữ liệu lúc đo: cmd/seed (30 món, 31 quán ở Đà Nẵng, 240 dòng menu, 3 máy quét, 13 bài đăng, 18 bình luận, 61 đánh giá)
++ 30 món nhập bằng scripts/nhap_mon.py (N2). Tài khoản đo là tài khoản thường có 2 check-in. Ảnh khung: JPEG 800x600,
+148 KB, 1 món (AI chốt "Cá kho tộ" 90%).
+
+Lệnh đo (script chỉ dùng thư viện chuẩn Python, chạy được cả Windows):
+    # tài khoản đo + khoá 1 máy quét THỬ, đặt vào biến môi trường, không in ra
+    export PBL4_DO_EMAIL=<email đo> PBL4_DO_PASSWORD=<mật khẩu> PBL4_DEVICE_KEY=<khoá máy thử>
+    python3 scripts/do_phan_hoi.py --api http://localhost:8080 --frame <ảnh 1 món>.jpg --n 200
+    # PowerShell: $env:PBL4_DO_EMAIL="..."; $env:PBL4_DO_PASSWORD="..."; $env:PBL4_DEVICE_KEY="..."
+    #             python scripts\do_phan_hoi.py --api http://localhost:8080 --frame anh-mon.jpg --n 200
+    # đo xong dọn lượt quét của máy thử + phiên đăng nhập của tài khoản đo:
+    cd Server && go run ./cmd/demo-data --reset --emails <email đo> --devices <mã máy thử>   (kiểm rồi thêm --apply)
+
+Mỗi API: 5 lần chạy nóng (không tính) rồi 200 lần; đo từ lúc gửi tới lúc đọc xong thân phản hồi. Chạy 2 lần liên tiếp
+(21:14 và 21:15), 0 lỗi trong 2.800 lần đo:
+
+    API                                         lần 1: trung vị / p95     lần 2: trung vị / p95
+    POST /auth/login                               52,1 ms / 54,7 ms         52,2 ms / 55,4 ms
+    GET  /foods?lang=en                             2,7 ms /  5,0 ms          2,7 ms /  4,1 ms
+    GET  /foods/:id                                 1,9 ms /  3,0 ms          2,0 ms /  3,5 ms
+    POST /devices/frames (gồm AI chạy model)       23,6 ms / 27,7 ms         23,9 ms / 29,4 ms
+    GET  /devices/me/latest                         2,0 ms /  3,2 ms          2,0 ms /  3,5 ms
+    GET  /foods/:id/recommend-stores (N8)           1,0 ms /  1,9 ms          1,0 ms /  1,3 ms
+    GET  /checkins                                  0,8 ms /  1,6 ms          0,8 ms /  1,8 ms
+
+Đọc số:
+- Đăng nhập chậm nhất vì băm mật khẩu bằng bcrypt: cố ý chậm để dò mật khẩu tốn thời gian.
+- POST /devices/frames: phần lớn là thời gian AI chạy ResNet50 trên CPU. Go chỉ chuyển khung sang AI, chờ kết quả, và lưu
+  lượt quét khi AI chốt món.
+- Các API đọc dữ liệu đều dưới 6 ms ở p95 với dữ liệu demo.
+
+
+3. SỐ TEST GO
+-------------
+Lệnh:
+    cd Server
+    PBL4_TEST_MONGO_URI=mongodb://localhost:27017 go test -count=1 -v ./... > test.txt
+    grep -c '^--- PASS' test.txt          # số hàm Test*
+    grep -cE '^ +--- PASS' test.txt       # số subtest
+    # test tích hợp (N10, cần DB thử tên có _it):
+    PBL4_IT_MYSQL_DSN="..." PBL4_IT_MONGO_URI="..." go test -tags integration -count=1 -v ./integration/
+
+Kết quả (cả cây code ở đầu file):
+- 44 hàm Test* + 23 subtest trong 12 package, qua hết, không bỏ qua test nào (có MongoDB). main c684a1e lúc đo: 25 + 17.
+  Theo package: routes 13, internal/scan 10, internal/auth 5, internal/food 5, cmd/demo-data 2, internal/recommend 2,
+  internal/user 2, cmd/cleanup 1, cmd/seed 1, internal/stats 1, pkg/aiclient 1, pkg/httpx 1.
+- Test tích hợp: 1 hàm, 9 luồng chạy qua HTTP trên MySQL 8 + MongoDB 7 thật, khoảng 10 giây: đăng ký OTP -> đăng nhập;
+  phiên quét điện thoại 5 khung; check-in trong / ngoài 100 m; bài đăng + bình luận + sửa + xoá; xoá tài khoản xoá cả dữ
+  liệu MongoDB; chọn ngôn ngữ; giới hạn đăng nhập sai; máy quét idle -> scanning -> confirmed / not_recognized; gợi ý quán.
+  Cố tình nới bán kính check-in 100 m -> 1000 m: chỉ luồng check-in đỏ.
+- CI (.github/workflows/ci.yml): job server (vet + test, SQLite), job server-integration (MySQL + MongoDB thật).
+
+
+4. SỐ ROUTE
+-----------
+Lúc đo, scripts/kiem_openapi.py --list chưa có trên main (PR N11 của máy A chưa merge), nên đếm từ danh sách route Gin
+in lúc server khởi động:
+    ./api > api.log 2>&1 &      (hoặc go run ./cmd/api, Gin chế độ debug)
+    grep -cE '^\[GIN-debug\] (GET|POST|PUT|PATCH|DELETE|HEAD) ' api.log
+
+- 142 route: 139 route dưới /api/v1, cộng GET /health và GET + HEAD /uploads/*filepath (ảnh khi không dùng R2).
+- Theo phương thức: GET 44, POST 44, DELETE 28, PUT 17, PATCH 8, HEAD 1.
+- 139 route /api/v1 theo nhóm: admin 28, users 23, stores 18, posts 18, devices 17, foods 16, auth 8, scans 4,
+  scan-sessions 2, checkins 2, uploads 1, store-suggestions 1, sizes 1.
+- Khi PR N11 vào: chạy python scripts/kiem_openapi.py --list và ghi số đó vào đây. N11 viết docs/openapi.yaml với 133
+  route, trước khi có các route mới của N2 (3), N6 (1), N9 (2).
+
+
+5. BẢNG DỮ LIỆU VÀ VAI TRÒ
+--------------------------
+Số dòng: DB thử lúc đo (sau seed + nhập 30 món + các lần thử).
+
+MySQL (21 bảng):
+    users              tài khoản: tên, email, mật khẩu băm bcrypt, vai trò user / admin, đã xác thực email, xoá mềm     3
+    refresh_tokens     phiên đăng nhập: chỉ lưu SHA-256 của refresh token, hạn dùng, lúc thu hồi                    424
+    oauth_accounts     liên kết tài khoản Google / Facebook                                                          0
+    foods              món: mã AI (label), tên + mô tả tiếng Việt, từ khoá tìm, miền, chay (N2)                     30
+    food_translations  tên / mô tả / thành phần theo tiếng vi, en, ja, đã duyệt hay chưa (N2)                       32
+    food_allergens     mã chất gây dị ứng của món (N2)                                                               2
+    food_images        ảnh món                                                                                      56
+    sizes              cỡ phần ăn S / M / L                                                                          3
+    food_variants      món x cỡ có thể bán                                                                         89
+    stores             quán: địa chỉ, toạ độ, giờ mở / đóng, điểm và số đánh giá, mã QR check-in                    31
+    store_images       ảnh quán                                                                                     78
+    menus              quán bán món nào, cỡ nào, giá, còn bán không                                                240
+    store_suggestions  người dùng đề nghị thêm quán, admin duyệt                                                     4
+    favorite_stores    quán yêu thích                                                                                5
+    favorite_foods     món yêu thích                                                                                 5
+    search_histories   lịch sử tìm kiếm                                                                              4
+    devices            máy quét ESP32: chủ máy, khoá băm, toạ độ, lần cuối gửi tín hiệu, IP trong mạng LAN           3
+    device_members     người được chủ máy chia sẻ quyền dùng máy quét                                                0
+    scans              lượt quét: ai quét, máy nào, ảnh, nguồn (ESP32 / điện thoại / ảnh tải lên), món người dùng
+                       xác nhận, số khung chốt, lúc bấm Quét (N9)                                                   20
+    scan_results       các món AI đoán của mỗi lượt quét, xếp hạng theo độ tin cậy                                 82
+    checkins           check-in tại quán bằng QR hoặc lượt quét, toạ độ, mỗi người 1 lần / quán                      2
+MongoDB (5 collection):
+    posts              bài đăng: ảnh, chú thích, cảm xúc                                                            13
+    post_comments      bình luận và trả lời dưới bài đăng                                                           18
+    review_stores      đánh giá quán (điểm, nội dung, ảnh, trả lời, cảm xúc); điểm trung bình ghi lại vào stores     31
+    review_foods       đánh giá món                                                                                 30
+    migrations         dấu các việc chỉ chạy 1 lần (chuyển đánh giá từ MySQL sang, seed dữ liệu)                     3
+
+
+6. SƠ ĐỒ KIẾN TRÚC SERVER
+-------------------------
+    App Android (app-v2) ----+   JSON qua HTTP, JWT                          +--> MySQL 8 (21 bảng ở mục 5)
+    Web admin (Vite) --------+   (Authorization: Bearer)                     |
+    Màn kiosk lớn /kiosk/ ---+---------------------------> SERVER GO (Gin) --+--> MongoDB 7 (bài đăng, bình luận, đánh giá)
+    Máy quét ESP32 ----------+   khung JPEG, X-Device-Key       |            |
+                                                                |            +--> Ảnh: Cloudflare R2, hoặc UPLOAD_DIR
+                                         POST /predict (ảnh),   |                 (server phục vụ ở /uploads)
+                                         POST /frames/:id (khung)
+                                                                v
+                                         AI service (Python, ONNX ResNet50, 30 món): chốt món sau nhiều khung liên tiếp
+
+    Bên trong server Go (thư mục Server/):
+    cmd/api           khởi động: đọc .env (config/), mở MySQL + MongoDB, gọi internal/app tạo / cập nhật bảng, đăng ký route,
+                      tắt êm khi Ctrl+C
+    internal/app      tạo / cập nhật bảng MySQL, index MongoDB, tài khoản admin (dùng chung với test tích hợp)
+    routes/           gắn đường dẫn với handler + middleware của từng nhóm; chặn tài khoản đã xoá; /health kiểm MySQL,
+                      MongoDB, AI
+    middleware/       CORS, JWT (RequireAuth), chỉ admin (RequireRole); khoá máy quét X-Device-Key ở internal/device
+    internal/<phần>/  mỗi phần 1 gói handler -> service -> repository: auth, user, food, store, menu, favorite, history,
+                      device, scan, checkin, recommend (gợi ý quán N8), stats (thống kê N9), post, review, upload
+    pkg/              dùng chung: aiclient (gọi AI có hạn giờ), storage (R2 / thư mục), geo (khoảng cách), httpx
+                      (câu lỗi), clock (giờ mở cửa)
+    cmd/seed, cmd/demo-data, cmd/cleanup, cmd/devtoken: lệnh phụ (dữ liệu mẫu, kiểm + dọn dữ liệu demo, dọn dữ liệu mồ côi,
+                      token thử API)

@@ -172,6 +172,21 @@ class CommunityViewModel : ViewModel() {
 
     fun replace(post: Post) = _state.update { s -> s.copy(posts = s.posts.map { if (it.id == post.id) post else it }) }
 
+    /** Bài vừa xoá ở màn chi tiết: bỏ khỏi bảng tin, không cần đọc lại. */
+    fun remove(postId: String) = _state.update { s -> s.copy(posts = s.posts.filterNot { it.id == postId }) }
+
+    /** Sửa chú thích bài của mình ngay trên bảng tin (menu ⋯ -> Sửa, A4); giữ nguyên ảnh. */
+    fun editCaption(postId: String, text: String, onError: (Int) -> Unit = {}) {
+        val post = _state.value.posts.firstOrNull { it.id == postId } ?: return
+        viewModelScope.launch {
+            try {
+                replace(AppGraph.posts.update(postId, text, post.images))
+            } catch (e: Exception) {
+                onError(ErrorMessages.of(e))
+            }
+        }
+    }
+
     /** Xoá bài của mình (sau hộp "Xoá bài?"). Xong bỏ khỏi danh sách; [onDone] null = thành công, khác = câu lỗi. */
     fun deletePost(postId: String, onDone: (Int?) -> Unit) {
         viewModelScope.launch {
@@ -222,7 +237,14 @@ class PostDetailViewModel : ViewModel() {
     private var id: String? = null
 
     fun load(postId: String, initial: Post?) {
-        if (id == postId && _state.value.post != null) return
+        // vào lại bài đã mở (ViewModel sống theo Activity): giữ bài đang hiện, đọc lại ngầm bài + bình luận
+        if (id == postId && _state.value.post != null) {
+            viewModelScope.launch {
+                runCatching { coroutineScope { val p = async { AppGraph.posts.get(postId) }; AppGraph.posts.comments(postId) to p.await() } }
+                    .onSuccess { (comments, post) -> _state.update { it.copy(post = post, comments = comments, loading = false) } }
+            }
+            return
+        }
         id = postId
         _state.value = PostDetailLoad(post = initial, loading = true)
         viewModelScope.launch {
@@ -417,6 +439,12 @@ class SearchViewModel : ViewModel() {
         }
     }
 
+    /** Mở Tìm kiếm từ Trang chủ: ô trống, bỏ kết quả lần trước (giữ chip "Gần đây"). Quay lại từ 1 kết quả thì không gọi. */
+    fun clear() {
+        job?.cancel()
+        _state.update { SearchLoad(recent = it.recent) }
+    }
+
     /** Đọc chip "Gần đây" (lỗi mạng thì giữ danh sách cũ). */
     fun loadRecent() {
         viewModelScope.launch {
@@ -515,6 +543,12 @@ class QrViewModel : ViewModel() {
 
     fun showError(res: Int) {
         _state.value = QrUiState(errorRes = res)
+    }
+
+    /** Vào màn: bỏ kết quả lần quét trước (ViewModel sống theo Activity). */
+    fun reset() {
+        target = null
+        _state.value = QrUiState()
     }
 
     fun momentDone() {

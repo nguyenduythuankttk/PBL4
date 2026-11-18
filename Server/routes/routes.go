@@ -26,6 +26,7 @@ func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Confi
 	registerTranslation(api, cfg)
 	registerUser(api, db, cfg, images)
 	registerFood(api, admin, db, images, foodReviews)
+	registerRecommend(api, db, cfg)
 	registerStore(api, admin, db, cfg, images, storeReviews)
 	registerMenu(api, admin, db)
 	registerReview(api, db, cfg, images, storeReviews, foodReviews)
