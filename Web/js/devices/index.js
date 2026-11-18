@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { Check, Copy, Cpu, LocateFixed, MapPin, Pencil, QrCode, Save } from 'lucide'
+import { Check, Copy, Cpu, KeyRound, LocateFixed, MapPin, Pencil, QrCode, Save } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import {
@@ -81,6 +81,7 @@ function draw(data, q) {
           ${mapLink(d.latitude, d.longitude, d.name)}
           ${d.owner_id === claims.sub && h`<button type="button" class="${btn('secondary', 'sm')}" data-share="${i}" aria-label="Chia sẻ ${d.name}">${icon(QrCode)}Chia sẻ</button>`}
           <button type="button" class="${btn('secondary', 'sm')}" data-edit="${i}" aria-label="Cập nhật ${d.name}">${icon(Pencil)}Cập nhật</button>
+          <button type="button" class="${btn('ghost', 'sm')}" data-rotate="${i}" aria-label="Tạo lại khoá kết nối của ${d.name}">${icon(KeyRound)}Tạo lại khoá</button>
         </div>
       </li>`,
     )}</ul>
@@ -89,6 +90,34 @@ function draw(data, q) {
   // server chỉ cho chủ thiết bị tạo QR chia sẻ (thiết bị do chính admin này đăng ký)
   list.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => shareDialog(data.items[Number(b.dataset.share)])))
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => deviceDialog(data.items[Number(b.dataset.edit)])))
+  list.querySelectorAll('[data-rotate]').forEach((b) => b.addEventListener('click', () => rotateDialog(data.items[Number(b.dataset.rotate)])))
+}
+
+/** Khoá bị lộ / quên: tạo khoá mới (POST /admin/devices/:id/rotate-key), khoá cũ hết hiệu lực ngay; khoá mới hiện 1 lần */
+function rotateDialog(device) {
+  const m = openModal({
+    title: 'Tạo lại khoá kết nối',
+    description: `${device.name} · #${device.device_id}`,
+    size: 'sm',
+    body: h`<div class="space-y-3 pb-2 text-sm text-muted">
+      <p>Khoá cũ <strong class="text-fg">hết hiệu lực ngay</strong>: máy đang chạy sẽ không gửi được ảnh cho tới khi nạp khoá mới vào firmware.</p>
+      <div data-error></div>
+    </div>`,
+    footer: h`<button type="button" class="${btn()}" data-close>Huỷ</button>
+      <button type="button" class="${btn('danger')}" data-confirm>${icon(KeyRound)}Tạo khoá mới</button>`,
+  })
+  const ok = m.footer.querySelector('[data-confirm]')
+  ok.addEventListener('click', async () => {
+    m.lock(true)
+    setBusy(ok, true)
+    try {
+      showKey(m, await api(`/admin/devices/${device.device_id}/rotate-key`, { method: 'POST' }), 'Đã tạo khoá mới')
+    } catch (err) {
+      render(m.body.querySelector('[data-error]'), alertBox(errorMessage(err), 'danger'))
+      m.lock(false)
+      setBusy(ok, false)
+    }
+  })
 }
 
 /** Thêm (device không có) hoặc cập nhật thiết bị; thêm xong hiện khoá kết nối đúng một lần */
@@ -180,14 +209,14 @@ function deviceDialog(device) {
   })
 }
 
-function showKey(m, created) {
+function showKey(m, created, title = 'Đã thêm thiết bị ESP') {
   m.lock(true) // phải bấm nút xác nhận đã lưu khoá mới đóng được
-  render(m.dialog.querySelector('[data-title]'), 'Đã thêm thiết bị ESP')
+  render(m.dialog.querySelector('[data-title]'), title)
   render(m.dialog.querySelector('[data-description]'), `${created.name} · #${created.device_id}`)
   render(
     m.body,
     h`<div class="space-y-4 pb-2">
-      ${alertBox('Lưu khoá kết nối trước khi đóng. Khoá chỉ hiển thị một lần và dùng để cấu hình ESP gửi ảnh.', 'success', 'Thiết bị đã được đăng ký')}
+      ${alertBox('Lưu khoá kết nối trước khi đóng. Khoá chỉ hiển thị một lần và dùng để cấu hình ESP gửi ảnh.', 'success', title === 'Đã thêm thiết bị ESP' ? 'Thiết bị đã được đăng ký' : 'Khoá cũ đã hết hiệu lực')}
       <div data-copy-error></div>
       ${field('device-key', 'device_key', 'Khoá kết nối (device key)', false, h`<input id="device-key" readonly class="input font-mono" value="${created.device_key}">`, 'Giữ khoá riêng tư; ESP gửi khoá trong header X-Device-Key.')}
       <div class="flex flex-wrap gap-2"><button type="button" class="${btn()}" data-copy>${icon(Copy)}Sao chép khoá</button>${mapLink(created.latitude, created.longitude, created.name)}</div>

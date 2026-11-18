@@ -137,7 +137,9 @@ function translateError(status, raw) {
 
 function toApiError(status, body) {
   const raw = typeof body?.error === 'string' ? body.error : typeof body === 'string' ? body : ''
-  return new ApiError(status, translateError(status, raw), raw)
+  const err = new ApiError(status, translateError(status, raw), raw)
+  err.body = body // trường đi kèm lỗi, vd /health 503 vẫn có trạng thái từng phần; nhập món sai: {index, label}
+  return err
 }
 
 /** Lấy thông điệp hiển thị được từ một lỗi bất kỳ */
