@@ -20,6 +20,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
 const maxDistanceM = 100 // phải đứng trong bán kính này quanh quán mới check-in được
@@ -81,7 +82,7 @@ func (h *Handler) Create(c *gin.Context) {
 	userID, _ := middleware.UserID(c) // RequireAuth đứng trước
 	var req Request
 	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, http.StatusBadRequest, err.Error())
+		httpx.BindError(c, err)
 		return
 	}
 	if req.Method == "qr" && (req.QRToken == nil || *req.QRToken == "") {
@@ -182,7 +183,7 @@ type nearbyItem struct {
 func (h *Handler) Nearby(c *gin.Context) {
 	var q NearbyQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		fail(c, http.StatusBadRequest, err.Error())
+		httpx.BindError(c, err)
 		return
 	}
 	var rows []struct {

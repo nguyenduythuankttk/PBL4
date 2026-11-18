@@ -13,7 +13,14 @@ import (
 )
 
 func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
-	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), aiclient.New(cfg.AIURL), cfg.AIMinConfidence)
+	ai := aiclient.New(cfg.AIURL)
+	if cfg.AITimeoutPredict > 0 { // test dựng Config tay thì giữ hạn mặc định của aiclient
+		ai.PredictTimeout = cfg.AITimeoutPredict
+	}
+	if cfg.AITimeoutFrames > 0 {
+		ai.FrameTimeout = cfg.AITimeoutFrames
+	}
+	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), ai, cfg.AIMinConfidence)
 	h := scan.NewHandler(svc, images)
 
 	// app: đăng nhập bằng JWT

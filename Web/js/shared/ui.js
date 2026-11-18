@@ -26,7 +26,8 @@ export const h = (strings, ...values) => raw(strings.reduce((out, s, i) => out +
 /** Đặt nội dung HTML cho phần tử (theo selector hoặc phần tử) */
 export function render(target, html) {
   const el = typeof target === 'string' ? document.querySelector(target) : target
-  el.innerHTML = String(html)
+  // mảng (vd danh sách .map(h``)) nối liền, String(mảng) sẽ chèn dấu phẩy giữa các phần tử
+  el.innerHTML = Array.isArray(html) ? html.join('') : String(html)
   return el
 }
 
@@ -59,12 +60,6 @@ const clockToMinutes = (v) => {
 }
 /** Quán mở qua đêm khi giờ đóng cửa sớm hơn giờ mở cửa (logic giống backend) */
 export const isOvernight = (open, close) => clockToMinutes(close) < clockToMinutes(open)
-
-export function initials(name) {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '?'
-  return (parts[0][0] + (parts.length > 1 ? parts.at(-1)[0] : '')).toUpperCase()
-}
 
 export const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
 
@@ -147,11 +142,11 @@ export const alertBox = (body, tone = 'info', title = '') => h`
     </div>
   </div>`
 
-export function avatar(name, url, cls = 'size-8 text-xs') {
-  return h`<span class="grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary-soft font-semibold text-primary-soft-fg ${cls}" aria-hidden="true">${
-    url ? h`<img src="${url}" alt="" class="size-full object-cover" referrerpolicy="no-referrer" data-fallback="${initials(name)}">` : initials(name)
-  }</span>`
-}
+const DEFAULT_AVATAR = '/san/illus_avatar_default.webp'
+
+/** Ảnh đại diện tròn; chưa có ảnh hoặc link hỏng thì tranh mặc định của app (illus_avatar_default), không dùng chữ cái như app */
+export const avatar = (url, cls = 'size-8 ring-1 ring-ink') =>
+  h`<img src="${url || DEFAULT_AVATAR}" alt="" class="shrink-0 rounded-full bg-paper object-cover ${cls}" referrerpolicy="no-referrer" data-avatar>`
 
 /** Ảnh từ URL ngoài, có ô thay thế khi URL hỏng hoặc chưa có ảnh */
 export function thumb(src, alt, cls = '') {
@@ -172,39 +167,59 @@ document.addEventListener(
     const img = e.target
     if (!(img instanceof HTMLImageElement)) return
     if (img.hasAttribute('data-thumb')) img.outerHTML = String(brokenThumb('Không tải được ảnh'))
-    else if (img.dataset.fallback !== undefined) img.replaceWith(img.dataset.fallback)
+    else if (img.hasAttribute('data-avatar') && !img.src.endsWith(DEFAULT_AVATAR)) img.src = DEFAULT_AVATAR
   },
   true,
 )
 
-// ================= trạng thái tải / trống / lỗi =================
+// ================= hình của app (Web/public/san, chép nguyên từ Mobile/app-v2/src/main/res/drawable-nodpi) =================
 
-/** Biểu tượng đặt trên "chiếc đĩa": hai vòng tròn đồng tâm nhạt, hợp với chủ đề món ăn */
-const plate = (content, cls) => h`
-  <div class="mb-5 grid size-20 place-items-center rounded-full bg-subtle/70 ring-1 ring-edge ${cls}">
-    <div class="grid size-13 place-items-center rounded-full bg-surface shadow-raised">${content}</div>
-  </div>`
+// 30 món của model AI: sticker food_<label>.webp
+const FOOD_STICKERS = new Set(
+  'banh_beo banh_bot_loc banh_can banh_canh banh_chung banh_cuon banh_duc banh_gio banh_khot banh_mi banh_pia banh_tet banh_trang_nuong banh_xeo bun_bo_hue bun_dau_mam_tom bun_mam bun_rieu bun_thit_nuong ca_kho_to canh_chua cao_lau chao_long com_tam goi_cuon hu_tieu mi_quang nem_chua pho xoi_xeo'.split(' '),
+)
+
+/** Sticker món trong khung tem (style.css .stamp); món ngoài 30 lớp (không có sticker) trả null để nơi gọi dùng ảnh chụp */
+export const foodStamp = (label, alt, cls = 'w-12') =>
+  FOOD_STICKERS.has(label)
+    ? h`<span class="stamp ${cls}"><img src="/san/food_${label}.webp" alt="${alt}" class="stamp-art" loading="lazy" decoding="async"><img src="/san/frame_stamp_v.webp" alt="" class="stamp-frame"></span>`
+    : null
+
+// minh hoạ trạng thái: không tìm thấy, danh sách trống, chưa có quán, mất kết nối server / AI
+const ART = {
+  search: ['illus_search_none', 'w-28'],
+  bowl: ['bowl_empty', 'w-32'],
+  plate: ['plate_empty', 'w-36'],
+  stall: ['illus_street_stall', 'w-40'],
+  store: ['illus_stamp_store', 'w-28'],
+  plug: ['illus_plug_unplugged', 'w-44'],
+}
+export const sanArt = (name, cls = ART[name][1]) => h`<img src="/san/${ART[name][0]}.webp" alt="" class="h-auto ${cls}" decoding="async">`
+
+// ================= trạng thái tải / trống / lỗi =================
 
 export const loadingBlock = (label = 'Đang tải dữ liệu…', cls = 'py-16') => h`
   <div class="flex flex-col items-center justify-center gap-3 text-sm text-muted ${cls}" role="status">
     ${icon(LoaderCircle, 'size-6 animate-spin')}<span>${label}</span>
   </div>`
 
-export const emptyState = ({ icon: ic, title, description = '', action = '', cls = '' }) => h`
-  <div class="flex flex-col items-center px-6 py-14 text-center ${cls}">
-    ${plate(icon(ic, 'size-6'), 'text-muted')}
-    <h3 class="text-lg font-bold text-fg">${title}</h3>
+/** art: tên hình trong ART (search: không tìm thấy, bowl / plate: danh sách trống, stall: chưa có quán) */
+export const emptyState = ({ art = 'plate', title, description = '', action = '', cls = '' }) => h`
+  <div class="flex flex-col items-center px-6 py-12 text-center ${cls}">
+    ${sanArt(art, `mb-4 ${ART[art][1]}`)}
+    <h3 class="text-2xl text-fg">${title}</h3>
     ${description && h`<p class="mt-2 max-w-md text-sm leading-relaxed text-muted">${description}</p>`}
     ${action && h`<div class="mt-5 flex flex-wrap justify-center gap-2">${action}</div>`}
   </div>`
 
-/** Hiện lỗi vào phần tử, kèm nút Thử lại gọi lại hàm tải */
+/** Hiện lỗi vào phần tử, kèm nút Thử lại gọi lại hàm tải. Không kết nối được (status 0) hoặc server lỗi (5xx): hình phích cắm rời */
 export function showError(el, err, retry, title = 'Không tải được dữ liệu') {
+  const unplugged = err?.status === 0 || err?.status >= 500
   render(
     el,
-    h`<div class="flex flex-col items-center px-6 py-14 text-center" role="alert">
-      ${plate(icon(OctagonAlert, 'size-6'), 'text-danger')}
-      <h3 class="text-lg font-bold text-fg">${title}</h3>
+    h`<div class="flex flex-col items-center px-6 py-12 text-center" role="alert">
+      ${unplugged ? sanArt('plug', `mb-4 ${ART.plug[1]}`) : icon(OctagonAlert, 'mb-4 size-8 text-danger')}
+      <h3 class="text-2xl text-fg">${title}</h3>
       <p class="mt-2 max-w-md text-sm leading-relaxed text-muted">${errorMessage(err)}</p>
       ${retry && h`<button type="button" class="${btn()} mt-5" data-retry>${icon(RotateCw)}Thử lại</button>`}
     </div>`,
@@ -306,12 +321,13 @@ export function toast(message, tone = 'success', action) {
   )
   const el = document.createElement('div')
   el.setAttribute('role', tone === 'danger' ? 'alert' : 'status')
-  el.className = `pointer-events-auto flex animate-toast-in items-start gap-3 rounded-tile px-4 py-3 text-sm font-medium shadow-float ring-1 ring-edge ${TONES[tone]}`
+  // màu nhạt của tone là màu trong suốt: lót nền giấy để thông báo nổi không lẫn vào nội dung bên dưới
+  el.className = 'pointer-events-auto animate-toast-in overflow-hidden rounded-tile border-2 border-ink bg-paper shadow-float'
   render(
     el,
-    h`${icon(ALERT_ICONS[tone], 'mt-0.5 size-4')}<p class="min-w-0 flex-1">${message}</p>
+    h`<div class="flex items-start gap-3 px-4 py-3 text-sm font-medium ${TONES[tone]}">${icon(ALERT_ICONS[tone], 'mt-0.5 size-4')}<p class="min-w-0 flex-1">${message}</p>
       ${action && h`<a href="${action.href}" class="${btn('secondary', 'sm', 'h-7 px-3')}">${action.label}</a>`}
-      <button type="button" class="-mr-1 rounded-full p-1 opacity-70 hover:opacity-100" aria-label="Đóng thông báo">${icon(X, 'size-3.5')}</button>`,
+      <button type="button" class="-mr-1 rounded-full p-1 opacity-70 hover:opacity-100" aria-label="Đóng thông báo">${icon(X, 'size-3.5')}</button></div>`,
   )
   el.querySelector('button').addEventListener('click', () => el.remove())
   toastHost.appendChild(el)
@@ -530,7 +546,7 @@ export function tagInput(container, { id, value = [], placeholder = '', onChange
   }
 }
 
-export const COVER_BADGE = h`<span class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[rgb(16_24_19/0.62)] px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">${icon(Star, 'size-3')} Ảnh bìa</span>`
+export const COVER_BADGE = h`<span class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] font-medium text-paper backdrop-blur-sm">${icon(Star, 'size-3')} Ảnh bìa</span>`
 
 /**
  * Chọn ảnh từ máy: tải ngay lên server (POST /uploads → R2), giữ lại link để gửi vào image_urls.
@@ -552,7 +568,7 @@ export function imageUploader(container, { id, value = [], max = 10, cover = tru
           (url, i) => h`<li class="relative overflow-hidden rounded-tile bg-surface shadow-raised ring-1 ring-edge">
             ${thumb(url, `Ảnh ${i + 1}`, 'aspect-[4/3]')}
             ${cover && i === 0 && COVER_BADGE}
-            <button type="button" data-remove="${i}" class="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-[rgb(16_24_19/0.62)] text-white backdrop-blur-sm hover:bg-[rgb(16_24_19/0.85)]" aria-label="Bỏ ảnh ${i + 1}">${icon(X)}</button>
+            <button type="button" data-remove="${i}" class="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-ink/70 text-paper backdrop-blur-sm hover:bg-ink/90" aria-label="Bỏ ảnh ${i + 1}">${icon(X)}</button>
           </li>`,
         )}</ul>`}
       </div>`,

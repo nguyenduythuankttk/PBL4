@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import { Check, Copy, Cpu, LocateFixed, MapPin, Pencil, QrCode, Save, Search } from 'lucide'
+import { Check, Copy, Cpu, LocateFixed, MapPin, Pencil, QrCode, Save } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import {
@@ -49,7 +49,7 @@ function draw(data, q) {
     render(
       list,
       emptyState({
-        icon: q ? Search : Cpu,
+        art: q ? 'search' : 'plate',
         title: q ? 'Không tìm thấy thiết bị' : 'Chưa có thiết bị ESP',
         description: q ? `Không có thiết bị phù hợp với “${q}”. Thử tên khác hoặc mã dạng #12.` : 'Thêm thiết bị đầu tiên và khai báo toạ độ để dễ dàng xác định vị trí.',
         action: q ? h`<button type="button" class="${btn()}" data-clear>Xoá từ khoá</button>` : h`<button type="button" class="${btn('primary')}" data-new>Thêm thiết bị</button>`,
@@ -228,11 +228,11 @@ function shareDialog(device) {
     render(m.body.querySelector('[data-error]'), '')
     try {
       const res = await api(`/devices/${device.device_id}/share`, { method: 'POST' })
-      const image = await QRCode.toDataURL(res.qr_content, { width: 320, margin: 2 })
+      const image = await QRCode.toDataURL(res.qr_content, { width: 320, margin: 2, color: { dark: '#141a1b', light: '#f3eee0' } })
       render(
         m.body.querySelector('[data-qr]'),
         h`<div class="flex flex-col items-center gap-3">
-          <img src="${image}" alt="Mã QR chia sẻ ${device.name}" class="size-64 rounded-2xl border border-line bg-white">
+          <img src="${image}" alt="Mã QR chia sẻ ${device.name}" class="size-64 rounded-tile border-2 border-ink">
           <p class="text-sm text-muted" aria-live="polite">Hết hạn lúc ${formatDateTime(res.expires_at)}</p>
         </div>`,
       )

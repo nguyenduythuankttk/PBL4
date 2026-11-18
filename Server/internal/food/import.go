@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin/binding"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 	"gorm.io/gorm"
 )
 
@@ -22,7 +23,7 @@ func (svc *Service) Import(items []ImportItem) (res *ImportResponse, bad *Import
 		it.Label = strings.TrimSpace(it.Label)
 		fail := func(msg string) *ImportError { return &ImportError{Index: i, Label: it.Label, Error: msg} }
 		if err := binding.Validator.ValidateStruct(it); err != nil {
-			return nil, fail(err.Error()), nil
+			return nil, fail(httpx.BindMessage(err)), nil
 		}
 		if seen[it.Label] {
 			return nil, fail("label already exists"), nil

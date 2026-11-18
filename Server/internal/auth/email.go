@@ -10,6 +10,7 @@ import (
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
 // Đổi email của tài khoản đang đăng nhập, 2 bước như đăng ký:
@@ -40,15 +41,11 @@ func (s *Service) SendEmailChangeOTP(userID uuid.UUID, email string) error {
 		return ErrEmailTaken
 	}
 	key := emailChangeKey(userID, email)
-	code, err := s.otps.issue(key, time.Now())
+	code, err := s.otps.issue(key, email, time.Now())
 	if err != nil {
 		return err
 	}
-	if err := sendOTPMail(s.mail, email, code); err != nil {
-		s.otps.drop(key) // gửi lỗi thì cho xin lại ngay
-		return err
-	}
-	return nil
+	return s.sendOTP(key, email, code)
 }
 
 func (s *Service) ChangeEmail(userID uuid.UUID, req *ChangeEmailRequest) (*user.Profile, error) {
@@ -83,7 +80,7 @@ func (h *Handler) SendEmailChangeOTP(c *gin.Context) {
 	}
 	var req SendOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.SendEmailChangeOTP(userID, req.Email); err != nil {
@@ -102,7 +99,7 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 	}
 	var req ChangeEmailRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	profile, err := h.svc.ChangeEmail(userID, &req)

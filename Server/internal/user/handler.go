@@ -1,6 +1,7 @@
 package user
 
 import (
+	"log"
 	"errors"
 	"net/http"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"gorm.io/gorm"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
 type Handler struct {
@@ -32,7 +34,8 @@ func respondError(c *gin.Context, err error) {
 	case errors.Is(err, ErrEmailNeedsOTP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		log.Printf("user: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}
 }
 
@@ -74,7 +77,7 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 

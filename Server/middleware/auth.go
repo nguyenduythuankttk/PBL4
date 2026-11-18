@@ -23,9 +23,9 @@ type Claims struct {
 
 func RequireAuth(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		tokenStr, err := extractBearer(c.GetHeader("Authorization"))
-		if err != nil {
-			abort(c, http.StatusUnauthorized, err.Error())
+		tokenStr, problem := extractBearer(c.GetHeader("Authorization"))
+		if problem != "" {
+			abort(c, http.StatusUnauthorized, problem)
 			return
 		}
 
@@ -96,15 +96,16 @@ func ParseToken(tokenStr, secret string) (*Claims, error) {
 	return claims, nil
 }
 
-func extractBearer(header string) (string, error) {
+// extractBearer trả token, hoặc câu lỗi cố định khi header sai
+func extractBearer(header string) (string, string) {
 	if header == "" {
-		return "", errors.New("missing Authorization header")
+		return "", "missing Authorization header"
 	}
 	parts := strings.SplitN(header, " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
-		return "", errors.New("Authorization header must be 'Bearer <token>'")
+		return "", "Authorization header must be 'Bearer <token>'"
 	}
-	return parts[1], nil
+	return parts[1], ""
 }
 
 func abort(c *gin.Context, status int, msg string) {
