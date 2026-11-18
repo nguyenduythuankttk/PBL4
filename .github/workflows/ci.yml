@@ -40,6 +40,7 @@ jobs:
       # số nhiều sai dạng (ten#one / ten#other), chuỗi kiosk có %1$s.
       # Thiếu en/ja, JA chưa duyệt chỉ là cảnh báo. Cách sửa: i18n/README.txt
       - run: python scripts/test_i18n_build.py
+      - run: python scripts/test_i18n_draft.py
       - run: python scripts/i18n_build.py --check
 
   ai:
