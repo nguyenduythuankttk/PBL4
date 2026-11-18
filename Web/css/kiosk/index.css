@@ -1,0 +1,168 @@
+@import '../shared/style.css';
+
+/*
+ * Màn kiosk lớn (N7): chiếu lên TV / máy chiếu 16:9. Mọi cỡ tính theo chiều cao màn (vh) để 1920×1080 và 1366×768
+ * cùng bố cục; phong cách SAN đầy đủ như app: nền giấy + vân rau thơm, header 3 khối 1:2:1, chữ viết tay, khung tem.
+ */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-paper) 88%, transparent), color-mix(in srgb, var(--color-paper) 88%, transparent)),
+    url('/san/pattern_herbs.webp') center / 42vh repeat,
+    var(--color-paper);
+  color: var(--color-ink);
+}
+
+.kiosk {
+  display: grid;
+  grid-template-rows: 11vh 1fr;
+  height: 100vh;
+}
+.kiosk-head {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  border-bottom: 0.4vh solid var(--color-ink);
+}
+.kiosk-main {
+  display: grid;
+  grid-template-columns: 40fr 60fr;
+  gap: 3vw;
+  padding: 4vh 3.5vw;
+  min-height: 0;
+}
+
+/* nút ngôn ngữ ở khối xanh rêu */
+.kiosk-lang {
+  min-height: 6vh;
+  min-width: 6vh;
+  padding: 0 1.6vh;
+  border: 0.35vh solid var(--color-paper);
+  border-radius: 999px;
+  color: var(--color-paper);
+  font-size: 2.6vh;
+  font-weight: 700;
+}
+.kiosk-lang[aria-pressed='true'] {
+  background: var(--color-sun);
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+/* ---------- Mochi ---------- */
+.mochi-screen {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  max-height: 100%;
+  border: 0.6vh solid var(--color-ink);
+  border-radius: 6vh;
+  background: var(--color-indigo);
+  box-shadow: 1.2vh 1.2vh 0 var(--color-ink);
+}
+.mochi-face {
+  width: 78%;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mochi-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mochi-blink 3.6s infinite;
+  }
+  .mochi-look {
+    animation: mochi-look 2.4s ease-in-out infinite;
+  }
+  .mochi-dot {
+    animation: mochi-dot 1.5s infinite;
+  }
+  .mochi-dot-1 {
+    animation-delay: 0.5s;
+  }
+  .mochi-dot-2 {
+    animation-delay: 1s;
+  }
+  .mochi-z {
+    animation: mochi-z 2s linear infinite;
+  }
+  .mochi-q {
+    animation: mochi-q 1.2s ease-in-out infinite;
+  }
+  .mochi-ngu .mochi-face {
+    animation: mochi-breathe 3s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
+  .mochi-vui .mochi-face {
+    animation: mochi-bounce 0.5s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
+  .mochi-khong .mochi-face {
+    animation: mochi-tilt 2s ease-in-out infinite;
+  }
+  .mochi-loi .mochi-face {
+    animation: mochi-shake 0.5s steps(8) infinite;
+  }
+}
+@keyframes mochi-blink {
+  0%, 84%, 100% { transform: scaleY(1); }
+  88% { transform: scaleY(0.5); }
+  92% { transform: scaleY(0.17); }
+  96% { transform: scaleY(0.5); }
+}
+@keyframes mochi-look {
+  0%, 100% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes mochi-dot {
+  0%, 33% { fill: var(--color-sun); r: 3.2; }
+  34%, 100% { fill: var(--color-paper); r: 2; }
+}
+@keyframes mochi-z {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-10px); opacity: 0.2; }
+}
+@keyframes mochi-q {
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(2px); }
+}
+@keyframes mochi-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.02, 0.96); }
+}
+@keyframes mochi-bounce {
+  0% { transform: scale(1.06, 0.9); }
+  50% { transform: scale(0.96, 1.06); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes mochi-tilt {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes mochi-shake {
+  0%, 50%, 100% { transform: translateX(0); }
+  12% { transform: translateX(2%); }
+  25% { transform: translateX(-2%); }
+  37% { transform: translateX(2%); }
+}
+
+/* ảnh khung chốt: dùng lại .stamp (style.css), ảnh thật phủ kín lòng khung thay vì sticker */
+.stamp.photo > .stamp-art {
+  object-fit: cover;
+}
+
+/* 5 chấm đếm khung (như ConfirmDots của app) */
+.dot {
+  width: 5vh;
+  height: 5vh;
+  border: 0.5vh solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-paper);
+  transition: background-color 0.2s;
+}
+.dot[data-on] {
+  background: var(--color-turmeric);
+}

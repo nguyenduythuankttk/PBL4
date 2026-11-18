@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
@@ -245,7 +246,12 @@ func (s *Sessions) DeviceLatest(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if _, err := s.devices.Get(id, userID); err != nil {
+	// admin xem được mọi máy quét (màn kiosk lớn trên web chiếu cho hội đồng, N7)
+	get := s.devices.Get
+	if role, _ := c.Get(middleware.ContextRole); role == "admin" {
+		get = s.devices.GetByAdmin
+	}
+	if _, err := get(id, userID); err != nil {
 		if errors.Is(err, device.ErrDeviceNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		} else {
@@ -262,8 +268,11 @@ func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
 	s.mu.Lock()
 	started, ok := s.starts[deviceID]
 	s.mu.Unlock()
+	// timeout_s, confirm_frames: màn kiosk vẽ đồng hồ đếm ngược và 5 chấm mà không ghi cứng con số
+	base := gin.H{"timeout_s": int(sessionTimeout / time.Second), "confirm_frames": s.confirmFrames, "streak": 0}
 	if !ok {
-		c.JSON(http.StatusOK, gin.H{"status": SessionIdle, "started_at": nil, "scan": nil})
+		base["status"], base["started_at"], base["scan"] = SessionIdle, nil, nil
+		c.JSON(http.StatusOK, base)
 		return
 	}
 	sc, err := s.h.svc.repo.FirstByDeviceBetween(deviceID, started, started.Add(sessionTimeout))
@@ -271,7 +280,12 @@ func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
 		respondError(c, err)
 		return
 	}
-	out := gin.H{"status": SessionScanning, "started_at": started, "scan": nil}
+	out := base
+	out["status"], out["started_at"], out["scan"] = SessionScanning, started, nil
+	// streak: số khung liên tiếp cùng món của lần quét này (khung gửi trước lúc bấm "Quét" không tính)
+	if v, ok := s.h.streaks.Load(deviceID); ok && !v.(frameStreak).at.Before(started) {
+		out["streak"] = v.(frameStreak).n
+	}
 	switch {
 	case sc != nil:
 		res, err := s.h.svc.response(sc)
