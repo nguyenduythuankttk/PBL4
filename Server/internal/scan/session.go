@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -172,7 +173,10 @@ func (s *Sessions) Frame(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil})
 		return
 	}
-	preds, err := s.h.svc.ai.Predict(c.Request.Context(), data)
+	// app chờ từng khung: hạn như khung camera (AI_TIMEOUT_FRAMES), không phải hạn ảnh chụp 1 lần
+	ctx, cancel := context.WithTimeout(c.Request.Context(), s.h.svc.ai.FrameTimeout)
+	preds, err := s.h.svc.ai.Predict(ctx, data)
+	cancel()
 	if err != nil {
 		log.Printf("scan session: goi AI loi: %v", err)
 		respondError(c, ErrAIUnavailable)

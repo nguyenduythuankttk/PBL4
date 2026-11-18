@@ -32,12 +32,18 @@ type FrameResult struct {
 type Client struct {
 	baseURL string
 	http    *http.Client
+	// Hết giờ thì trả lỗi, handler đổi thành 502 "AI service unavailable" (app đã có bản dịch).
+	// FrameTimeout dùng cho cả khung camera và khung phiên quét điện thoại (app chờ từng khung).
+	PredictTimeout time.Duration
+	FrameTimeout   time.Duration
 }
 
 func New(baseURL string) *Client {
 	return &Client{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		http:    &http.Client{Timeout: 30 * time.Second},
+		baseURL:        strings.TrimRight(baseURL, "/"),
+		http:           &http.Client{},
+		PredictTimeout: 15 * time.Second,
+		FrameTimeout:   5 * time.Second,
 	}
 }
 
@@ -45,6 +51,8 @@ func New(baseURL string) *Client {
 // Service AI trả về: {"predictions": [{"label": "pho_bo", "confidence": 0.92}, ...]}
 // Nhóm AI dùng format khác thì chỉ sửa hàm này.
 func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.PredictTimeout)
+	defer cancel()
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
 	part, err := w.CreateFormFile("file", "image")
@@ -85,6 +93,8 @@ func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error
 // Frame gửi 1 khung JPEG của camera deviceID sang AI: POST {baseURL}/frames/{deviceID}, body là ảnh thô.
 // AI giữ logic chốt nhiều khung riêng cho từng camera (AI/ai-service/decision.py); Go không đoán lại.
 func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.FrameTimeout)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/frames/%d", c.baseURL, deviceID), bytes.NewReader(jpeg))
 	if err != nil {
 		return nil, err
