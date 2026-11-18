@@ -5,6 +5,7 @@ import { Printer, Search } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { btn, h, icon, loadingBlock, render, showError, toast } from '../shared/ui.js'
+import { demoStoreButton } from './demo.js'
 
 initAdmin('qr')
 
@@ -20,6 +21,7 @@ let filter = ''
 render(actions, h`<button type="button" class="${btn('primary')}" data-print>${icon(Printer)}In thẻ đã chọn</button>`)
 const printBtn = actions.querySelector('[data-print]')
 printBtn.addEventListener('click', () => window.print())
+demoStoreButton(actions, (store) => selectOnly(store.store_id))
 
 async function loadStores() {
   render(storesEl, loadingBlock('Đang tải danh sách quán…'))
@@ -36,6 +38,14 @@ async function loadStores() {
   }
   drawPicker()
   drawCards()
+}
+
+/** chọn lại 1 quán (vd quán demo vừa tạo) rồi tải lại danh sách */
+async function selectOnly(storeId) {
+  selected.clear()
+  selected.add(storeId)
+  qrImages.delete(storeId)
+  await loadStores()
 }
 
 function syncUrl() {
