@@ -1,7 +1,7 @@
-import { Pencil, Soup, Trash2 } from 'lucide'
+import { Pencil, Trash2 } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
-import { badge, btn, confirmDialog, emptyState, h, icon, loadingBlock, pagination, parsePositiveInt, render, showError, thumb, toast } from '../shared/ui.js'
+import { badge, btn, confirmDialog, emptyState, foodStamp, h, icon, loadingBlock, pagination, parsePositiveInt, render, showError, thumb, toast } from '../shared/ui.js'
 
 initAdmin('foods')
 
@@ -56,7 +56,7 @@ async function load() {
     return render(
       list,
       emptyState({
-        icon: Soup,
+        art: q ? 'search' : 'bowl',
         title: q ? 'Không có món phù hợp' : 'Chưa có món nào',
         description: q ? `Không tìm thấy món khớp với “${q}”.` : 'Thêm món đầu tiên để bắt đầu quản lý.',
         action: !q && h`<a href="/foods/new.html" class="${btn('primary')}">Thêm món</a>`,
@@ -68,7 +68,7 @@ async function load() {
     list,
     h`<ul class="stagger divide-y divide-line">${data.items.map(
       (f, i) => h`<li class="flex flex-wrap items-center gap-3 p-4 sm:px-6">
-        ${thumb(f.images?.[0], f.name, 'size-16 shrink-0 rounded-2xl')}
+        ${foodStamp(f.label, f.name, 'w-14') ?? thumb(f.images?.[0], f.name, 'size-14 shrink-0 rounded-tile')}
         <div class="min-w-0 flex-1">
           <a href="/foods/detail.html?id=${f.food_id}" class="font-display text-base font-bold text-fg hover:underline">${f.name}</a>
           <p class="mt-0.5 text-xs break-words text-muted">#${f.food_id} · ${f.label}</p>

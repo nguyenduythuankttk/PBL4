@@ -1,4 +1,4 @@
-import { CircleCheck, LoaderCircle, MapPin, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide'
+import { CircleCheck, LoaderCircle, MapPin, Pencil, Plus, Trash2 } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { openBadge, openingHours } from './form.js'
@@ -40,7 +40,7 @@ let page = 1
 
 function drawHeader() {
   const title = store?.name ?? `Quán #${storeId}`
-  document.title = `Menu · ${title} · PBL4 Admin`
+  document.title = `Menu · ${title} · SAN Admin`
   render(
     '#header',
     pageHeader({
@@ -121,11 +121,11 @@ function drawList() {
   const list = document.getElementById('list')
 
   if (!items.length) {
-    render(list, emptyState({ icon: UtensilsCrossed, title: 'Menu đang trống', description: 'Thêm món (theo size và giá) để người dùng thấy được quán bán gì.', action: h`<button type="button" class="${btn('primary')}" data-create>${icon(Plus)}Thêm món vào menu</button>` }))
+    render(list, emptyState({ art: 'plate', title: 'Menu đang trống', description: 'Thêm món (theo size và giá) để người dùng thấy được quán bán gì.', action: h`<button type="button" class="${btn('primary')}" data-create>${icon(Plus)}Thêm món vào menu</button>` }))
     return list.querySelector('[data-create]').addEventListener('click', openCreate)
   }
   if (!filtered.length) {
-    render(list, emptyState({ icon: Search, title: 'Không có món phù hợp bộ lọc', action: h`<button type="button" class="${btn()}" data-clear>Xoá bộ lọc</button>` }))
+    render(list, emptyState({ art: 'search', title: 'Không có món phù hợp bộ lọc', action: h`<button type="button" class="${btn()}" data-clear>Xoá bộ lọc</button>` }))
     return list.querySelector('[data-clear]').addEventListener('click', () => {
       document.getElementById('search').value = ''
       sizeSel.value = 'all'

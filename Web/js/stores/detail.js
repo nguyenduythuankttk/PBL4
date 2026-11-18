@@ -2,13 +2,14 @@ import { ExternalLink, MapPin, Pencil, Star, Trash2, UtensilsCrossed } from 'luc
 import { api } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { openBadge, openingHours, storeForm } from './form.js'
-import { badge, btn, confirmDialog, h, icon, isOvernight, mapsUrl, parsePositiveInt, render, toast } from '../shared/ui.js'
+import { badge, btn, confirmDialog, h, icon, isOvernight, mapsUrl, parsePositiveInt, render, sanArt, toast } from '../shared/ui.js'
 import {
   cardSection,
   detailHero,
   detailHeroSkeleton,
   favoriteButton,
   flashCreated,
+  heroPhoto,
   imageGallery,
   infoItem,
   isEditing,
@@ -35,7 +36,7 @@ async function load() {
 }
 
 function draw(store) {
-  document.title = `${store.name} · PBL4 Admin`
+  document.title = `${store.name} · SAN Admin`
   const editing = isEditing()
 
   render(
@@ -43,13 +44,14 @@ function draw(store) {
     h`${detailHero({
       back,
       title: store.name,
-      image: { src: store.images?.[0], alt: `Ảnh bìa của ${store.name}` },
+      // quán chưa có ảnh: tranh tem quán của app
+      media: store.images?.[0] ? heroPhoto(store.images[0], `Ảnh bìa của ${store.name}`) : sanArt('store', 'mx-auto my-3 w-40 -rotate-2 sm:w-48'),
       meta: h`${badge(`#${store.store_id}`, 'neutral', 'bg-surface/70 tabular')}${openBadge(store)}`,
       lede: h`<p class="flex items-start gap-2">${icon(MapPin, 'mt-1 size-4 text-primary-soft-fg/80')}${store.address}</p>`,
       facts: [
         { label: 'Giờ mở cửa', value: openingHours(store), sub: isOvernight(store.open_time, store.close_time) ? 'Mở qua đêm' : '' },
         store.rating_count
-          ? { label: 'Đánh giá', value: h`<span class="inline-flex items-center gap-2">${icon(Star, 'size-[0.8em] fill-current text-warning')}${store.rating.toFixed(1)}</span>`, sub: `${store.rating_count.toLocaleString('vi-VN')} lượt đánh giá` }
+          ? { label: 'Đánh giá', value: h`<span class="inline-flex items-center gap-2">${icon(Star, 'size-[0.8em] fill-sun text-ink')}${store.rating.toFixed(1)}</span>`, sub: `${store.rating_count.toLocaleString('vi-VN')} lượt đánh giá` }
           : { label: 'Đánh giá', value: '—', sub: 'Chưa có đánh giá' },
       ],
       actions:

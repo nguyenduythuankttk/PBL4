@@ -2,13 +2,14 @@ import { Pencil, Trash2 } from 'lucide'
 import { api } from '../shared/api.js'
 import { foodForm } from './form.js'
 import { initAdmin } from '../shared/layout.js'
-import { badge, btn, confirmDialog, h, icon, parsePositiveInt, render, toast } from '../shared/ui.js'
+import { badge, btn, confirmDialog, foodStamp, h, icon, parsePositiveInt, render, toast } from '../shared/ui.js'
 import {
   cardSection,
   detailHero,
   detailHeroSkeleton,
   favoriteButton,
   flashCreated,
+  heroPhoto,
   imageGallery,
   infoItem,
   isEditing,
@@ -35,7 +36,7 @@ async function load() {
 }
 
 function draw(food) {
-  document.title = `${food.name} · PBL4 Admin`
+  document.title = `${food.name} · SAN Admin`
   const editing = isEditing()
   const keywords = food.search_key?.length ?? 0
   const imageCount = food.images?.length ?? 0
@@ -45,7 +46,8 @@ function draw(food) {
     h`${detailHero({
       back,
       title: food.name,
-      image: { src: food.images?.[0], alt: `Ảnh bìa của ${food.name}` },
+      // món trong 30 lớp: sticker vẽ tay trong khung tem như app (spec 1.7); món khác: ảnh bìa
+      media: foodStamp(food.label, food.name, 'mx-auto my-3 w-44 sm:w-52') ?? (food.images?.[0] && heroPhoto(food.images[0], `Ảnh bìa của ${food.name}`)),
       meta: h`${badge(`#${food.food_id}`, 'neutral', 'bg-surface/70 tabular')}${badge(food.label, 'primary', 'bg-surface/70 font-mono')}`,
       lede: food.description?.trim() && h`<p class="line-clamp-3 whitespace-pre-line">${food.description}</p>`,
       facts: [
