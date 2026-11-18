@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.community
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
@@ -51,7 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +92,7 @@ enum class Reaction(val api: String, val label: Int) {
     }
 }
 
+/** API chưa trả mã ngôn ngữ nội dung; chú thích và bình luận hiện được coi là nguồn tiếng Việt. */
 @Immutable
 data class FeedPost(
     val id: String,
@@ -303,7 +305,7 @@ private fun PostCard(post: FeedPost, onReact: (Reaction) -> Unit, modifier: Modi
                 }
             }
             post.caption?.let {
-                Text(it, style = BumpTheme.typography.body.copy(fontStyle = FontStyle.Italic), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(translatedText(it), style = BumpTheme.typography.body.copy(fontStyle = FontStyle.Italic), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             // 3 hình cảm xúc 0,13W, căn giữa, cách nhau 0,08W, không nền tròn; KHÔNG có số bình luận (mockup không có)
             // hộp bấm rộng 1,25 × hình -> trừ phần thừa 0,25 × 0,13W để khe giữa 2 HÌNH đúng 0,08W
@@ -350,16 +352,17 @@ private fun ReactionButton(reaction: Reaction, post: FeedPost, onReact: (Reactio
 @Composable
 private fun CommentBubble(comment: CommentItem, w: Dp, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
+    val text = translatedText(comment.text)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Avatar(comment.author, w * 0.11f, image = comment.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
         Box(
             Modifier
                 .clip(RoundedCornerShape(50))
                 .background(c.paper)
-                .semantics(mergeDescendants = true) { contentDescription = comment.author + ": " + comment.text }
+                .semantics(mergeDescendants = true) { contentDescription = comment.author + ": " + text }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text(comment.text, style = scaled(BumpScale.sp(0.055f, 18f, 22f), FontWeight.SemiBold), color = c.ink)
+            Text(text, style = scaled(BumpScale.sp(0.055f, 18f, 22f), FontWeight.SemiBold), color = c.ink)
         }
     }
 }

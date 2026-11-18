@@ -30,7 +30,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
@@ -138,7 +139,7 @@ fun ScanScreen(
                         }
                         state.topLabel?.let { label ->
                             ResultTag(
-                                stringResource(R.string.scan_label, label, percentOf(state.topConfidence)),
+                                stringResource(R.string.scan_label, translatedText(label), percentOf(state.topConfidence)),
                                 Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(top = frame * 0.1f),

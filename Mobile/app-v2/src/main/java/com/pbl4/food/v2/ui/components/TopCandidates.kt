@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +46,8 @@ fun TopCandidates(candidates: List<Candidate>, modifier: Modifier = Modifier, ba
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         candidates.forEach { item ->
-            val description = stringResource(R.string.cd_candidate, item.name, percentOf(item.confidence))
+            val name = translatedText(item.name)
+            val description = stringResource(R.string.cd_candidate, name, percentOf(item.confidence))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -54,7 +56,7 @@ fun TopCandidates(candidates: List<Candidate>, modifier: Modifier = Modifier, ba
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    item.name,
+                    name,
                     style = BumpTheme.typography.body,
                     color = c.ink,
                     maxLines = 1,

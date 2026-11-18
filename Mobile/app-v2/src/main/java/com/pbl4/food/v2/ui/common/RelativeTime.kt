@@ -1,7 +1,7 @@
 package com.pbl4.food.v2.ui.common
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import com.pbl4.food.v2.R
 
 /** Khoảng thời gian đã qua, chia theo cách người Việt hay nói: vừa xong / x phút / x giờ / hôm qua / x ngày. */

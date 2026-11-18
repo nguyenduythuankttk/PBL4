@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.components.BumpScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -51,7 +51,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.AppLanguage
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
@@ -85,7 +86,7 @@ import kotlin.random.Random
 
 /**
  * Trang 13 — Màn chào (mockup bump-dot-D.png, khung trái): nền ảnh graffiti; 2 tờ giấy kem chồng lệch; logo S
- * 0,62 bề ngang thẻ; chữ BUMP graffiti là ảnh; 3 nút ngôn ngữ, ngôn ngữ đang
+ * 0,62 bề ngang thẻ; chữ BUMP graffiti là ảnh; nút theo máy và 3 ngôn ngữ, lựa chọn đang
  * dùng nền vàng nghệ. Bấm 1 ngôn ngữ = chọn + đi tiếp. Chỉ hiện lần đầu mở app (người dùng chốt 13/11).
  */
 @Composable
@@ -96,7 +97,9 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
         modifier
             .fillMaxSize()
             .background(c.indigo),
-        contentAlignment = Alignment.Center,
+        // mockup: thẻ ở 0,22H–0,90H, tâm thấp hơn giữa màn. Lệch theo phần trống còn lại (không cộng offset cố định),
+        // nên máy thấp 16:9 thẻ tự về giữa và không lọt xuống dưới thanh điều hướng.
+        contentAlignment = BiasAlignment(0f, 0.5f),
     ) {
         val w = maxWidth
         // nền asset-bg-graffiti.png (đã bỏ 6% dưới có dấu ✦), phủ kín màn
@@ -105,8 +108,8 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
         val cardW = w * 0.74f
-        // mockup: thẻ ở 0,22H–0,90H -> tâm thẻ thấp hơn giữa màn 0,06H
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.systemBarsPadding().offset(y = maxHeight * 0.06f)) {
+        // systemBarsPadding: thẻ (cuộn được khi vẫn dài) không bao giờ cao quá vùng giữa hai thanh hệ thống
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.systemBarsPadding()) {
             // tờ giấy phía sau, nghiêng
             Box(
                 Modifier
@@ -128,12 +131,13 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(w * 0.03f),
             ) {
-                BumpLogo(w * 0.46f)
+                BumpLogo(w * 0.36f)
                 // chữ graffiti SAN: ảnh wordmark_bump cắt từ asset-huy-hieu-SAN.png (spec 1.17, tên file giữ nguyên)
                 androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(R.drawable.wordmark_bump), contentDescription = stringResource(R.string.app_name), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, 
                     modifier = Modifier.width(w * 0.56f).rotate(-4f),
                 )
+                LanguageOption(R.string.lang_system, AppLanguage.SYSTEM, currentLang, w, onChoose)
                 LanguageOption(R.string.lang_vi, "vi", currentLang, w, onChoose)
                 LanguageOption(R.string.lang_en, "en", currentLang, w, onChoose)
                 LanguageOption(R.string.lang_ja, "ja", currentLang, w, onChoose)
@@ -146,8 +150,8 @@ fun WelcomeScreen(currentLang: String, onChoose: (String) -> Unit, modifier: Mod
 private fun LanguageOption(label: Int, code: String, current: String, w: Dp, onChoose: (String) -> Unit) {
     val text = stringResource(label)
     val height = Modifier.fillMaxWidth().height(w * 0.15f)
-    if (code == current) BumpButton(text, { onChoose(code) }, height)
-    else BumpOutlineButton(text, { onChoose(code) }, height, weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold)
+    if (code == current) BumpButton(text, { onChoose(code) }, height, textSize = 22.sp)
+    else BumpOutlineButton(text, { onChoose(code) }, height, weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold, textSize = 22.sp)
 }
 
 /** Lòng phong bì (SUA-LAN-2 mục 3). */
@@ -157,7 +161,7 @@ internal val MailCream = androidx.compose.ui.graphics.Color(0xFFEFE6CF)
 
 /**
  * Trang 18 — Đăng ký (mockup bump-dot-E.png, khung phải): header ← "Đăng ký"; logo S 0,4W; 3 ô Tên / Email / Mật khẩu;
- * nút "Đăng ký" vàng nghệ; nút Google (chưa chạy, người dùng chốt 13/11); "Đăng nhập" gạch chân.
+ * nút "Đăng ký" vàng nghệ; nút Google (mở trình duyệt, MoreRoutes.openGoogleLogin); "Đăng nhập" gạch chân.
  * Bấm "Đăng ký" = gửi mã tới email rồi sang Trang 19.
  */
 @Composable

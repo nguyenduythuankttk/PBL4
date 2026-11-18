@@ -18,7 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -75,7 +75,7 @@ class LoginViewModel : ViewModel() {
 
 /**
  * Trang 14 — Đăng nhập (mockup bump-dot-D.png, khung giữa; POST /auth/login): header ← "Đăng nhập"; logo S 0,5W;
- * ô Email, ô Mật khẩu (icon khóa vàng nghệ); nút "Đăng nhập" vàng nghệ; nút "Google" (chưa chạy, người dùng chốt 13/11);
+ * ô Email, ô Mật khẩu (icon khóa vàng nghệ); nút "Đăng nhập" vàng nghệ; nút "Google" (mở trình duyệt, MoreRoutes.openGoogleLogin);
  * "Đăng ký" gạch chân. Địa chỉ máy chủ (API_URL lúc build) hiện ở Cài đặt, chỉ bản debug (SUA-TRANG-10-17).
  * [serverUrl] giữ trong tham số để không đổi chỗ gọi.
  */

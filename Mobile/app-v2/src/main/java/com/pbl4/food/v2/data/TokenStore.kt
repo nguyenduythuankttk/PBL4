@@ -38,6 +38,11 @@ class TokenStore(context: Context) {
         prefs.edit().clear().apply()
     }
 
+    /** PKCE verifier của lần đăng nhập Google đang mở trong trình duyệt (dùng 1 lần, app có thể bị tắt trong lúc đó). */
+    var oauthVerifier: String?
+        get() = prefs.getString(KEY_OAUTH_VERIFIER, null)
+        set(value) = prefs.edit().putString(KEY_OAUTH_VERIFIER, value).apply()
+
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
@@ -72,5 +77,6 @@ class TokenStore(context: Context) {
         const val IV_SIZE = 12
         const val KEY_ACCESS = "access"
         const val KEY_REFRESH = "refresh"
+        const val KEY_OAUTH_VERIFIER = "oauth_verifier"
     }
 }

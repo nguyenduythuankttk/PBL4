@@ -6,6 +6,7 @@
     <application android:usesCleartextTraffic="true">
         <activity
             android:name=".debug.DebugScreensActivity"
+            android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:label="SAN debug"
             android:screenOrientation="portrait">

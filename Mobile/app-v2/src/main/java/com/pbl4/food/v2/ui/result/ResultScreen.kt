@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.result
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,7 +150,7 @@ fun ResultScreen(
                     ) {
                         val gap = Modifier.padding(vertical = d.blockGap / 2)
                         Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.blockGap)) {
-                            FoodName(best.name, Modifier.weight(1f, fill = false))
+                            FoodName(translatedText(best.name), Modifier.weight(1f, fill = false))
                             PercentStamp(
                                 text = stringResource(R.string.percent_value, percent),
                                 contentDescription = stringResource(R.string.cd_confidence, percent),

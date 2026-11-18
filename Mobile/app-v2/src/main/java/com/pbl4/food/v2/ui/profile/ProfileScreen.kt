@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.profile
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.ChevronRight
@@ -54,7 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -362,7 +363,7 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
             // 5 × 0,17W + 4 khe 0,03W = 0,97W: rộng hơn lề trang nên tràn đều 2 bên (SUA-LAN-2 mục 4)
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.requiredWidth(w * 0.97f)) {
                 chunk.forEach { dish ->
-                    val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, dish.name)
+                    val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name))
                     Box(
                         Modifier
                             .size(w * 0.17f)
@@ -412,7 +413,7 @@ private fun PostcardView(card: Postcard, width: Dp, modifier: Modifier) {
         ) { FoodSticker("", size = width * 0.22f, food = card.foodLabel ?: card.storeName) } // lòng ô tem rộng 0,235 bề ngang thiệp
         androidx.compose.foundation.Image(painterResource(R.drawable.frame_postcard), contentDescription = null, modifier = Modifier.fillMaxSize())
         Text(
-            card.note,
+            translatedText(card.note),
             style = TextStyle(fontFamily = BumpFonts.Hand, fontSize = BumpScale.sp(0.05f, 16f, 20f), lineHeight = BumpScale.sp(0.06f, 19f, 24f)),
             color = c.ink,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = width * 0.05f, top = height * 0.15f).width(width * 0.4f),
@@ -427,7 +428,7 @@ private fun ScansList(scans: List<ScanItem>, w: Dp, onScan: (ScanItem) -> Unit) 
     if (scans.isEmpty()) { EmptyLine(stringResource(R.string.profile_scans_empty), BumpIcons.Camera); return }
     Column {
         scans.forEachIndexed { i, scan ->
-            val name = if (scan.recognized) scan.foodName else stringResource(R.string.profile_scan_unknown)
+            val name = if (scan.recognized) translatedText(scan.foodName) else stringResource(R.string.profile_scan_unknown)
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { onScan(scan) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -523,7 +524,7 @@ private fun SavedGrid(saved: List<SavedItem>, w: Dp, onFood: (Long) -> Unit, onS
                             Column(Modifier.fillMaxSize().background(c.paper), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                                 if (item.isStore) StallPicture(Modifier.size(cell * 0.62f), item.stallVariant)
                                 else FoodSticker("", size = cell * 0.62f, food = item.name)
-                                Text(item.name, style = scaled(BumpScale.sp(0.05f, 15f, 20f), FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                Text(if (item.isStore) item.name else translatedText(item.name), style = scaled(BumpScale.sp(0.05f, 15f, 20f), FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                             }
                         }
                         ColorIcon(BumpIcons.Bookmark, w * 0.075f, Modifier.align(Alignment.TopEnd).offset(x = -(w * 0.02f), y = -(w * 0.01f)), fill = c.brick)

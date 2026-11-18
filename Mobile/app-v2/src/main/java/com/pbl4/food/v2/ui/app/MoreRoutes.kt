@@ -8,7 +8,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,7 +31,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,6 +41,8 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.AppGraph
 import com.pbl4.food.v2.data.AppLanguage
+import com.pbl4.food.v2.ui.i18n.languageSelection
+import com.pbl4.food.v2.ui.i18n.localizedToast
 import com.pbl4.food.v2.data.FoodRegions
 import com.pbl4.food.v2.ui.auth.OtpScreen
 import com.pbl4.food.v2.ui.auth.RegisterScreen
@@ -82,7 +83,13 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 /** Báo ngắn bằng Toast (chưa có mockup thanh thông báo): tính năng chưa có, lỗi phụ. */
-internal fun toast(context: Context, res: Int) = Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
+internal fun toast(context: Context, res: Int) = localizedToast(context, res)
+
+/** Mở trang đăng nhập Google trong trình duyệt; xong server đưa về pbl4food://oauth (MainActivity.handleOAuth). */
+private fun openGoogleLogin(context: Context) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(AppGraph.auth.oauthUrl("google")))) }
+        .onFailure { toast(context, R.string.common_not_supported) }
+}
 
 // ======================= chưa đăng nhập: Trang 13 -> 14 <-> 18 -> 19 =======================
 
@@ -96,11 +103,10 @@ fun SignedOutRoot() {
     var showWelcome by rememberSaveable { mutableStateOf(!AppGraph.settings.welcomeDone) }
     var screen by rememberSaveable { mutableStateOf("login") }
     if (showWelcome) {
-        WelcomeScreen(AppLanguage.current(context), onChoose = { code ->
+        WelcomeScreen(languageSelection(), onChoose = { code ->
             AppGraph.settings.welcomeDone = true
             showWelcome = false
-            // Android 13+: app tự vẽ lại bằng ngôn ngữ mới; máy cũ mở Cài đặt ngôn ngữ hệ thống
-            if (code != AppLanguage.current(context) && !AppLanguage.set(context, code)) toast(context, R.string.settings_language_system)
+            AppLanguage.set(context, code)
         })
         return
     }
@@ -121,7 +127,7 @@ fun SignedOutRoot() {
                     state.busy, state.errorRes,
                     onBack = { screen = "login" },
                     onRegister = vm::start,
-                    onGoogle = { toast(context, R.string.common_not_supported) },
+                    onGoogle = { openGoogleLogin(context) },
                     onLogin = { screen = "login" },
                 )
             }
@@ -133,7 +139,7 @@ fun SignedOutRoot() {
                 state, AppGraph.apiUrl, vm::login,
                 onBack = { showWelcome = true },
                 onRegister = { screen = "register" },
-                onGoogle = { toast(context, R.string.common_not_supported) }, // Cần backend: deep link OAuth cho app
+                onGoogle = { openGoogleLogin(context) },
             )
         }
     }
@@ -356,7 +362,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
         return
     }
 
-    val language = AppLanguage.current(context)
+    val language = languageSelection()
     SettingsScreen(
         SettingsUiState(
             language = language,
@@ -375,7 +381,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
     when (dialog) {
         "language" -> LanguageDialog(language, onPick = { code ->
             dialog = null
-            if (code != language && !AppLanguage.set(context, code)) toast(context, R.string.settings_language_system)
+            AppLanguage.set(context, code)
         }, onDismiss = { dialog = null })
         "rotate" -> RotateKeyDialog(onConfirm = { dialog = null; vm.rotateKey() }, onDismiss = { dialog = null })
         "email" -> NewEmailDialog(email.busy, email.errorRes, onSend = { emailVm.start(it) }, onDismiss = { dialog = null })

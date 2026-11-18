@@ -45,7 +45,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpHeader
 import com.pbl4.food.v2.ui.components.BumpIcons
@@ -157,7 +158,7 @@ fun NearbyStoresScreen(
                     )
                     state.foodName?.let { food ->
                         Text(
-                            stringResource(R.string.stores_for_food, food),
+                            stringResource(R.string.stores_for_food, translatedText(food)),
                             style = BumpTheme.typography.label,
                             color = c.paper,
                             maxLines = 1,

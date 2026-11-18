@@ -74,6 +74,17 @@ type MongoConfig struct {
 	DB  string
 }
 
+// Keys stay on the server. Empty LibreURL uses MyMemory's public API.
+type TranslationConfig struct {
+	GoogleKey     string
+	AzureKey      string
+	AzureRegion   string
+	AzureEndpoint string
+	LibreURL      string
+	LibreKey      string
+	MyMemoryEmail string
+}
+
 type Config struct{
 	Port string
 	Admin AdminSeed
@@ -92,6 +103,7 @@ type Config struct{
 	// Phải cùng con số với CONFIRM_FRAMES trong AI/ai-service/config.py.
 	AIConfirmFrames int
 	SMTP SMTPConfig
+	Translation TranslationConfig
 }
 func getENV(key,defaultValue string) string{
 	value  := os.Getenv(key)
@@ -211,6 +223,15 @@ func Load() *Config{
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
 		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),
+		Translation: TranslationConfig{
+			GoogleKey:     getENV("TRANSLATION_GOOGLE_API_KEY", ""),
+			AzureKey:      getENV("TRANSLATION_AZURE_KEY", ""),
+			AzureRegion:   getENV("TRANSLATION_AZURE_REGION", ""),
+			AzureEndpoint: getENV("TRANSLATION_AZURE_ENDPOINT", ""),
+			LibreURL:      strings.TrimRight(getENV("TRANSLATION_LIBRE_URL", ""), "/"),
+			LibreKey:      getENV("TRANSLATION_LIBRE_API_KEY", ""),
+			MyMemoryEmail: getENV("TRANSLATION_MYMEMORY_EMAIL", ""),
+		},
 		SMTP: SMTPConfig{
 			Host:     getENV("SMTP_HOST", ""),
 			Port:     getENV("SMTP_PORT", "587"),

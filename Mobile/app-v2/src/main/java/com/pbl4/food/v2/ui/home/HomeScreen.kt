@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.home
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
@@ -39,7 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -232,7 +233,7 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
             Pin(
                 size = pinSize,
                 onClick = { onPin(pin) },
-                description = pin.foodName,
+                description = translatedText(pin.foodName),
                 modifier = Modifier.offset(x = mapW * pin.x - pinSize / 2, y = mapH * pin.y - pinSize),
             ) { hole -> FoodSticker(contentDescription = "", size = hole, food = pin.foodName) }
         }

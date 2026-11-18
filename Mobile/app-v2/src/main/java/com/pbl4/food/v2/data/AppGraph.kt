@@ -8,6 +8,8 @@ import com.pbl4.food.v2.BuildConfig
  * Chưa dùng thư viện tiêm phụ thuộc: app nhỏ, ViewModel lấy thẳng từ đây.
  */
 object AppGraph {
+    lateinit var translations: TranslationRepository
+        private set
     lateinit var auth: AuthRepository
         private set
     lateinit var scans: ScanRepository
@@ -46,6 +48,8 @@ object AppGraph {
     fun init(context: Context) {
         if (::auth.isInitialized) return
         val http = HttpClient(apiUrl)
+        AppLanguage.init(context)
+        translations = TranslationRepository(context, http)
         auth = AuthRepository(http, TokenStore(context.applicationContext))
         scans = ScanRepository(auth)
         foods = FoodRepository(http)

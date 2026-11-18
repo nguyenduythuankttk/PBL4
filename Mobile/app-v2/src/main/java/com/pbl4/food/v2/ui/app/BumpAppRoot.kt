@@ -27,12 +27,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.data.AppLanguage
+import com.pbl4.food.v2.ui.i18n.currentAppLanguage
 import com.pbl4.food.v2.data.LocationReader
 import com.pbl4.food.v2.data.Store
 import com.pbl4.food.v2.data.Scan
@@ -311,7 +313,9 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
     val vm: FoodDetailViewModel = viewModel(key = "food-$foodId")
     LaunchedEffect(foodId) { vm.load(foodId) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var lang by rememberSaveable { mutableStateOf(ContentLang.VI) }
+    val context = LocalContext.current
+    val language = currentAppLanguage()
+    val lang = ContentLang.entries.firstOrNull { it.code == java.util.Locale.forLanguageTag(language).language }
     val title = stringResource(R.string.detail_title)
     val food = state.food
     when {
@@ -319,7 +323,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             FoodDetailUiState(
                 foodId = food.id,
                 name = food.name,
-                lang = ContentLang.VI, // API chưa có bản dịch: luôn trả tiếng Việt
+                lang = ContentLang.VI, // Ngôn ngữ nguồn; màn hình dịch nội dung khi hiển thị.
                 description = food.description,
                 ingredients = emptyList(), // Cần backend: thành phần
                 allergens = emptyList(), // Cần backend: dị ứng -> dải "Chưa có thông tin dị ứng"
@@ -328,7 +332,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             ),
             onBack = onBack,
             onToggleSave = vm::toggleSave,
-            onSelectLang = { lang = it },
+            onSelectLang = { AppLanguage.set(context, it.code) },
             onFindStores = { onFindStores(food.id, food.name) },
             onSelectTab = onTab,
         )

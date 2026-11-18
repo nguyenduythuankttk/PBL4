@@ -11,6 +11,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 /**
  * Đăng nhập email + mật khẩu (POST /auth/login), lưu token mã hóa, tự gia hạn (POST /auth/refresh) khi gặp 401.
@@ -35,6 +37,27 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
         val res = http.call("POST", "/auth/login", JSONObject().put("email", email.trim()).put("password", password))
         save(res as JSONObject)
     }
+
+    /**
+     * Đăng nhập Google (PKCE, server internal/auth/mobile.go): mở URL này trong trình duyệt; server đưa về
+     * `pbl4food://oauth?code=…`, MainActivity gọi [finishOAuth]. Verifier lưu máy tới lúc đổi code.
+     */
+    fun oauthUrl(provider: String): String {
+        val verifier = b64url(ByteArray(32).also(SecureRandom()::nextBytes))
+        store.oauthVerifier = verifier
+        val challenge = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+        return "${AppGraph.apiUrl}/api/v1/auth/oauth/$provider/login?app_challenge=$challenge"
+    }
+
+    /** Đổi code từ deep link + verifier lấy token (POST /auth/oauth/exchange), như đăng nhập thường. */
+    suspend fun finishOAuth(code: String) {
+        val verifier = store.oauthVerifier ?: throw ApiException(401, "invalid or expired code")
+        store.oauthVerifier = null
+        save(http.call("POST", "/auth/oauth/exchange", JSONObject().put("code", code).put("code_verifier", verifier)) as JSONObject)
+    }
+
+    private fun b64url(bytes: ByteArray): String =
+        android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
 
     /**
      * Mã người dùng đang đăng nhập: trường "sub" trong access token (JWT). GET /users/me không trả mã này mà

@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.result
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +86,7 @@ fun WrongDishDialog(
                     Radio(g.foodId == selected, w * 0.07f)
                     FoodSticker(contentDescription = g.name, size = w * 0.15f)
                     Text(
-                        g.name, style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.Normal), color = c.ink,
+                        translatedText(g.name), style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.Normal), color = c.ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }

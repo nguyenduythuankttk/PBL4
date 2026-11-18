@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.components
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,8 +88,9 @@ private val BowlFoods = setOf(
 )
 
 /**
- * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo
- * [contentDescription]. [untried] = sticker khóa: bát / đĩa trống nét chì (bowl_empty / plate_empty, lượt C), không lộ món.
+ * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo [contentDescription].
+ * [contentDescription] là tên nguồn tiếng Việt, được dịch tại đây; không truyền câu đã dịch/định dạng vào tham số này.
+ * [untried] = sticker khóa: bát / đĩa trống nét chì (bowl_empty / plate_empty, lượt C), không lộ món.
  * Món ngoài 30 lớp: icon tô vẽ tay trong nền tròn kem (không vẽ món bằng code, quy tắc 0A).
  */
 @Composable
@@ -101,6 +103,8 @@ fun FoodSticker(
     food: String? = null,
 ) {
     val c = BumpTheme.colors
+    // Keep the original name for asset lookup; only the spoken label is translated.
+    val label = translatedText(contentDescription)
     val key = food ?: contentDescription
     val res = foodStickerRes(key)
     val filter = if (untried) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
@@ -108,7 +112,7 @@ fun FoodSticker(
         modifier
             .size(size)
             .alpha(if (untried && res == null) 0.25f else 1f)
-            .semantics { this.contentDescription = contentDescription },
+            .semantics { this.contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         when {
