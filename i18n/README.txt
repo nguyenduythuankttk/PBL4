@@ -60,3 +60,14 @@ BẢN DỊCH VI / EN / JA — MỘT NGUỒN CHO APP, WEB, KIOSK
      bằng bản dịch; thêm file strings_allergens.xml. Từ đó thêm / sửa chuỗi app trong ui.tsv, không sửa XML.
      Trước khi áp, --check chỉ cảnh báo nếu values/ lệch ui.tsv (app thêm chuỗi mà chưa đưa vào đây).
    - Máy B: server đa ngôn ngữ, web admin, kiosk dùng các file sinh ra ở trên.
+
+6. BẢN NHÁP DỊCH MÁY (chỉ để duyệt, không bao giờ vào app / web / kiosk trực tiếp)
+   export TRANSLATION_GOOGLE_API_KEY=...       khoá Google Cloud Translation (giữ bí mật, không dán vào chat)
+   python3 scripts/i18n_draft.py               dịch ô en / ja đang trống từ vi, mặc định tối đa 20000 ký tự / lần
+   Kết quả: i18n/_nhap/may-dich-<ngày>-ui.tsv và -foods.tsv (cùng cột file gốc + cột nguon). Thư mục _nhap/ không
+   commit. Claude chat dùng file nháp khi duyệt en, người dùng khi duyệt ja; ô đã duyệt mới chép sang ui.tsv / foods.tsv.
+   - Không đụng ô đã có chữ, không ghi vào ui.tsv / foods.tsv.
+   - KHÔNG dịch máy foods_meta.tsv: miền, chay, MÃ DỊ ỨNG (dịch sai thì du khách dị ứng ăn nhầm).
+   - Ký hiệu giữ chỗ (%1$s, %d…) bị mất / thừa sau khi dịch thì ô đó bị bỏ, script in lý do.
+   - Chưa có khoá: script chỉ in số ký tự sẽ gửi rồi dừng. Thêm --mymemory để dùng MyMemory miễn phí (kém hơn).
+   - python3 scripts/test_i18n_draft.py: tự kiểm với server giả (CI chạy), không gọi mạng thật.

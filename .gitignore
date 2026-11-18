@@ -12,6 +12,8 @@ postman/environments/*.environment.json
 *.pth
 *.zip
 __pycache__/
+# Bản nháp dịch máy (scripts/i18n_draft.py): chỉ để duyệt, không commit
+/i18n/_nhap/
 
 # Ảnh chụp và báo cáo test bằng ảnh in (capture_eval.py): dữ liệu, chia sẻ qua Drive.
 # Danh sách ảnh in field_test/prints.csv vẫn được commit.
