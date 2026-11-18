@@ -26,7 +26,7 @@ func registerUser(rg *gin.RouterGroup, db *gorm.DB, mdb *mongo.Database, cfg *co
 	{
 		users.GET("/:id", h.GetProfile)
 
-		auth := users.Group("", middleware.RequireAuth(cfg))
+		auth := users.Group("", middleware.RequireAuth(cfg), requireActiveUser(db))
 		{
 			auth.GET("/me", h.GetMe)
 			auth.PATCH("/me", h.UpdateMe)

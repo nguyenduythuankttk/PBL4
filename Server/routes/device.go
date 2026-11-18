@@ -15,7 +15,7 @@ func registerDevice(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config
 	// ESP32 xác thực bằng X-Device-Key, không phải JWT (giống /devices/scans)
 	api.POST("/devices/heartbeat", device.RequireKey(svc), requireActiveUser(db), h.Heartbeat)
 
-	managed := admin.Group("/devices", requireActiveUser(db))
+	managed := admin.Group("/devices") // nhóm admin đã có requireActiveUser
 	managed.POST("", h.AdminCreate)
 	managed.GET("", h.AdminList)
 	managed.PATCH("/:id", h.AdminUpdate)

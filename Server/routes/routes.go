@@ -16,7 +16,8 @@ import (
 func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Config) {
 	r.GET("/health", health(db, mdb, strings.TrimRight(cfg.AIURL, "/")))
 	api := r.Group("/api/v1")
-	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
+	// requireActiveUser: admin vừa bị xoá thì token còn hạn (15 phút) cũng không dùng được (N5-H7)
+	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"), requireActiveUser(db))
 
 	images := newUploader(r, cfg) // nil khi chưa cấu hình R2 hoặc UPLOAD_DIR
 	storeReviews := review.NewRepository(db, mdb, review.StoreTarget)
@@ -32,7 +33,7 @@ func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Confi
 	registerPost(api, db, mdb, cfg, images)
 	registerFavorite(api, db, cfg)
 	registerHistory(api, db, cfg)
-	registerUpload(api, cfg, images)
+	registerUpload(api, db, cfg, images)
 	registerDevice(api, admin, db, cfg)
 	registerScan(api, db, cfg, images)
 	registerCheckin(api, db, cfg)
