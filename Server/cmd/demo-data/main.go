@@ -1,14 +1,17 @@
-// Kiểm dữ liệu demo và dọn dữ liệu thử trước buổi demo (đợt 5 B8). Không tạo gì mới, chạy lại bao nhiêu lần cũng được.
+// Kiểm dữ liệu demo và dọn dữ liệu thử trước buổi demo (đợt 5 B8). Chạy lại bao nhiêu lần cũng được, không nhân bản.
 //
 //	cd Server && go run ./cmd/demo-data
 //	    kiểm: mỗi món có ≥ 3 quán đang bán, quán có giờ mở cửa, nằm trong vùng demo (mặc định Đà Nẵng, bán kính 15 km)
 //	cd Server && go run ./cmd/demo-data --lat 16.0748 --lng 108.1527 --ban-kinh-km 5
 //	    vùng demo khác
+//	cd Server && go run ./cmd/demo-data --gan-quan-demo
+//	    CHỈ LIỆT KÊ món thiếu quán sẽ gắn vào menu "Quán demo PBL4"; thêm --apply mới ghi
 //	cd Server && go run ./cmd/demo-data --reset --emails thu1@x.vn,thu2@x.vn --devices 3,4
 //	    CHỈ LIỆT KÊ dữ liệu thử sẽ xoá; thêm --apply mới xoá đúng những thứ vừa liệt kê
 //
-// Không bịa quán: món thiếu quán chỉ được liệt kê, để người dùng thêm quán thật trên web admin, hoặc tạo quán ghi rõ
-// "Quán demo …" (nút "Tạo quán demo tại đây" ở trang In mã QR đặt đúng toạ độ phòng bảo vệ).
+// Không bịa quán thật: món thiếu quán được liệt kê để người dùng thêm vào menu quán thật trên web admin, hoặc gắn vào
+// "Quán demo PBL4" bằng --gan-quan-demo. Quán đó do nút "Tạo quán demo tại đây" ở trang In mã QR tạo, đúng toạ độ phòng
+// bảo vệ; lệnh này không tạo quán. Cỡ và giá của món gắn thêm chép từ dòng menu rẻ nhất của chính món đó ở quán khác.
 //
 // --reset xoá (mặc định chỉ liệt kê, như cmd/cleanup):
 //   - tài khoản thử theo email: như DELETE /users/me (bài, bình luận, đánh giá trong MongoDB, rồi tài khoản);
@@ -21,6 +24,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -34,13 +38,16 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/checkin"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/menu"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/scan"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
 )
@@ -54,7 +61,8 @@ func main() {
 	reset := flag.Bool("reset", false, "liệt kê dữ liệu thử (--emails, --devices) để xoá")
 	emails := flag.String("emails", "", "email tài khoản thử, ngăn bằng dấu phẩy (dùng với --reset)")
 	devices := flag.String("devices", "", "mã máy quét thử, ngăn bằng dấu phẩy (dùng với --reset)")
-	apply := flag.Bool("apply", false, "xoá những thứ --reset liệt kê (mặc định chỉ liệt kê)")
+	demo := flag.Bool("gan-quan-demo", false, "liệt kê món thiếu quán sẽ gắn vào menu \""+demoStoreName+"\"")
+	apply := flag.Bool("apply", false, "làm thật những gì --reset / --gan-quan-demo liệt kê (mặc định chỉ liệt kê)")
 	flag.Parse()
 
 	cfg := config.Load()
@@ -67,6 +75,26 @@ func main() {
 		rows, err := check(db, *lat, *lng, *radiusKm*1000)
 		if err != nil {
 			log.Fatal(err)
+		}
+		if *demo {
+			st, adds, skipped, err := planDemo(db, rows, *lat, *lng, *radiusKm*1000)
+			if err != nil {
+				log.Fatal(err)
+			}
+			printDemo(st, adds, skipped)
+			if !*apply || len(adds) == 0 {
+				if len(adds) > 0 {
+					fmt.Println("\nChưa ghi gì. Kiểm danh sách trên rồi chạy lại với --apply.")
+				}
+				return
+			}
+			if err := applyDemo(db, adds); err != nil {
+				log.Fatal(err)
+			}
+			fmt.Printf("\nĐã gắn %d món vào %q. Bảng sau khi gắn:\n\n", len(adds), demoStoreName)
+			if rows, err = check(db, *lat, *lng, *radiusKm*1000); err != nil {
+				log.Fatal(err)
+			}
 		}
 		if !printCheck(os.Stdout, rows, *lat, *lng, *radiusKm) {
 			os.Exit(1)
@@ -104,6 +132,7 @@ func main() {
 // ---------------- kiểm 30 món ----------------
 
 type foodCheck struct {
+	FoodID      uint
 	Label, Name string
 	OK          int // quán đạt: đang bán, có giờ mở cửa, trong vùng demo
 	NoHours     int // đang bán nhưng giờ mở = giờ đóng (không bao giờ hiện "đang mở")
@@ -131,7 +160,7 @@ func check(db *gorm.DB, lat, lng, radiusM float64) ([]foodCheck, error) {
 	seen := map[[2]uint]bool{}
 	for _, r := range rows {
 		if len(out) == 0 || out[len(out)-1].Label != r.Label {
-			out = append(out, foodCheck{Label: r.Label, Name: r.Name})
+			out = append(out, foodCheck{FoodID: r.FoodID, Label: r.Label, Name: r.Name})
 		}
 		if r.StoreID == nil || seen[[2]uint{r.FoodID, *r.StoreID}] {
 			continue
@@ -168,9 +197,79 @@ func printCheck(w *os.File, rows []foodCheck, lat, lng, radiusKm float64) bool {
 	fmt.Fprintf(w, "\n%d / %d món đủ ≥ %d quán.\n", len(rows)-len(missing), len(rows), minStores)
 	if len(missing) > 0 {
 		fmt.Fprintf(w, "Món thiếu quán: %s\n", strings.Join(missing, ", "))
-		fmt.Fprintln(w, "Thêm món vào menu quán thật (web admin > Quán ăn & menu), hoặc tạo quán ghi rõ \"Quán demo …\". Không bịa quán thật.")
+		fmt.Fprintln(w, "Thêm món vào menu quán thật (web admin > Quán ăn & menu), hoặc gắn vào quán demo: --gan-quan-demo. Không bịa quán thật.")
 	}
 	return len(missing) == 0
+}
+
+// ---------------- gắn món thiếu quán vào quán demo ----------------
+
+const demoStoreName = "Quán demo PBL4" // tên do nút "Tạo quán demo tại đây" đặt (Web/js/stores/demo.js, N6-W6)
+
+type demoAdd struct {
+	Label string
+	Item  menu.Menu
+}
+
+// planDemo: món chưa đủ quán (rows) mà quán demo chưa có trong menu -> 1 dòng menu cho quán demo, cỡ + giá chép từ dòng
+// rẻ nhất của chính món đó ở quán khác (không tự đặt giá). Quán demo phải có giờ mở cửa và nằm trong vùng demo, không thì
+// gắn vào cũng không tính. skipped: món bỏ qua kèm lý do.
+func planDemo(db *gorm.DB, rows []foodCheck, lat, lng, radiusM float64) (*store.Store, []demoAdd, []string, error) {
+	var st store.Store
+	if err := db.Where("name = ?", demoStoreName).First(&st).Error; err != nil {
+		return nil, nil, nil, fmt.Errorf("chưa có quán %q (%v): đứng ở phòng bảo vệ, mở web admin > In mã QR > \"Tạo quán demo tại đây\", rồi chạy lại", demoStoreName, err)
+	}
+	if st.OpenTime == st.CloseTime {
+		return nil, nil, nil, fmt.Errorf("quán %q chưa có giờ mở cửa (giờ mở = giờ đóng): sửa giờ trên web admin", demoStoreName)
+	}
+	if d := geo.DistanceM(lat, lng, st.Latitude, st.Longitude); d > radiusM {
+		return nil, nil, nil, fmt.Errorf("quán %q cách tâm vùng demo %.1f km, ngoài vùng: chạy với --lat --lng của phòng bảo vệ", demoStoreName, d/1000)
+	}
+	var adds []demoAdd
+	var skipped []string
+	for _, r := range rows {
+		if r.OK >= minStores {
+			continue
+		}
+		var n int64
+		if err := db.Model(&menu.Menu{}).Where("food_id = ? AND store_id = ?", r.FoodID, st.StoreID).Count(&n).Error; err != nil {
+			return nil, nil, nil, err
+		}
+		if n > 0 {
+			skipped = append(skipped, r.Label+" (quán demo đã có món này trong menu)")
+			continue
+		}
+		var cheapest menu.Menu
+		err := db.Where("food_id = ? AND is_available = ?", r.FoodID, true).Order("price").First(&cheapest).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			skipped = append(skipped, r.Label+" (chưa quán nào bán, không có giá để chép)")
+			continue
+		}
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		adds = append(adds, demoAdd{Label: r.Label, Item: menu.Menu{FoodID: r.FoodID, StoreID: st.StoreID, Size: cheapest.Size, Price: cheapest.Price, IsAvailable: true}})
+	}
+	return &st, adds, skipped, nil
+}
+
+func printDemo(st *store.Store, adds []demoAdd, skipped []string) {
+	fmt.Printf("Quán demo: %q (#%d, %.5f, %.5f, %s-%s).\n", st.Name, st.StoreID, st.Latitude, st.Longitude, st.OpenTime, st.CloseTime)
+	fmt.Printf("Món sẽ gắn vào menu quán demo: %d (cỡ + giá chép từ dòng rẻ nhất của món ở quán khác)\n", len(adds))
+	for _, a := range adds {
+		fmt.Printf("  %-18s cỡ %-3s %s đ\n", a.Label, a.Item.Size, a.Item.Price.StringFixed(0))
+	}
+	if len(skipped) > 0 {
+		fmt.Printf("Bỏ qua: %s\n", strings.Join(skipped, "; "))
+	}
+}
+
+func applyDemo(db *gorm.DB, adds []demoAdd) error {
+	items := make([]menu.Menu, len(adds))
+	for i, a := range adds {
+		items[i] = a.Item
+	}
+	return db.Omit(clause.Associations).Create(&items).Error
 }
 
 // ---------------- dọn dữ liệu thử ----------------

@@ -61,9 +61,9 @@ func TestCheck(t *testing.T) {
 	got, err := check(db, 16.0544, 108.2022, 15000)
 	must(t, err)
 	want := []foodCheck{
-		{Label: "bun_bo_hue", Name: "Bún bò Huế", OK: 1, NoHours: 1, Outside: 1},
-		{Label: "com_tam", Name: "Cơm tấm"}, // không quán nào bán: vẫn có dòng
-		{Label: "pho", Name: "Phở", OK: 3},
+		{FoodID: bun.FoodID, Label: "bun_bo_hue", Name: "Bún bò Huế", OK: 1, NoHours: 1, Outside: 1},
+		{FoodID: com.FoodID, Label: "com_tam", Name: "Cơm tấm"}, // không quán nào bán: vẫn có dòng
+		{FoodID: pho.FoodID, Label: "pho", Name: "Phở", OK: 3},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)
@@ -72,6 +72,77 @@ func TestCheck(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("dòng %d: got %+v, want %+v", i, got[i], want[i])
 		}
+	}
+}
+
+// --gan-quan-demo: món thiếu quán mà quán demo chưa có -> gắn, cỡ + giá chép từ dòng rẻ nhất ĐANG BÁN của món ở quán khác;
+// món đã có trong menu quán demo / chưa quán nào bán thì bỏ qua; chạy lại không còn gì để gắn; thiếu quán demo, quán demo
+// ngoài vùng -> lỗi.
+func TestDemo(t *testing.T) {
+	db := testdb.Open(t)
+	must(t, db.AutoMigrate(&food.Food{}, &food.Size{}, &food.FoodVariant{}, &store.Store{}, &menu.Menu{}))
+	foods := map[string]uint{}
+	for _, l := range []string{"pho", "bun", "com", "xoi", "banh"} {
+		f := food.Food{Name: l, Label: l}
+		must(t, db.Create(&f).Error)
+		foods[l] = f.FoodID
+	}
+	mk := func(name string, lat float64) uint {
+		s := store.Store{Name: name, Address: "x", Latitude: lat, Longitude: 108.21, OpenTime: 360, CloseTime: 1260}
+		must(t, db.Create(&s).Error)
+		return s.StoreID
+	}
+	sell := func(label string, store uint, size string, price int64, on bool) {
+		must(t, db.Create(&menu.Menu{FoodID: foods[label], StoreID: store, Size: size, Price: decimal.NewFromInt(price), IsAvailable: on}).Error)
+	}
+	a, b, c := mk("A", 16.06), mk("B", 16.05), mk("C", 16.07)
+	sell("pho", a, "M", 45000, true)
+	sell("pho", b, "M", 50000, true)
+	sell("pho", c, "M", 40000, true) // đủ 3 quán: không gắn
+	sell("bun", a, "L", 60000, true)
+	sell("bun", b, "M", 35000, true)
+	sell("bun", c, "S", 30000, false) // ngừng bán: không chép giá này
+	sell("com", a, "M", 40000, true)
+	sell("banh", a, "M", 20000, true) // xoi: chưa quán nào bán
+	const lat, lng, radius = 16.0544, 108.2022, 15000.0
+	if _, _, _, err := planDemo(db, nil, lat, lng, radius); err == nil {
+		t.Fatal("chưa có quán demo phải báo lỗi")
+	}
+	demo := mk(demoStoreName, 16.06)
+	sell("banh", demo, "M", 20000, false) // đã có trong menu quán demo (tạm ngừng bán): bỏ qua
+
+	rows, err := check(db, lat, lng, radius)
+	must(t, err)
+	st, adds, skipped, err := planDemo(db, rows, lat, lng, radius)
+	must(t, err)
+	if st.StoreID != demo || len(adds) != 2 || len(skipped) != 2 {
+		t.Fatalf("quán %d, gắn %+v, bỏ qua %v", st.StoreID, adds, skipped)
+	}
+	want := map[string]struct {
+		size  string
+		price int64
+	}{"bun": {"M", 35000}, "com": {"M", 40000}}
+	for _, add := range adds {
+		w, ok := want[add.Label]
+		if !ok || add.Item.Size != w.size || !add.Item.Price.Equal(decimal.NewFromInt(w.price)) || add.Item.StoreID != demo || !add.Item.IsAvailable {
+			t.Errorf("gắn %s: %+v", add.Label, add.Item)
+		}
+	}
+	must(t, applyDemo(db, adds))
+	rows, err = check(db, lat, lng, radius)
+	must(t, err)
+	got := map[string]int{}
+	for _, r := range rows {
+		got[r.Label] = r.OK
+	}
+	if got["pho"] != 3 || got["bun"] != 3 || got["com"] != 2 || got["banh"] != 1 || got["xoi"] != 0 {
+		t.Fatalf("quán đạt sau khi gắn: %v", got)
+	}
+	if _, again, _, err := planDemo(db, rows, lat, lng, radius); err != nil || len(again) != 0 {
+		t.Fatalf("chạy lại: %v, vẫn gắn %+v", err, again)
+	}
+	if _, _, _, err := planDemo(db, rows, 21.03, 105.85, radius); err == nil {
+		t.Fatal("quán demo ngoài vùng (tâm vùng ở Hà Nội) phải báo lỗi")
 	}
 }
 
