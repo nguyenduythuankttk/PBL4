@@ -36,8 +36,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # đỏ khi: thiếu vi, vượt max_len, ký hiệu giữ chỗ (%1$s, %d…) khác nhau giữa các tiếng, file sinh ra cũ hơn i18n/*.tsv.
+      # đỏ khi: thiếu vi, vượt max_len, ký hiệu giữ chỗ (%1$s, %d…) khác nhau giữa các tiếng, file sinh ra cũ hơn i18n/*.tsv,
+      # số nhiều sai dạng (ten#one / ten#other), chuỗi kiosk có %1$s.
       # Thiếu en/ja, JA chưa duyệt chỉ là cảnh báo. Cách sửa: i18n/README.txt
+      - run: python scripts/test_i18n_build.py
       - run: python scripts/i18n_build.py --check
 
   ai:
