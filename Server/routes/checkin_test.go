@@ -63,6 +63,8 @@ func TestCheckinFlow(t *testing.T) {
 	}
 	aliceScan := scan.Scan{UserID: alice.UserID, ImageURL: "http://img/1.jpg", Source: scan.PHONE}
 	db.Create(&aliceScan)
+	db.Create(&scan.ScanResult{ScanID: aliceScan.ScanID, Rank: 1, FoodID: pho.FoodID, Confidence: 0.9})
+	db.Create(&scan.ScanResult{ScanID: aliceScan.ScanID, Rank: 2, FoodID: bun.FoodID, Confidence: 0.05})
 
 	cfg := &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: "http://127.0.0.1:1", AIMinConfidence: 0.6}
 	gin.SetMode(gin.TestMode)
@@ -174,6 +176,19 @@ func TestCheckinFlow(t *testing.T) {
 	if code != 200 || len(list) != 2 || list[0]["store_name"] != "Quán A" || list[0]["method"] != "qr" || list[0]["latitude"] != 16.0544 ||
 		list[1]["store_name"] != "Quán B" || list[1]["method"] != "scan" || list[0]["created_at"] == nil {
 		t.Fatalf("danh sach: %d %s", code, body)
+	}
+	// C1: check-in QR -> scan_id, food_label null; check-in bằng quét -> món hạng 1, đã xác nhận món thì lấy món xác nhận
+	if v, ok := list[0]["scan_id"]; !ok || v != nil || list[0]["food_label"] != nil {
+		t.Fatalf("QR phai co scan_id, food_label = null: %s", body)
+	}
+	if list[1]["scan_id"] != float64(aliceScan.ScanID) || list[1]["food_label"] != "pho" {
+		t.Fatalf("scan: %s", body)
+	}
+	db.Model(&aliceScan).Update("confirmed_food_id", bun.FoodID)
+	_, body = call(ta, "GET", "/checkins", "")
+	json.Unmarshal([]byte(body), &list)
+	if len(list) != 2 || list[1]["food_label"] != "bun_bo" {
+		t.Fatalf("mon da xac nhan: %s", body)
 	}
 	if code, body := call(tb, "GET", "/checkins", ""); code != 200 || body != "[]" {
 		t.Fatalf("danh sach rong: %d %s", code, body)
