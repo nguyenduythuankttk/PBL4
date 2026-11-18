@@ -30,12 +30,23 @@ BẢN DỊCH VI / EN / JA — MỘT NGUỒN CHO APP, WEB, KIOSK
      chỉ để file strings.xml của app giữ bố cục cũ, không phải chuỗi. Người dịch bỏ qua.
    - android_attr: thuộc tính thêm của app (vd translatable="false" = không dịch, chỉ có tiếng Việt).
    - Thiếu en / ja: app, web, kiosk tự hiện tiếng Việt (không bao giờ hiện ô trống).
+   - SỐ NHIỀU (chuỗi "số + danh từ", vd "1 day" / "5 days"): 2 dòng liền nhau, key thêm "#one" và "#other".
+       ten#one     vi trống | en "%1$d day"  | ja trống       (chỉ tiếng Anh có dạng số ít)
+       ten#other   vi "%1$d ngày" | en "%1$d days" | ja "%1$d日"
+     Tiếng Việt, tiếng Nhật chỉ điền dòng #other. Có tiếng Anh thì phải đủ cả 2 dòng.
+     Cả 2 dạng giữ đúng ký hiệu giữ chỗ của dòng #other tiếng Việt. Cột file, platforms, android_attr giống nhau.
+     App sinh <plurals> (gọi bằng pluralStringResource(R.plurals.ten, so, ...)); web sinh {"one": …, "other": …}.
+     Chuỗi có 2 số (vd "Đã thử %1$d trên %2$d món"): app chọn dạng theo số nào thì ghi ở ghi_chu.
+     Kiosk KHÔNG dùng số nhiều: viết câu tránh số ít / nhiều (vd "5 s").
+   - Chữ kiosk dùng ký hiệu kiểu printf: %s, %d, %% (firmware không hiểu %1$s; --check báo lỗi nếu có).
 
 4. CHẠY LỆNH (ở thư mục gốc repo, cần Python 3.9 trở lên, không cần cài thêm gì)
    python3 scripts/i18n_build.py           sinh lại mọi file
    python3 scripts/i18n_build.py --check   chỉ kiểm, không ghi gì; -v để xem từng cảnh báo
+   python3 scripts/test_i18n_build.py      tự kiểm các luật của --check (khi sửa script)
    CI (GitHub Actions, job "Bản dịch i18n") chạy --check ở mỗi PR. CI ĐỎ khi:
-     thiếu vi, vượt max_len, ký hiệu giữ chỗ khác nhau giữa các tiếng, quên chạy lệnh sinh lại sau khi sửa TSV.
+     thiếu vi, vượt max_len, ký hiệu giữ chỗ khác nhau giữa các tiếng, quên chạy lệnh sinh lại sau khi sửa TSV,
+     số nhiều sai dạng (vi/ja có #one, en thiếu 1 trong 2 dạng, kiosk dùng số nhiều), chuỗi kiosk có %1$s.
    Chỉ CẢNH BÁO (không đỏ): thiếu en / ja, JA chưa duyệt.
 
 5. AI LÀM GÌ
