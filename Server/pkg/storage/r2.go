@@ -53,3 +53,17 @@ func (s *R2) Remove(ctx context.Context, url string) error {
 	key := strings.TrimPrefix(url, s.publicURL+"/")
 	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 }
+
+// List mọi object ở gốc bucket (Put không dùng thư mục con)
+func (s *R2) List(ctx context.Context) ([]Object, error) {
+	var out []Object
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		if !strings.HasSuffix(obj.Key, "/") {
+			out = append(out, Object{URL: s.publicURL + "/" + obj.Key, Modified: obj.LastModified})
+		}
+	}
+	return out, nil
+}
