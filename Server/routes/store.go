@@ -17,6 +17,8 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 	pub := api.Group("/stores")
 	{
 		pub.GET("", h.ListStores)
+		// quán gần (ghim Home, check-in khi quét món): cần đăng nhập như lúc còn ở routes/checkin.go
+		pub.GET("/nearby", middleware.RequireAuth(cfg), requireActiveUser(db), h.Nearby)
 		pub.GET("/:id", h.GetStore)
 		pub.GET("/:id/images", h.ListImages)
 	}

@@ -104,11 +104,15 @@ Gốc: http://<server>:8080/api/v1. Chỉ THÊM API, không đổi API cũ.
   -> 200 [{"store_id", "store_name", "latitude", "longitude", "method", "created_at"}, ...]
      Tọa độ là của QUÁN. Cũ trước, mới sau (vẽ vệt). Chưa có thì [].
 
-  GET /stores/nearby?latitude=..&longitude=..&food_id=3&radius_m=100
-  -> 200 [{"store_id": 12, "name": "Bún bò mụ Rơi", "distance_m": 35}, ...]   gần trước
+  GET /stores/nearby?latitude=..&longitude=..&food_id=3&radius_m=100&limit=30
+  -> 200 [{"store_id": 12, "name": "Bún bò mụ Rơi", "distance_m": 35, ...}, ...]   gần trước
+     - (19/11) Mỗi phần tử có đủ field như GET /stores/:id (address, images, latitude, longitude, open_time,
+       close_time, is_open, rating, rating_count...) và thêm distance_m. Code ở Server/internal/store.
+     - food_id KHÔNG bắt buộc (19/11): bỏ trống = mọi quán trong bán kính (ghim Trang chủ); có = chỉ quán có bán món.
      - "Quán có bán món" = có ít nhất 1 dòng trong bảng menus với food_id đó (không xét is_available:
        người dùng đang cầm món trên tay).
      - radius_m mặc định 100, cho phép 1 đến 5000. distance_m làm tròn tới mét.
+     - limit mặc định 30, cho phép 1 đến 100 (19/11).
      - Không quán nào -> [] (app chỉ đóng dấu sticker).
 
 2.4 Mã QR của quán (admin, THÊM ngoài hợp đồng vì hợp đồng chỉ ghi "admin tạo")
@@ -156,7 +160,7 @@ Cấu hình (Server/.env, đã thêm vào .env.example):
 File mới (untracked):
   Server/internal/scan/session.go         phiên điện thoại, decider, scan-start, latest
   Server/internal/scan/session_test.go    test decider + luồng phiên điện thoại + máy quét (đồng hồ giả)
-  Server/internal/checkin/checkin.go      model Checkin, POST/GET /checkins, GET /stores/nearby
+  Server/internal/checkin/checkin.go      model Checkin, POST/GET /checkins (GET /stores/nearby dời sang internal/store 19/11)
   Server/routes/checkin.go                đăng ký route check-in
   Server/routes/checkin_test.go           test check-in, QR admin, quán gần; đăng ký chung route device + scan + store
                                           để bắt trùng đường dẫn (/devices/me/latest, /stores/nearby)
@@ -225,8 +229,8 @@ Cần nhóm quyết:
 Giới hạn đã biết (cố ý giữ đơn giản, có comment `ponytail:` trong code):
 - Phiên quét và lần bấm Quét nằm trong RAM: server khởi động lại thì mất (app mở phiên mới, máy quét về idle);
   chạy nhiều instance server sau load balancer thì phải chuyển sang Redis/DB.
-- GET /stores/nearby tính khoảng cách trong Go trên mọi quán có món đó. Vài chục quán thì không sao; lên vài nghìn quán
-  thì lọc trước bằng khung lat/lng trong SQL.
+- GET /stores/nearby tính khoảng cách trong Go trên mọi quán (hoặc mọi quán có món đó). Vài chục quán thì không sao;
+  lên vài nghìn quán thì lọc trước bằng khung lat/lng trong SQL.
 - Mỗi khung của 1 phiên điện thoại được xử lý lần lượt (giữ khoá cả lúc gọi AI) để không lưu trùng scan.
   Các phiên khác nhau vẫn chạy song song.
 - Check-in lần 2 cùng quán: INSERT bị chặn bởi UNIQUE rồi trả dòng cũ, nên MySQL nhảy 1 số auto_increment (vô hại).
