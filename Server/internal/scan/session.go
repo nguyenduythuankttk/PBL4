@@ -105,8 +105,21 @@ type Sessions struct {
 }
 
 func NewSessions(h *Handler, devices *device.Service, confirmFrames int) *Sessions {
-	return &Sessions{h: h, devices: devices, confirmFrames: confirmFrames, now: time.Now,
+	s := &Sessions{h: h, devices: devices, confirmFrames: confirmFrames, now: time.Now,
 		phone: map[string]*phoneSession{}, starts: map[uint]time.Time{}}
+	h.deviceStarted = s.deviceStartedAt
+	return s
+}
+
+// deviceStartedAt: lúc bấm "Quét" của lượt đang chạy (còn trong hạn sessionTimeout), không có thì nil
+func (s *Sessions) deviceStartedAt(deviceID uint) *time.Time {
+	s.mu.Lock()
+	started, ok := s.starts[deviceID]
+	s.mu.Unlock()
+	if !ok || s.now().Sub(started) > sessionTimeout {
+		return nil
+	}
+	return &started
 }
 
 // POST /scan-sessions (JWT)
@@ -193,7 +206,7 @@ func (s *Sessions) Frame(c *gin.Context) {
 		}
 	}
 	if result != nil {
-		res, ok := s.save(c, userID, data, result, uint(streak))
+		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt)
 		if !ok {
 			ps.dec.candidate, ps.dec.window = "", nil // lưu lỗi: đếm lại, khung sau vẫn chốt được
 			return
@@ -205,13 +218,13 @@ func (s *Sessions) Frame(c *gin.Context) {
 }
 
 // save lưu khung vừa chốt thành scan (source Phone). Lỗi thì đã ghi response và xoá ảnh vừa tải.
-func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint) (*Response, bool) {
+func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time) (*Response, bool) {
 	url, ok := s.h.images.PutBytes(c, img)
 	if !ok {
 		return nil, false
 	}
 	res, err := s.h.svc.Create(c.Request.Context(), CreateInput{
-		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames,
+		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
 	})
 	if err != nil {
 		s.h.images.Discard(c, []string{url})

@@ -25,6 +25,15 @@ type Handler struct {
 	images *upload.Uploader
 	// streak của khung gần nhất mỗi máy quét (device_id -> frameStreak): màn kiosk lớn vẽ chấm đếm khung (N7)
 	streaks sync.Map
+	// lúc máy quét bấm "Quét" của lượt đang chạy (Sessions gắn vào), để scan lưu started_at (N9)
+	deviceStarted func(deviceID uint) *time.Time
+}
+
+func (h *Handler) startedAt(deviceID uint) *time.Time {
+	if h.deviceStarted == nil {
+		return nil
+	}
+	return h.deviceStarted(deviceID)
 }
 
 type frameStreak struct {
@@ -156,6 +165,7 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 		Longitude:       form.Lng,
 		Predictions:     preds,
 		FramesConfirmed: &form.FramesConfirmed,
+		StartedAt:       h.startedAt(deviceID),
 	})
 }
 
@@ -206,7 +216,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		frames := uint(fr.Streak)
 		res, err := h.svc.Create(c.Request.Context(), CreateInput{
 			UserID: userID, DeviceID: &deviceID, Source: ESP32, Image: data, ImageURL: url,
-			Predictions: fr.Result, FramesConfirmed: &frames,
+			Predictions: fr.Result, FramesConfirmed: &frames, StartedAt: h.startedAt(deviceID),
 		})
 		if err != nil {
 			h.images.Discard(c, []string{url})

@@ -76,6 +76,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Latitude:        in.Latitude,
 		Longitude:       in.Longitude,
 		FramesConfirmed: in.FramesConfirmed,
+		StartedAt:       in.StartedAt,
 	}
 	seen := make(map[uint]bool, len(foods))
 	var unknown []string // label AI trả về mà bảng foods chưa có
