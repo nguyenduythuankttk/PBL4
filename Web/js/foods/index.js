@@ -2,6 +2,7 @@ import { Pencil, Trash2 } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { badge, btn, confirmDialog, emptyState, foodStamp, h, icon, loadingBlock, pagination, parsePositiveInt, render, showError, thumb, toast } from '../shared/ui.js'
+import { importButton } from './import.js'
 
 initAdmin('foods')
 
@@ -18,6 +19,7 @@ form.elements.q.value = q
 form.elements.missing.value = missing
 document.getElementById('clear').hidden = !q && !missing
 form.elements.missing.addEventListener('change', () => form.requestSubmit())
+importButton(document.querySelector('[data-import]'), () => load())
 
 // tìm kiếm: lưu từ khoá vào lịch sử của admin, rồi tải lại trang với ?q=
 form.addEventListener('submit', async (e) => {
