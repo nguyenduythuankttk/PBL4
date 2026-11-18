@@ -113,14 +113,14 @@ func (u *Uploader) PutBytes(c *gin.Context, data []byte) (string, bool) {
 }
 
 func fail(c *gin.Context, err error) {
-	status := http.StatusBadRequest
-	switch err {
-	case errType:
-		status = http.StatusUnsupportedMediaType
-	case errPut:
-		status = http.StatusBadGateway
+	switch {
+	case errors.Is(err, errType):
+		c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": errType.Error()})
+	case errors.Is(err, errPut):
+		c.JSON(http.StatusBadGateway, gin.H{"error": errPut.Error()})
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": errRead.Error()})
 	}
-	c.JSON(status, gin.H{"error": err.Error()})
 }
 
 func (u *Uploader) putFile(ctx context.Context, fh *multipart.FileHeader) (string, error) {

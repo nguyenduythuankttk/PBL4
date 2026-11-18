@@ -105,7 +105,7 @@ func newUserAPI(t *testing.T) (*gorm.DB, func(body string) (int, string), *user.
 	cfg := &config.Config{JWT: config.JWTConfig{Secert: "test"}}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	registerUser(r.Group("/api/v1"), db, cfg, nil)
+	registerUser(r.Group("/api/v1"), db, nil, cfg, nil)
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{Role: "user", RegisteredClaims: jwt.RegisteredClaims{
 		Subject: me.UserID.String(), ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 	}}).SignedString([]byte("test"))

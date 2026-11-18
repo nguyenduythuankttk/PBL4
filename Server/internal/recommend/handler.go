@@ -47,7 +47,7 @@ func (h *Handler) Recommend(c *gin.Context) {
 	}
 	var q Query
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()}) // như các handler khác; N5-H9 đổi cả loạt sang httpx.BindError
+		httpx.BindError(c, err)
 		return
 	}
 	if (q.Lat == nil) != (q.Lng == nil) {

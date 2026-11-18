@@ -78,7 +78,7 @@ func (h *Handler) Upload(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
 	var form UploadForm
 	if err := c.ShouldBind(&form); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	data, ok := readFormImage(c, form.Image)
@@ -125,12 +125,12 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
 	var form RecognitionForm
 	if err := c.ShouldBind(&form); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	preds, err := ParsePredictions(form.Predictions)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": ErrInvalidPredictions.Error()})
 		return
 	}
 	data, ok := readFormImage(c, form.Image)
@@ -201,7 +201,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		if err != nil {
 			h.images.Discard(c, []string{url})
 			log.Printf("scan: luu khung camera %d vua chot loi: %v", deviceID, err) // vd label chưa có trong bảng foods
-			out["error"] = err.Error()
+			out["error"] = "internal server error"
 		} else {
 			out["scan_id"], out["food"] = res.ScanID, res.Food // food: tên 3 thứ tiếng cho kiosk (N2)
 		}
@@ -217,7 +217,7 @@ func (h *Handler) UploadFromDevice(c *gin.Context) {
 	}
 	var q DeviceQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize))
@@ -249,7 +249,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.List(userID, q)
@@ -290,7 +290,7 @@ func (h *Handler) Confirm(c *gin.Context) {
 	}
 	var req ConfirmRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Confirm(id, userID, &req)

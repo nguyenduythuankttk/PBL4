@@ -32,7 +32,7 @@ func respondError(c *gin.Context, err error) {
 func(h *Handler) CreateStore(c *gin.Context) {
 	var req CreateRequest
 	if err:= c.ShouldBindJSON(&req); err!=nil {
-		c.JSON(http.StatusBadRequest,gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.CreateStore(&req)
@@ -46,7 +46,7 @@ func(h *Handler) CreateStore(c *gin.Context) {
 func (h *Handler) ListStores(c *gin.Context) {
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.ListStore(q)
@@ -77,7 +77,7 @@ func (h *Handler) UpdateStore(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.UpdateStore(id, &req)
@@ -130,7 +130,7 @@ func (h *Handler) AddImages(c *gin.Context) {
 			return
 		}
 	} else if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.AddImages(id, uploaderID, &req)

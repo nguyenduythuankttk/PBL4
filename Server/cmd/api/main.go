@@ -3,6 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -106,7 +110,30 @@ func main() {
 	r.Use(middleware.CORS(cfg.AdminWebURLs))
 	routes.Register(r, db, mdb, cfg)
 
-	if err := r.Run(":" + cfg.Port); err != nil {
+	// Tắt êm (N5-H5): Ctrl+C / SIGTERM thì ngừng nhận kết nối mới, chờ request đang chạy xong (tối đa 10 giây)
+	// rồi mới đóng MySQL, MongoDB. Trước đây r.Run tắt ngang, request đang ghi DB bị cắt giữa chừng.
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: r}
+	stopped := make(chan error, 1)
+	go func() { stopped <- srv.ListenAndServe() }()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	select {
+	case err := <-stopped: // không mở được cổng
 		log.Fatal(err)
+	case <-ctx.Done():
 	}
+	stop() // Ctrl+C lần 2 thì tắt ngay
+	log.Println("Dang tat server: cho request dang chay xong (toi da 10 giay)...")
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdown); err != nil {
+		log.Printf("Het 10 giay, con request chua xong: %v", err)
+	}
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.Close()
+	}
+	if err := mclient.Disconnect(shutdown); err != nil {
+		log.Printf("Dong MongoDB loi: %v", err)
+	}
+	log.Println("Da tat server")
 }

@@ -56,7 +56,7 @@ func (h *Handler) GetFood(c *gin.Context) {
 func (h *Handler) ListFoods(c *gin.Context) {
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	lang := PickLang(c)
@@ -81,7 +81,7 @@ func (h *Handler) ListSizes(c *gin.Context) {
 func (h *Handler) CreateFood(c *gin.Context) {
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.CreateFood(&req)
@@ -99,7 +99,7 @@ func (h *Handler) UpdateFood(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.UpdateFood(id, &req)
@@ -154,7 +154,7 @@ func (h *Handler) AddPicture(c *gin.Context) {
 		}
 		req.URL = uploaded[0]
 	} else if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.AddPicture(id, uploaderID, &req)
@@ -190,7 +190,7 @@ func (h *Handler) SaveTranslation(c *gin.Context) {
 	}
 	var req TranslationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.SaveTranslation(id, c.Param("lang"), &req)
@@ -209,7 +209,7 @@ func (h *Handler) SetAllergens(c *gin.Context) {
 	}
 	var req AllergensRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.SetAllergens(id, &req)
@@ -226,7 +226,7 @@ func (h *Handler) Import(c *gin.Context) {
 	// không dùng ShouldBindJSON: gin kiểm cả mảng và gộp lỗi mất số thứ tự món; Import tự kiểm từng món
 	var items []ImportItem
 	if err := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 4<<20)).Decode(&items); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, bad, err := h.svc.Import(items)
