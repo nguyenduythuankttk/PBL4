@@ -19,14 +19,62 @@ func (r *Reponsitory) withRelations() *gorm.DB {
 		return tx.Order("is_cover DESC, sort_order")
 	}).Preload("Variants", func(tx *gorm.DB) *gorm.DB {
 		return tx.Joins("JOIN sizes ON sizes.code = food_variants.size").Order("sizes.sort_order")
-	})
+	}).Preload("Translations").Preload("Allergens")
 }
 func (r *Reponsitory) Create(food *Food) error {
 	return r.db.Create(food).Error
 }
 
+// Update lưu cột của foods và bản vi trong cùng giao dịch (bản vi = foods.name / description)
 func (r *Reponsitory) Update(food *Food) error {
-	return r.db.Omit(clause.Associations).Save(food).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Omit(clause.Associations).Save(food).Error; err != nil {
+			return err
+		}
+		return syncVI(tx, food)
+	})
+}
+
+// syncVI ghi foods.name / description vào bản vi (giữ thành phần, ô đã duyệt đang có)
+func syncVI(tx *gorm.DB, f *Food) error {
+	vi := FoodTranslation{FoodID: f.FoodID, Lang: LangVI, Name: f.Name, Description: f.Description, Reviewed: true}
+	return tx.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"name", "description", "updated_at"})}).
+		Create(&vi).Error
+}
+
+// SaveTranslation ghi 1 tiếng; tiếng vi thì đổi luôn foods.name / description (cùng giao dịch)
+func (r *Reponsitory) SaveTranslation(t *FoodTranslation) error {
+	return r.db.Transaction(func(tx *gorm.DB) error { return saveTranslation(tx, t) })
+}
+
+func saveTranslation(tx *gorm.DB, t *FoodTranslation) error {
+	if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(t).Error; err != nil {
+		return err
+	}
+	if t.Lang != LangVI {
+		return nil
+	}
+	return tx.Model(&Food{}).Where("food_id = ?", t.FoodID).
+		Updates(map[string]any{"name": t.Name, "description": t.Description}).Error
+}
+
+// ReplaceAllergens thay toàn bộ mã dị ứng của 1 món
+func (r *Reponsitory) ReplaceAllergens(foodID uint, codes []string) error {
+	return r.db.Transaction(func(tx *gorm.DB) error { return replaceAllergens(tx, foodID, codes) })
+}
+
+func replaceAllergens(tx *gorm.DB, foodID uint, codes []string) error {
+	if err := tx.Where("food_id = ?", foodID).Delete(&FoodAllergen{}).Error; err != nil {
+		return err
+	}
+	if len(codes) == 0 {
+		return nil
+	}
+	rows := make([]FoodAllergen, len(codes))
+	for i, code := range codes {
+		rows[i] = FoodAllergen{FoodID: foodID, AllergenCode: code}
+	}
+	return tx.Create(&rows).Error
 }
 
 func (r *Reponsitory) FindByID(foodID uint) (*Food, error) {
@@ -53,12 +101,21 @@ func (r *Reponsitory) FindByName(name string) ([]Food, error) {
 	return matches, nil
 }
 
-func (r *Reponsitory) List(q string, offset, limit int) ([]Food, int64, error) {
+// List: 1 truy vấn đếm + 1 truy vấn món + 1 truy vấn cho mỗi Preload (ảnh, size, bản dịch, dị ứng) = 6,
+// không đổi theo số món trong trang. Tìm q khớp tên mọi tiếng; không dấu nhờ collation MySQL (utf8mb4_0900_ai_ci).
+func (r *Reponsitory) List(q, missing string, offset, limit int) ([]Food, int64, error) {
 	query := func() *gorm.DB {
 		tx := r.withRelations().Model(&Food{})
 		if q != "" {
 			like := "%" + q + "%"
-			tx = tx.Where("name LIKE ? OR label LIKE ?", like, like)
+			tx = tx.Where("name LIKE ? OR label LIKE ? OR food_id IN (SELECT food_id FROM food_translations WHERE name LIKE ?)",
+				like, like, like)
+		}
+		switch missing {
+		case "en", "ja":
+			tx = tx.Where("food_id NOT IN (SELECT food_id FROM food_translations WHERE lang = ?)", missing)
+		case "ja_unreviewed":
+			tx = tx.Where("food_id IN (SELECT food_id FROM food_translations WHERE lang = 'ja' AND reviewed = ?)", false)
 		}
 		return tx
 	}
@@ -156,12 +213,12 @@ func (r *Reponsitory) FindByLabels(labels []string) ([]Food, error) {
 	return foods, err
 }
 
-// FindByIDs lấy nhiều món trong 1 query (module scan cần tên món cho kết quả)
+// FindByIDs lấy nhiều món kèm bản dịch + dị ứng: 3 query cho mọi số món (module scan cần tên món, đối tượng food)
 func (r *Reponsitory) FindByIDs(ids []uint) ([]Food, error) {
 	var foods []Food
 	if len(ids) == 0 {
 		return foods, nil
 	}
-	err := r.db.Where("food_id IN ?", ids).Find(&foods).Error
+	err := r.db.Preload("Translations").Preload("Allergens").Where("food_id IN ?", ids).Find(&foods).Error
 	return foods, err
 }

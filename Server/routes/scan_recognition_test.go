@@ -29,7 +29,7 @@ import (
 func TestDeviceRecognitionStoresConfirmedResultWithoutCallingAI(t *testing.T) {
 	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{},
-		&food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
+		&food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := &user.User{UserName: "owner", Email: "owner@x.vn"}

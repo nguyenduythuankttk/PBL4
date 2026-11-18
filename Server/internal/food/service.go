@@ -2,6 +2,7 @@ package food
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -23,7 +24,8 @@ func NewService(repo *Reponsitory) *Service {
 	return &Service{repo: repo}
 }
 
-func toResponse(f *Food) *Response {
+// toResponse: lang = vi | en | ja | all (đã qua PickLang)
+func toResponse(f *Food, lang string) *Response {
 	urls := make([]string, 0, len(f.Images))
 	for _, img := range f.Images {
 		urls = append(urls, img.URL)
@@ -32,15 +34,63 @@ func toResponse(f *Food) *Response {
 	for _, v := range f.Variants {
 		sizes = append(sizes, v.SizeCode)
 	}
-	return &Response{
-		FoodID:      f.FoodID,
-		Name:        f.Name,
-		Label:       f.Label,
-		SearchKey:   f.SearchKey,
-		Description: f.Description,
-		ImageURLs:   urls,
-		Sizes:       sizes,
+	vi := f.vi()
+	res := &Response{
+		FoodID:     f.FoodID,
+		Label:      f.Label,
+		SearchKey:  f.SearchKey,
+		ImageURLs:  urls,
+		Sizes:      sizes,
+		NameVI:     vi.Name,
+		Region:     f.Region,
+		Vegetarian: f.Vegetarian,
+		Allergens:  allergenCodes(f.Allergens),
 	}
+	for _, l := range Langs {
+		if f.translation(l) != nil || l == LangVI {
+			res.AvailableLangs = append(res.AvailableLangs, l)
+		}
+	}
+	if lang != LangAll {
+		var ingredients []string
+		res.Name, res.Description, ingredients, res.Lang = f.localized(lang)
+		res.Ingredients = ingredients
+		return res
+	}
+	// ?lang=all: chỉ trả tiếng đã có (web admin cần biết thiếu tiếng nào), name / description giữ bản vi
+	res.Name, res.Description, res.Lang = vi.Name, vi.Description, LangVI
+	res.Names, res.Descriptions, res.Reviewed = map[string]string{}, map[string]*string{}, map[string]bool{}
+	ingredients := map[string][]string{}
+	for _, l := range res.AvailableLangs {
+		t := vi
+		if l != LangVI {
+			t = *f.translation(l)
+		}
+		res.Names[l], res.Descriptions[l], res.Reviewed[l] = t.Name, t.Description, t.Reviewed
+		ingredients[l] = t.Ingredients
+		if ingredients[l] == nil {
+			ingredients[l] = []string{}
+		}
+	}
+	res.Ingredients = ingredients
+	return res
+}
+
+// ContentLanguage: tiếng thật đã dùng cho header Content-Language (danh sách: mọi tiếng có trong trang)
+func ContentLanguage(lang string, items ...Response) string {
+	if lang == LangAll {
+		return strings.Join(Langs, ", ")
+	}
+	var used []string
+	for _, it := range items {
+		if !slices.Contains(used, it.Lang) {
+			used = append(used, it.Lang)
+		}
+	}
+	if len(used) == 0 {
+		return lang
+	}
+	return strings.Join(used, ", ")
 }
 
 func toImageResponse(img *FoodImage) *ImageResponse {
@@ -74,8 +124,12 @@ func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 		Label:       req.Label,
 		SearchKey:   req.SearchKey,
 		Description: req.Description,
+		Region:      req.Region,
+		Vegetarian:  req.Vegetarian,
 		Images:      images,
 		Variants:    variants,
+		// bản vi tạo cùng giao dịch với món (GORM ghi association trong transaction của Create)
+		Translations: []FoodTranslation{{Lang: LangVI, Name: req.Name, Description: req.Description, Reviewed: true}},
 	}
 	if err := svc.repo.Create(f); err != nil {
 		if errors.Is(err, gorm.ErrForeignKeyViolated) {
@@ -83,29 +137,29 @@ func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 		}
 		return nil, err
 	}
-	return toResponse(f), nil
+	return toResponse(f, LangAll), nil
 }
 
 func (svc *Service) ListSizes() ([]Size, error) {
 	return svc.repo.ListSizes()
 }
 
-func (svc *Service) GetFood(id uint) (*Response, error) {
+func (svc *Service) GetFood(id uint, lang string) (*Response, error) {
 	f, err := svc.find(id)
 	if err != nil {
 		return nil, err
 	}
-	return toResponse(f), nil
+	return toResponse(f, lang), nil
 }
 
-func (svc *Service) ListFoods(q ListQuery) (*ListResponse, error) {
-	foods, total, err := svc.repo.List(strings.TrimSpace(q.Q), (q.Page-1)*q.Size, q.Size)
+func (svc *Service) ListFoods(q ListQuery, lang string) (*ListResponse, error) {
+	foods, total, err := svc.repo.List(strings.TrimSpace(q.Q), q.Missing, (q.Page-1)*q.Size, q.Size)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]Response, len(foods))
 	for i := range foods {
-		items[i] = *toResponse(&foods[i])
+		items[i] = *toResponse(&foods[i], lang)
 	}
 	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
 }
@@ -127,11 +181,74 @@ func (svc *Service) UpdateFood(id uint, req *UpdateRequest) (*Response, error) {
 	if req.Description != nil {
 		f.Description = req.Description
 	}
+	if req.Region != nil {
+		f.Region = emptyToNil(*req.Region)
+	}
+	if req.Vegetarian != nil {
+		f.Vegetarian = emptyToNil(*req.Vegetarian)
+	}
 
 	if err := svc.repo.Update(f); err != nil {
 		return nil, err
 	}
-	return toResponse(f), nil
+	return svc.GetFood(id, LangAll) // đọc lại: bản vi vừa đồng bộ
+}
+
+func emptyToNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func checkTranslation(lang string, req *TranslationRequest) error {
+	if !isLang(lang) {
+		return ErrUnsupportedLang
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		return ErrNameRequired
+	}
+	return nil
+}
+
+func newTranslation(foodID uint, lang string, req *TranslationRequest) *FoodTranslation {
+	return &FoodTranslation{FoodID: foodID, Lang: lang, Name: strings.TrimSpace(req.Name), Description: req.Description,
+		Ingredients: req.Ingredients, Reviewed: req.Reviewed}
+}
+
+// SaveTranslation: PUT /admin/foods/:id/translations/:lang
+func (svc *Service) SaveTranslation(foodID uint, lang string, req *TranslationRequest) (*TranslationResponse, error) {
+	if err := checkTranslation(lang, req); err != nil {
+		return nil, err
+	}
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
+	}
+	t := newTranslation(foodID, lang, req)
+	if err := svc.repo.SaveTranslation(t); err != nil {
+		return nil, err
+	}
+	ingredients := t.Ingredients
+	if ingredients == nil {
+		ingredients = []string{}
+	}
+	return &TranslationResponse{FoodID: foodID, Lang: lang, Name: t.Name, Description: t.Description,
+		Ingredients: ingredients, Reviewed: t.Reviewed, UpdatedAt: t.UpdatedAt}, nil
+}
+
+// SetAllergens: PUT /admin/foods/:id/allergens, trả món (lang=all) sau khi lưu
+func (svc *Service) SetAllergens(foodID uint, req *AllergensRequest) (*Response, error) {
+	codes, err := ValidAllergens(req.Codes)
+	if err != nil {
+		return nil, err
+	}
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
+	}
+	if err := svc.repo.ReplaceAllergens(foodID, codes); err != nil {
+		return nil, err
+	}
+	return svc.GetFood(foodID, LangAll)
 }
 
 func (svc *Service) DeleteFood(id uint) error {
