@@ -1,5 +1,6 @@
-// Trạng thái hệ thống (N6-W7): mỗi 5 giây đọc /health (MySQL, MongoDB, AI), danh sách máy quét (online = gửi khung
-// trong 60 giây qua) và lượt quét gần nhất của mọi máy (GET /admin/scans?size=1).
+// Trạng thái hệ thống (N6-W7): mỗi 5 giây đọc /health (MySQL, MongoDB, AI), danh sách máy quét kèm lượt quét gần nhất
+// của từng máy (online = last_seen dưới 90 giây: firmware kiosk gửi heartbeat 60 giây / lần) và lượt quét gần nhất
+// của mọi máy (GET /admin/scans?size=1).
 import { api, errorMessage } from '../shared/api.js'
 import { checkHealth, initAdmin } from '../shared/layout.js'
 import { emptyState, formatDateTime, formatTime, h, render, sanArt } from '../shared/ui.js'
@@ -7,7 +8,7 @@ import { emptyState, formatDateTime, formatTime, h, render, sanArt } from '../sh
 initAdmin('status')
 
 const EVERY_MS = 5_000
-const ONLINE_MS = 60_000
+const ONLINE_MS = 90_000 // heartbeat 60 giây / lần, chừa 1 lần trễ mạng
 const SERVICES = [
   ['mysql', 'MySQL', 'Tài khoản, món, quán, lượt quét'],
   ['mongo', 'MongoDB', 'Bài đăng, bình luận, đánh giá'],
@@ -47,7 +48,11 @@ async function services() {
   )
 }
 
-const ago = (ms) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))} giây trước` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} phút trước` : formatDateTime(Date.now() - ms))
+const ago = (ms) =>
+  ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))} giây trước`
+  : ms < 3_600_000 ? `${Math.round(ms / 60_000)} phút trước`
+  : ms < 86_400_000 ? `${Math.round(ms / 3_600_000)} giờ trước`
+  : `${Math.round(ms / 86_400_000)} ngày trước`
 
 async function devices() {
   let list
@@ -58,6 +63,10 @@ async function devices() {
     return render(el('devices'), h`<h2 class="text-[1.375rem] text-fg">Máy quét</h2><p class="mt-3 text-sm text-danger">${errorMessage(err)}</p>`)
   }
   const items = list.items
+  // ponytail: 1 request / máy mỗi 5 giây (vài máy khi demo); nhiều máy thì thêm trường lượt quét cuối vào /admin/devices
+  const lastScans = await Promise.all(
+    items.map((d) => api('/admin/scans', { query: { size: 1, device_id: d.device_id } }).then((r) => r.items[0], () => null)),
+  )
   const now = Date.now()
   const age = (d) => (d.last_seen_at ? now - new Date(d.last_seen_at).getTime() : Infinity)
   const online = items.filter((d) => age(d) < ONLINE_MS).length
@@ -68,17 +77,25 @@ async function devices() {
         <p class="font-display text-2xl tabular ${online ? 'text-moss' : 'text-brick'}">${online} / ${items.length} online</p>
       </div>
       ${items.length
-        ? h`<ul class="mt-4 divide-y divide-line">${items.map((d) => {
+        ? h`<ul class="mt-4 divide-y divide-line">${items.map((d, i) => {
             const on = age(d) < ONLINE_MS
-            return h`<li class="flex items-center gap-3 py-2.5">
-              <span class="size-2.5 shrink-0 rounded-full ${on ? 'bg-moss' : 'bg-brick'}" aria-hidden="true"></span>
-              <span class="min-w-0 flex-1 truncate font-medium text-fg">${d.name}</span>
+            return h`<li class="flex items-start gap-3 py-2.5">
+              <span class="mt-1.5 size-2.5 shrink-0 rounded-full ${on ? 'bg-moss' : 'bg-brick'}" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-medium text-fg">${d.name} <span class="text-xs font-normal text-muted">#${d.device_id} · ${on ? 'online' : 'offline'}</span></span>
+                <span class="block truncate text-xs text-muted tabular">Quét gần nhất: ${scanLine(lastScans[i])}</span>
+              </span>
               <span class="shrink-0 text-xs text-muted tabular">${d.last_seen_at ? ago(age(d)) : 'chưa kết nối lần nào'}</span>
             </li>`
           })}</ul>`
         : emptyState({ art: 'plate', title: 'Chưa có máy quét', description: 'Thêm máy ở trang Thiết bị ESP.', cls: 'py-6' })}`,
   )
 }
+
+const topResult = (scan) => scan.results?.find((r) => r.rank === 1)
+const scanName = (scan) => (scan.recognized ? (scan.food?.names?.vi ?? topResult(scan)?.food_name ?? 'Chưa rõ món') : 'Chưa rõ món')
+const scanLine = (scan) =>
+  scan ? `${scanName(scan)} · ${Math.round((topResult(scan)?.confidence ?? 0) * 100)}% · ${ago(Date.now() - new Date(scan.created_at).getTime())}` : 'chưa có'
 
 async function latest() {
   let scan
@@ -88,15 +105,14 @@ async function latest() {
     return render(el('latest'), h`<h2 class="text-[1.375rem] text-fg">Lượt quét gần nhất</h2><p class="mt-3 text-sm text-danger">${errorMessage(err)}</p>`)
   }
   if (!scan) return render(el('latest'), h`<h2 class="text-[1.375rem] text-fg">Lượt quét gần nhất</h2>${emptyState({ art: 'bowl', title: 'Chưa có lượt quét', cls: 'py-6' })}`)
-  const top = scan.results?.find((r) => r.rank === 1)
-  const name = scan.food?.names?.vi ?? top?.food_name ?? 'Chưa rõ món'
+  const top = topResult(scan)
   render(
     el('latest'),
     h`<h2 class="text-[1.375rem] text-fg">Lượt quét gần nhất</h2>
       <div class="mt-4 flex items-start gap-4">
         <div class="size-24 shrink-0 overflow-hidden rounded-tile border-2 border-ink bg-indigo">${scan.image_url && h`<img src="${scan.image_url}" alt="Khung ảnh của lượt quét" class="size-full object-cover">`}</div>
         <div class="min-w-0">
-          <p class="font-hand text-3xl leading-tight text-fg">${scan.recognized ? name : 'Chưa rõ món'}</p>
+          <p class="font-hand text-3xl leading-tight text-fg">${scanName(scan)}</p>
           <p class="mt-1 text-sm text-muted tabular">${formatDateTime(scan.created_at)} · ${ago(Date.now() - new Date(scan.created_at).getTime())}</p>
           <p class="mt-1 text-sm text-fg tabular">Độ tin cậy ${top ? Math.round(top.confidence * 100) : 0}% · nguồn ${scan.source}${scan.device_id ? ` · máy #${scan.device_id}` : ''}</p>
         </div>

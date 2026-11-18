@@ -1,10 +1,11 @@
-// In mã QR quán (N6-W5): chọn 1 hoặc nhiều quán -> thẻ A6 (logo S, tên quán, mã QR, câu 3 thứ tiếng), mỗi quán 1 trang in.
+// In mã QR quán (N6-W5): chọn 1 hoặc nhiều quán, hoặc bấm "In QR tất cả quán" -> thẻ A6 (logo S, tên quán, mã QR,
+// câu 3 thứ tiếng), mỗi quán 1 trang in.
 // Mã QR sinh ngay trên trình duyệt (thư viện qrcode), nội dung san://store/<id>?t=<qr_token> như app đọc khi check-in.
 import QRCode from 'qrcode'
 import { Printer, Search } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
-import { btn, h, icon, loadingBlock, render, showError, toast } from '../shared/ui.js'
+import { btn, h, icon, loadingBlock, render, setBusy, showError, toast } from '../shared/ui.js'
 import { demoStoreButton } from './demo.js'
 
 initAdmin('qr')
@@ -18,9 +19,25 @@ const qrImages = new Map() // store_id -> ảnh QR (data URL), tải 1 lần m�
 let stores = []
 let filter = ''
 
-render(actions, h`<button type="button" class="${btn('primary')}" data-print>${icon(Printer)}In thẻ đã chọn</button>`)
+render(
+  actions,
+  h`<button type="button" class="${btn('primary')}" data-print-all disabled>${icon(Printer)}In QR tất cả quán</button>
+    <button type="button" class="${btn('secondary')}" data-print>${icon(Printer)}In thẻ đã chọn</button>`,
+)
 const printBtn = actions.querySelector('[data-print]')
 printBtn.addEventListener('click', () => window.print())
+// 1 lần bấm: chọn mọi quán, lấy mã từng quán lần lượt (quán chưa có mã thì server tạo), vẽ xong thì mở hộp in
+const printAllBtn = actions.querySelector('[data-print-all]')
+printAllBtn.addEventListener('click', async () => {
+  setBusy(printAllBtn, true)
+  filter = ''
+  for (const s of stores) selected.add(s.store_id)
+  drawPicker()
+  const drawn = await drawCards()
+  setBusy(printAllBtn, false)
+  printAllBtn.disabled = !stores.length
+  if (drawn) window.print()
+})
 demoStoreButton(actions, (store) => selectOnly(store.store_id))
 
 async function loadStores() {
@@ -54,6 +71,7 @@ function syncUrl() {
   else url.searchParams.delete('ids')
   history.replaceState(null, '', url)
   printBtn.disabled = !selected.size
+  printAllBtn.disabled = !stores.length
 }
 
 function drawPicker() {
@@ -136,7 +154,9 @@ async function drawCards() {
       toast(`Không lấy được mã QR của “${s.name}”: ${errorMessage(err)}`, 'danger')
     }
   }
-  if (mine === drawSeq) render(cardsEl, h`${cards}`)
+  if (mine !== drawSeq) return false
+  render(cardsEl, h`${cards}`)
+  return cards.length > 0
 }
 
 // Chữ đo theo bề ngang thẻ (cqi) nên xem trước và bản in A6 cùng tỉ lệ
