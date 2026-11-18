@@ -203,7 +203,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 			log.Printf("scan: luu khung camera %d vua chot loi: %v", deviceID, err) // vd label chưa có trong bảng foods
 			out["error"] = err.Error()
 		} else {
-			out["scan_id"] = res.ScanID
+			out["scan_id"], out["food"] = res.ScanID, res.Food // food: tên 3 thứ tiếng cho kiosk (N2)
 		}
 	}
 	c.JSON(http.StatusOK, out)

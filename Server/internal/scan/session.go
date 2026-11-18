@@ -270,12 +270,12 @@ func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
 	out := gin.H{"status": SessionScanning, "started_at": started, "scan": nil}
 	switch {
 	case sc != nil:
-		names, err := s.h.svc.foodNames([]Scan{*sc})
+		res, err := s.h.svc.response(sc)
 		if err != nil {
 			respondError(c, err)
 			return
 		}
-		out["status"], out["scan"] = SessionConfirmed, s.h.svc.toResponse(sc, names)
+		out["status"], out["scan"] = SessionConfirmed, res
 	case s.now().Sub(started) > sessionTimeout:
 		out["status"] = SessionNotRecognized
 	}

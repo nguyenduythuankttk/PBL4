@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 )
 
@@ -92,6 +93,9 @@ type Response struct {
 	Threshold float64 `json:"threshold"`
 	// FramesConfirmed: số khung liên tiếp đã chốt (luồng stream). null = ảnh chụp 1 lần, không qua bước chốt.
 	FramesConfirmed *uint `json:"frames_confirmed"`
+	// Food (N2): món của scan, tên 3 thứ tiếng + mã dị ứng, để kiosk / app khỏi gọi thêm /foods/:id.
+	// = món đã xác nhận; chưa xác nhận thì món hạng 1 khi recognized; còn lại null.
+	Food *food.Brief `json:"food"`
 }
 
 type ListResponse struct {

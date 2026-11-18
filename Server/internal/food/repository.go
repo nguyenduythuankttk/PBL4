@@ -165,12 +165,12 @@ func (r *Reponsitory) FindByLabels(labels []string) ([]Food, error) {
 	return foods, err
 }
 
-// FindByIDs lấy nhiều món trong 1 query (module scan cần tên món cho kết quả)
+// FindByIDs lấy nhiều món kèm bản dịch + dị ứng: 3 query cho mọi số món (module scan cần tên món, đối tượng food)
 func (r *Reponsitory) FindByIDs(ids []uint) ([]Food, error) {
 	var foods []Food
 	if len(ids) == 0 {
 		return foods, nil
 	}
-	err := r.db.Where("food_id IN ?", ids).Find(&foods).Error
+	err := r.db.Preload("Translations").Preload("Allergens").Where("food_id IN ?", ids).Find(&foods).Error
 	return foods, err
 }

@@ -131,6 +131,10 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	}
 	// khung thứ 6: AI chốt -> Go lưu đúng result AI gửi, trả scan_id
 	code, got := post(r, created.DeviceKey, jpeg)
+	// N2-S4: kèm food (tên 3 thứ tiếng) để kiosk khỏi gọi thêm; chưa có bản en/ja thì lùi vi
+	if f, _ := got["food"].(map[string]any); f == nil || f["label"] != "mi_quang" || fmt.Sprint(f["names"]) != "map[en:Mì Quảng ja:Mì Quảng vi:Mì Quảng]" {
+		t.Fatalf("food trong phan hoi /devices/frames: %v", got["food"])
+	}
 	if code != 200 || got["status"] != "confirmed" || got["scan_id"] == nil {
 		t.Fatalf("khung chot: %d %v", code, got)
 	}

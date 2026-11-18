@@ -99,6 +99,22 @@ func (f *Food) localized(lang string) (name string, desc *string, ingredients []
 	return
 }
 
+// Brief: món kèm trong kết quả quét (kiosk, app không phải gọi thêm). names đủ 3 tiếng, thiếu thì lùi vi.
+type Brief struct {
+	FoodID    uint              `json:"food_id"`
+	Label     string            `json:"label"`
+	Names     map[string]string `json:"names"`
+	Allergens []string          `json:"allergens"`
+}
+
+func (f *Food) Brief() *Brief {
+	names := make(map[string]string, len(Langs))
+	for _, l := range Langs {
+		names[l], _, _, _ = f.localized(l)
+	}
+	return &Brief{FoodID: f.FoodID, Label: f.Label, Names: names, Allergens: allergenCodes(f.Allergens)}
+}
+
 // BackfillVI chép foods.name / description sang food_translations (lang vi, đã duyệt) cho món chưa có bản vi.
 // Chạy mỗi lần khởi động; lần 2 không thêm dòng nào (WHERE NOT EXISTS).
 func BackfillVI(db *gorm.DB) error {
