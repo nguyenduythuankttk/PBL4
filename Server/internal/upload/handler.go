@@ -37,6 +37,7 @@ type Uploader struct {
 	put    func(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
 	remove func(ctx context.Context, url string) error
 	owns   func(url string) bool
+	get    func(ctx context.Context, url string) (io.ReadCloser, error)
 }
 
 // Store là nơi lưu ảnh: storage.R2 hoặc storage.Local
@@ -44,10 +45,19 @@ type Store interface {
 	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (string, error)
 	Remove(ctx context.Context, url string) error
 	Owns(url string) bool
+	Get(ctx context.Context, url string) (io.ReadCloser, error)
 }
 
 func New(s Store) *Uploader {
-	return &Uploader{put: s.Put, remove: s.Remove, owns: s.Owns}
+	return &Uploader{put: s.Put, remove: s.Remove, owns: s.Owns, get: s.Get}
+}
+
+// Open đọc lại ảnh đã lưu (link do server tải lên); u = nil (chưa cấu hình nơi lưu) -> lỗi
+func (u *Uploader) Open(ctx context.Context, url string) (io.ReadCloser, error) {
+	if u == nil {
+		return nil, errors.New("image upload is not configured")
+	}
+	return u.get(ctx, url)
 }
 
 // RequireOwned: mọi link phải do server tải lên R2 (POST /uploads), chặn user gửi link ảnh bên ngoài.

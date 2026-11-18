@@ -64,6 +64,14 @@ func (s *Local) Remove(ctx context.Context, url string) error {
 	return err
 }
 
+// Get mở file theo link do Put trả về (xuất dữ liệu phản hồi cho AI, N9); link không thuộc thư mục này -> os.ErrNotExist
+func (s *Local) Get(ctx context.Context, url string) (io.ReadCloser, error) {
+	if !s.Owns(url) {
+		return nil, os.ErrNotExist
+	}
+	return os.Open(filepath.Join(s.dir, strings.TrimPrefix(url, s.publicURL+"/")))
+}
+
 // List mọi file trong thư mục (không đi vào thư mục con: Put không tạo thư mục con)
 func (s *Local) List(ctx context.Context) ([]Object, error) {
 	entries, err := os.ReadDir(s.dir)
