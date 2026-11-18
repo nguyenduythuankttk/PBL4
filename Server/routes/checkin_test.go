@@ -29,7 +29,7 @@ import (
 // quán gần có bán món. Router đăng ký cả device, scan, store để bắt trùng route (/devices/me/latest, /stores/nearby).
 func TestCheckinFlow(t *testing.T) {
 	db := testdb.Open(t)
-	if err := db.AutoMigrate(&user.User{}, &store.Store{}, &store.StoreImage{}, &food.Food{}, &food.Size{}, &food.FoodVariant{},
+	if err := db.AutoMigrate(&user.User{}, &store.Store{}, &store.StoreImage{}, &food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &food.Size{}, &food.FoodVariant{},
 		&menu.Menu{}, &device.Device{}, &device.DeviceMember{}, &scan.Scan{}, &scan.ScanResult{}, &checkin.Checkin{}); err != nil {
 		t.Fatal(err)
 	}

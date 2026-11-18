@@ -49,7 +49,7 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	t.Cleanup(func() { mdb.Drop(ctx); client.Disconnect(ctx) })
 
 	db := testdb.Open(t)
-	must(db.AutoMigrate(&user.User{}, &store.Store{}, &food.Food{}))
+	must(db.AutoMigrate(&user.User{}, &store.Store{}, &food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}))
 	alice, bob := user.User{UserName: "alice", Email: "a@x.vn"}, user.User{UserName: "bob", Email: "b@x.vn"}
 	must(db.Create(&alice).Error)
 	must(db.Create(&bob).Error)

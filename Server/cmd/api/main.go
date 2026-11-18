@@ -65,11 +65,16 @@ func main() {
 		&auth.RefreshToken{}, &auth.OAuthAccount{},
 		&store.Store{}, &store.StoreImage{},
 		&food.Food{}, &food.FoodImage{}, &food.Size{}, &food.FoodVariant{},
+		&food.FoodTranslation{}, &food.FoodAllergen{},
 	); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}
 	if err := food.SeedSizes(db); err != nil {
 		log.Fatalf("Tao bang size loi: %v", err)
+	}
+	// N2: món cũ chưa có bản vi trong food_translations thì chép từ foods.name / description (lần 2 không thêm gì)
+	if err := food.BackfillVI(db); err != nil {
+		log.Fatalf("Chep ban vi cua mon loi: %v", err)
 	}
 	if err := menu.BackfillVariants(db); err != nil {
 		log.Fatalf("Them size cho menu cu loi: %v", err)

@@ -7,15 +7,19 @@ import (
 )
 
 type Food struct {
-	FoodID      uint     `gorm:"primaryKey"`
-	Name        string   `gorm:"type:varchar(255);not null" validate:"required,max=255"`
-	Label       string   `gorm:"type:varchar(255);not null;uniqueIndex" validate:"required,max=255"`
-	SearchKey   []string `gorm:"type:json;serializer:json"`
-	Description *string  `gorm:"type:text"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Images      []FoodImage `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
-	Variants    []FoodVariant `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+	FoodID       uint     `gorm:"primaryKey"`
+	Name         string   `gorm:"type:varchar(255);not null" validate:"required,max=255"`
+	Label        string   `gorm:"type:varchar(255);not null;uniqueIndex" validate:"required,max=255"`
+	SearchKey    []string `gorm:"type:json;serializer:json"`
+	Description  *string  `gorm:"type:text"`
+	Region       *string  `gorm:"type:varchar(10)"` // bac | trung | nam
+	Vegetarian   *string  `gorm:"type:varchar(10)"` // yes | no | depends
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Images       []FoodImage       `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+	Variants     []FoodVariant     `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+	Translations []FoodTranslation `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
+	Allergens    []FoodAllergen    `gorm:"foreignKey:FoodID;references:FoodID;constraint:OnDelete:CASCADE"`
 }
 
 type Size struct {

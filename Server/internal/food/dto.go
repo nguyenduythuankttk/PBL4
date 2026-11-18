@@ -15,6 +15,7 @@ type UpdateRequest struct {
 	SearchKey   []string `json:"search_key"`
 	Description *string  `json:"description"`
 }
+
 type AddPictureRequest struct {
 	URL string `json:"url" binding:"required,url"`
 }

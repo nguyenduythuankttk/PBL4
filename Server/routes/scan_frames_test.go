@@ -59,7 +59,7 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	defer ai.Close()
 
 	db := testdb.Open(t)
-	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}, &food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
+	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}, &food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := &user.User{UserName: "owner", Email: "owner@x.vn"}

@@ -31,7 +31,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db := testdb.Open(t)
 	// device_members: điều kiện "scan user được xem" (repository.visible) đọc bảng này
-	if err := db.AutoMigrate(&food.Food{}, &Scan{}, &ScanResult{}, &device.DeviceMember{}); err != nil {
+	if err := db.AutoMigrate(&food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &Scan{}, &ScanResult{}, &device.DeviceMember{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []food.Food{{Name: "Phở", Label: "pho"}, {Name: "Bún bò Huế", Label: "bun_bo_hue"}} {
