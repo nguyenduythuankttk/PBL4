@@ -1,0 +1,87 @@
+GỢI Ý QUÁN CHO MÓN VỪA NHẬN DIỆN (N8)
+=====================================
+
+API (công khai, không cần đăng nhập):
+  GET /api/v1/foods/:id/recommend-stores?lat=&lng=&limit=5[&lang=]
+  - lat, lng: vị trí người dùng (hoặc vị trí máy quét). Phải có cả 2 hoặc không có cái nào.
+  - limit: 1..20, mặc định 5.
+  - lang: như GET /foods (?lang= > Accept-Language > vi). Tên quán chưa có bản dịch, lang chỉ báo lại tiếng đã chọn.
+Code: Server/internal/recommend/recommend.go (công thức), handler.go (đọc DB: 3 truy vấn cho mọi số quán).
+
+Vì sao không dùng AI: viết được quy tắc thì viết quy tắc. Không có dữ liệu "gợi ý đúng / sai" để train,
+và công thức thì giải thích được từng con số.
+
+
+1. Quán nào được xét
+--------------------
+- Chỉ quán có món này trong thực đơn và đang bán (menus.is_available = 1; món "tạm hết" không gợi ý).
+- Quán đang đóng cửa vẫn trả về, open_now = false, luôn xếp SAU mọi quán đang mở.
+
+
+2. Ba thành phần, mỗi thành phần trong khoảng 0..1
+-------------------------------------------------
+rating (điểm đánh giá, trung bình Bayes):
+    Bayes = (C·m + R·n) / (C + n)          rating = Bayes / 5
+    R = điểm trung bình của quán (stores.rating), n = số đánh giá (stores.rating_count),
+    m = điểm trung bình của MỌI quán đã có đánh giá (quán n = 0 không tính vào m),
+    C = 5: coi như mỗi quán có thêm 5 đánh giá "ảo" bằng đúng m.
+    Mục đích: quán 5 sao nhưng chỉ 1 đánh giá bị kéo về gần m; quán nhiều đánh giá giữ gần điểm thật.
+    Quán chưa ai chấm (n = 0) có Bayes = m.
+
+popularity (độ phổ biến):
+    popularity = ln(1 + n) / ln(1 + n_max)      n_max = số đánh giá lớn nhất trong các quán được xét
+    Dùng log để quán 500 đánh giá không bỏ xa quán 50 đánh giá gấp 10 lần. n_max = 0 thì mọi quán = 0.
+
+distance (khoảng cách):
+    distance = e^(−d / d0)      d = khoảng cách (mét, công thức haversine), d0 = 1500 m
+    d = 0 -> 1; d = 1,5 km -> 0,37; d = 3 km -> 0,14; d = 5 km -> 0,04.
+    Không có lat / lng: BỎ thành phần này và chia lại trọng số cho 2 thành phần còn lại.
+
+
+3. Điểm và thứ tự
+-----------------
+    score = 0,5·rating + 0,2·popularity + 0,3·distance
+    Không có toạ độ: score = (0,5/0,7)·rating + (0,2/0,7)·popularity = 0,714·rating + 0,286·popularity
+Thứ tự: quán đang mở trước -> score cao trước -> gần trước -> store_id.
+Trọng số và C, d0 đọc từ biến môi trường (Server/.env), để trống thì dùng số trên:
+    RECOMMEND_W_RATING=0.5  RECOMMEND_W_POPULARITY=0.2  RECOMMEND_W_DISTANCE=0.3  (tự chia lại cho tổng = 1)
+    RECOMMEND_C=5  RECOMMEND_D0_M=1500
+Phản hồi trả "weights" là trọng số thật đã dùng, "parts" là 3 thành phần của từng quán, score làm tròn 3 chữ số.
+
+
+4. Lý do (reason) để app hiện câu giải thích
+-------------------------------------------
+"gần"      = d ≤ 1 km (chỉ khi có toạ độ)
+"điểm cao" = Bayes ≥ 4,2 sao VÀ có ít nhất 5 đánh giá (quán chưa ai chấm / ít đánh giá không được gọi là điểm cao)
+    gần và điểm cao   -> near_and_top_rated
+    điểm cao          -> top_rated
+    gần               -> nearest
+    còn lại           -> popular   (không gần, chưa đủ điểm cao: xếp nhờ độ phổ biến)
+
+
+5. Bảng tính tay (test: Server/internal/recommend/recommend_test.go, TestRankMatchesHandTable)
+-----------------------------------------------------------------------------------------------
+C = 5, d0 = 1500 m, trọng số 0,5 / 0,2 / 0,3. Lúc 12:00; D mở 17:00–23:00 nên đang đóng.
+m = (5,0 + 4,6 + 4,0 + 4,8) / 4 = 4,6 (E chưa ai chấm, không tính). n_max = 128. ln 129 = 4,8598.
+
+ quán  R    n    d(m)   Bayes                      rating  popularity        distance   score   lý do
+ A     5,0  1    300    (23 + 5)/6       = 4,667   0,933   ln2/ln129 = 0,143  0,819     0,741   nearest (1 đánh giá < 5)
+ B     4,6  128  1200   (23 + 588,8)/133 = 4,600   0,920   1,000             0,449     0,795   top_rated
+ C     4,0  40   200    (23 + 160)/45    = 4,067   0,813   ln41/ln129 = 0,764 0,875     0,822   nearest (Bayes < 4,2)
+ D     4,8  60   5000   (23 + 288)/65    = 4,785   0,957   ln61/ln129 = 0,846 0,036     0,658   top_rated (đang đóng)
+ E     0    0    100    23/5             = 4,600   0,920   0                 0,936     0,741   nearest (chưa ai chấm)
+
+Ví dụ C: 0,5·0,813 + 0,2·0,764 + 0,3·0,875 = 0,407 + 0,153 + 0,263 = 0,822.
+Thứ tự: C (0,822) > B (0,795) > A (0,741) > E (0,741) > D (đóng cửa, xếp cuối dù 0,658).
+A (5 sao, 1 đánh giá) bị kéo về 4,67 và đứng sau B (4,6 sao, 128 đánh giá) vì B phổ biến hơn hẳn.
+Ghi chú: phần rating của A (4,67) vẫn nhỉnh hơn B (4,60) vì m ở dữ liệu này cao (4,6); m càng thấp thì A bị kéo xuống càng mạnh.
+
+Không có toạ độ (trọng số 0,714 / 0,286):
+ B 0,943 top_rated > C 0,799 popular > A 0,707 popular > E 0,657 popular > D (đóng) 0,925 top_rated
+
+
+6. Số truy vấn DB
+-----------------
+3 truy vấn cho mọi số quán: (1) món có tồn tại không, (2) AVG(rating) của quán có đánh giá = m,
+(3) các quán có món trong thực đơn (JOIN menus). Khoảng cách, điểm, xếp hạng tính trong Go.
+ponytail: tính trên mọi quán có món; vài nghìn quán thì lọc trước bằng khung lat/lng trong SQL.

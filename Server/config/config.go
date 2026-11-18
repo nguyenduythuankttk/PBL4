@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -92,6 +93,15 @@ type Config struct{
 	// Phải cùng con số với CONFIRM_FRAMES trong AI/ai-service/config.py.
 	AIConfirmFrames int
 	SMTP SMTPConfig
+	// Gợi ý quán (N8, docs/goi-y-quan.txt): RECOMMEND_W_RATING / _W_POPULARITY / _W_DISTANCE (0..1, tự chia lại cho
+	// tổng = 1), RECOMMEND_C (hằng số Bayes), RECOMMEND_D0_M (mét: xa thêm d0 thì điểm khoảng cách còn 1/e)
+	Recommend RecommendConfig
+}
+
+// RecommendConfig: cùng thứ tự trường với recommend.Params (routes đổi kiểu trực tiếp)
+type RecommendConfig struct {
+	WRating, WPopularity, WDistance float64
+	C, D0                           float64
 }
 func getENV(key,defaultValue string) string{
 	value  := os.Getenv(key)
@@ -138,6 +148,18 @@ func getRatioENV(key string, defaultValue float64) float64{
 	v, err := strconv.ParseFloat(value, 64)
 	if err != nil || !(v >= 0 && v <= 1) { // viết kiểu này để NaN cũng bị loại
 		log.Fatalf("%s phai la so tu 0 den 1, dang la %q", key, value)
+	}
+	return v
+}
+// getPositiveFloatENV: số thực > 0, sai thì dừng như getRatioENV
+func getPositiveFloatENV(key string, defaultValue float64) float64{
+	value := os.Getenv(key)
+	if value == ""{
+		return defaultValue
+	}
+	v, err := strconv.ParseFloat(value, 64)
+	if err != nil || !(v > 0) || math.IsInf(v, 1) {
+		log.Fatalf("%s phai la so lon hon 0, dang la %q", key, value)
 	}
 	return v
 }
@@ -211,6 +233,13 @@ func Load() *Config{
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
 		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),
+		Recommend: RecommendConfig{
+			WRating:     getRatioENV("RECOMMEND_W_RATING", 0.5),
+			WPopularity: getRatioENV("RECOMMEND_W_POPULARITY", 0.2),
+			WDistance:   getRatioENV("RECOMMEND_W_DISTANCE", 0.3),
+			C:           getPositiveFloatENV("RECOMMEND_C", 5),
+			D0:          getPositiveFloatENV("RECOMMEND_D0_M", 1500),
+		},
 		SMTP: SMTPConfig{
 			Host:     getENV("SMTP_HOST", ""),
 			Port:     getENV("SMTP_PORT", "587"),
