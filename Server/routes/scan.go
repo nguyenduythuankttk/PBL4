@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
 	ai := aiclient.New(cfg.AIURL)
 	if cfg.AITimeoutPredict > 0 { // test dựng Config tay thì giữ hạn mặc định của aiclient
 		ai.PredictTimeout = cfg.AITimeoutPredict
@@ -29,6 +29,7 @@ func registerScan(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images 
 	scans.GET("", h.List)
 	scans.GET("/:id", h.Get)
 	scans.POST("/:id/confirm", h.Confirm)
+	admin.GET("/scans", h.AdminList) // web admin: lượt quét của mọi máy / mọi người
 
 	// ESP32: xác thực bằng header X-Device-Key nên nằm ngoài group /devices (group đó cần JWT)
 	devices := device.NewService(device.NewRepository(db))

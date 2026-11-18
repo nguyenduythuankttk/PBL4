@@ -252,7 +252,22 @@ func (h *Handler) List(c *gin.Context) {
 		httpx.BindError(c, err)
 		return
 	}
-	res, err := h.svc.List(userID, q)
+	res, err := h.svc.List(&userID, q)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GET /admin/scans?page=&size=&device_id=  (web admin): mọi scan, mới nhất trước — trang "Trạng thái hệ thống"
+func (h *Handler) AdminList(c *gin.Context) {
+	var q ListQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	res, err := h.svc.List(nil, q)
 	if err != nil {
 		respondError(c, err)
 		return

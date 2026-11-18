@@ -48,10 +48,14 @@ func (r *Repository) FindVisible(id uint, userID uuid.UUID) (*Scan, error) {
 	return &s, nil
 }
 
-func (r *Repository) List(userID uuid.UUID, deviceID *uint, offset, limit int) ([]Scan, int64, error) {
+// List: scan user xem được; userID = nil thì mọi scan (web admin, GET /admin/scans)
+func (r *Repository) List(userID *uuid.UUID, deviceID *uint, offset, limit int) ([]Scan, int64, error) {
 	// tạo query mới mỗi lần dùng: gọi Count rồi dùng lại cùng 1 *gorm.DB cho Find sẽ bị dính điều kiện
 	filter := func() *gorm.DB {
-		tx := visible(r.db.Model(&Scan{}), userID)
+		tx := r.db.Model(&Scan{})
+		if userID != nil {
+			tx = visible(tx, *userID)
+		}
 		if deviceID != nil {
 			tx = tx.Where("scans.device_id = ?", *deviceID)
 		}
