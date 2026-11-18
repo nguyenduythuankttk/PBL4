@@ -2,69 +2,63 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/webp" href="/san/bump_logo.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Đăng nhập · PBL4 Admin</title>
+    <meta name="color-scheme" content="light" />
+    <title>Đăng nhập · SAN Admin</title>
     <link rel="stylesheet" href="/css/login.css" />
-    <script src="/theme.js"></script>
     <script type="module" src="/js/login.js"></script>
   </head>
   <body>
-    <!-- nền: hai quầng sáng trôi chậm và lớp hạt bụi (js/login.js vẽ lên canvas) -->
-    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      <div class="glow top-[4%] left-[6%] text-primary"></div>
-      <div class="glow right-[6%] bottom-[4%] text-warning [animation-delay:-5s]"></div>
-      <canvas id="particles" class="absolute inset-0 size-full text-muted"></canvas>
-    </div>
+    <!-- nền: họa tiết rau củ của app (pattern_herbs.webp) làm nhạt trên nền giấy -->
+    <div class="herbs pointer-events-none fixed inset-0 opacity-30" aria-hidden="true"></div>
+    <!-- dải 3 khối đỏ gạch / vàng nghệ / xanh rêu 1:2:1 như header của app -->
+    <div class="relative grid h-3 grid-cols-[1fr_2fr_1fr]" aria-hidden="true"><div class="bg-brick"></div><div class="bg-turmeric"></div><div class="bg-moss"></div></div>
 
-    <div class="relative flex min-h-dvh flex-col">
-      <header class="flex items-center justify-between px-5 pt-5 sm:px-9 sm:pt-7">
-        <div id="brand"></div>
-        <button type="button" id="theme" class="btn btn-ghost btn-icon"></button>
-      </header>
-
-      <main class="flex flex-1 flex-col items-center justify-center px-4 pt-8 pb-12 short:pt-4 short:pb-6">
-        <div class="w-full max-w-[440px]">
-          <div class="auth-card px-6 py-9 sm:px-8 sm:py-10 short:py-7">
-            <div class="text-center">
-              <h1 class="auth-title text-[1.85rem] leading-snug font-extrabold tracking-[-0.02em]">Chào mừng trở lại</h1>
-              <p class="mt-1.5 text-sm leading-relaxed text-balance text-muted">Dùng email và mật khẩu của tài khoản quản trị.</p>
+    <main class="relative flex min-h-[calc(100dvh-0.75rem)] flex-col items-center justify-center px-4 pt-8 pb-12 short:pt-4 short:pb-6">
+      <div class="w-full max-w-[440px]">
+        <div class="auth-card px-6 py-8 sm:px-8 sm:py-9 short:py-6">
+          <div class="flex flex-col items-center text-center">
+            <div class="flex items-center gap-3">
+              <img src="/san/bump_logo.webp" alt="" width="512" height="512" class="size-20 rounded-full short:size-16" />
+              <img src="/san/wordmark_bump.webp" alt="SAN" width="629" height="375" class="h-16 w-auto short:h-13" />
             </div>
-
-            <div id="notice" class="mt-6 space-y-3 empty:hidden short:mt-4"></div>
-
-            <form id="login-form" novalidate class="mt-7 space-y-5 short:mt-5 short:space-y-4">
-              <div>
-                <div class="float-field">
-                  <input id="email" name="email" type="email" autocomplete="username" inputmode="email" placeholder=" " autofocus />
-                  <label for="email">Email</label>
-                </div>
-                <p class="field-error mt-1.5 px-1" data-error="email" role="alert"></p>
-              </div>
-              <div>
-                <div class="float-field">
-                  <input id="password" name="password" type="password" autocomplete="current-password" placeholder=" " class="pr-13" />
-                  <label for="password">Mật khẩu</label>
-                  <button
-                    type="button"
-                    id="toggle-password"
-                    aria-label="Hiện mật khẩu"
-                    aria-pressed="false"
-                    class="absolute top-1/2 right-1.5 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors duration-200 hover:bg-subtle hover:text-fg aria-pressed:text-primary"
-                  ></button>
-                </div>
-                <p class="field-error mt-1.5 px-1" data-error="password" role="alert"></p>
-              </div>
-              <button type="submit" id="submit" class="btn auth-submit"><span id="submit-label">Đăng nhập</span></button>
-            </form>
+            <h1 class="mt-5 text-[2rem] leading-tight short:mt-3">Chào mừng trở lại</h1>
+            <p class="mt-1 text-[15px] leading-relaxed text-balance text-muted">Dùng email và mật khẩu của tài khoản quản trị.</p>
           </div>
 
-          <p class="mt-6 flex items-start gap-2.5 px-2 text-[13px] leading-relaxed text-muted short:mt-4" id="footnote">
-            Tài khoản đăng ký từ ứng dụng có vai trò người dùng thường và không truy cập được trang này.
-          </p>
+          <div id="notice" class="mt-6 space-y-3 empty:hidden short:mt-4"></div>
+
+          <form id="login-form" novalidate class="mt-7 space-y-5 short:mt-5 short:space-y-4">
+            <div>
+              <div class="float-field">
+                <input id="email" name="email" type="email" autocomplete="username" inputmode="email" placeholder=" " autofocus />
+                <label for="email">Email</label>
+              </div>
+              <p class="field-error mt-1.5 px-1" data-error="email" role="alert"></p>
+            </div>
+            <div>
+              <div class="float-field">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder=" " class="pr-13" />
+                <label for="password">Mật khẩu</label>
+                <button
+                  type="button"
+                  id="toggle-password"
+                  aria-label="Hiện mật khẩu"
+                  aria-pressed="false"
+                  class="absolute top-1/2 right-1.5 grid size-10 -translate-y-1/2 place-items-center rounded-tile text-muted transition-colors duration-200 hover:bg-subtle hover:text-fg aria-pressed:text-ink"
+                ></button>
+              </div>
+              <p class="field-error mt-1.5 px-1" data-error="password" role="alert"></p>
+            </div>
+            <button type="submit" id="submit" class="btn btn-primary auth-submit"><span id="submit-label">Đăng nhập</span></button>
+          </form>
         </div>
-      </main>
-    </div>
+
+        <p class="mt-6 flex items-start gap-2.5 px-2 text-[13px] leading-relaxed text-muted short:mt-4" id="footnote">
+          Tài khoản đăng ký từ ứng dụng có vai trò người dùng thường và không truy cập được trang này.
+        </p>
+      </div>
+    </main>
   </body>
 </html>

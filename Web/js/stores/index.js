@@ -1,4 +1,4 @@
-import { Check, ExternalLink, MapPin, Pencil, Phone, Plus, Search, Store, Trash2, UtensilsCrossed, X } from 'lucide'
+import { Check, ExternalLink, MapPin, Pencil, Phone, Plus, Trash2, UtensilsCrossed, X } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { openBadge, openingHours, rating } from './form.js'
@@ -38,8 +38,8 @@ function draw(data, q) {
     render(
       list,
       q
-        ? emptyState({ icon: Search, title: 'Không có quán phù hợp', description: `Không tìm thấy quán nào có tên hoặc địa chỉ chứa “${q}”.`, action: h`<button type="button" class="${btn()}" data-clear>Xoá từ khoá</button>` })
-        : emptyState({ icon: Store, title: 'Chưa có quán nào', description: 'Thêm quán đầu tiên để bắt đầu xây dựng menu.', action: h`<a href="/stores/new.html" class="${btn('primary')}">${icon(Plus)}Thêm quán</a>` }),
+        ? emptyState({ art: 'search', title: 'Không có quán phù hợp', description: `Không tìm thấy quán nào có tên hoặc địa chỉ chứa “${q}”.`, action: h`<button type="button" class="${btn()}" data-clear>Xoá từ khoá</button>` })
+        : emptyState({ art: 'stall', title: 'Chưa có quán nào', description: 'Thêm quán đầu tiên để bắt đầu xây dựng menu.', action: h`<a href="/stores/new.html" class="${btn('primary')}">${icon(Plus)}Thêm quán</a>` }),
     )
     list.querySelector('[data-clear]')?.addEventListener('click', stores.clear)
     return
@@ -112,7 +112,7 @@ const sugEl = document.getElementById('suggestions')
 
 async function loadSuggestions() {
   const header = (count) => h`<div class="px-5 pt-5 sm:px-6 sm:pt-6">
-      <h2 class="text-[17px] leading-snug font-bold text-fg">Quán đề xuất chờ duyệt${count}</h2>
+      <h2 class="text-[1.375rem] leading-tight text-fg">Quán đề xuất chờ duyệt${count}</h2>
       <p class="mt-1 text-sm leading-relaxed text-muted">Quán chỉ hiện trong ứng dụng sau khi được duyệt. Duyệt xong có thể sửa thông tin và thêm menu như quán bình thường.</p>
     </div>`
   render(sugEl, h`${header('')}<div class="p-5 sm:p-6">${loadingBlock('Đang tải quán đề xuất…', 'py-6')}</div>`)

@@ -2,12 +2,11 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/webp" href="/san/bump_logo.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Camera nhận diện · PBL4 Admin</title>
+    <meta name="color-scheme" content="light" />
+    <title>Camera nhận diện · SAN Admin</title>
     <link rel="stylesheet" href="/css/live/index.css" />
-    <script src="/theme.js"></script>
     <script type="module" src="/js/live/index.js"></script>
   </head>
   <body>
@@ -22,7 +21,7 @@
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
           <section class="card overflow-hidden">
-            <div id="video" class="relative aspect-[4/3] bg-[rgb(16_24_19)]"></div>
+            <div id="video" class="relative aspect-[4/3] bg-indigo"></div>
             <p class="px-5 py-3 text-xs text-muted">Đặt món vào trong khung vuông nét đứt, model chỉ nhìn phần này.</p>
           </section>
           <section id="status" class="card"></section>
@@ -31,7 +30,7 @@
         <section class="card mt-6">
           <div class="flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-6">
             <div class="min-w-0">
-              <h2 class="text-[17px] leading-snug font-bold text-fg">Đã lưu vào hệ thống</h2>
+              <h2 class="text-[1.375rem] leading-tight text-fg">Đã lưu vào hệ thống</h2>
               <p class="mt-1 text-sm leading-relaxed text-muted">Mỗi lần AI chốt món, ảnh và kết quả được lưu vào cơ sở dữ liệu qua backend.</p>
             </div>
             <span id="scans-spinner"></span>

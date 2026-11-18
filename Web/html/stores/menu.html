@@ -2,12 +2,11 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/webp" href="/san/bump_logo.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Menu quán · PBL4 Admin</title>
+    <meta name="color-scheme" content="light" />
+    <title>Menu quán · SAN Admin</title>
     <link rel="stylesheet" href="/css/stores/menu.css" />
-    <script src="/theme.js"></script>
     <script type="module" src="/js/stores/menu.js"></script>
   </head>
   <body>
@@ -26,18 +25,18 @@
 
         <template id="menu-tpl">
           <dl class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
-            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+            <div class="card px-5 py-4">
               <dt class="text-xs leading-tight font-medium text-muted">Món trong menu</dt>
               <dd class="mt-1 font-display text-[1.65rem] leading-tight font-extrabold text-fg tabular" id="stat-foods"></dd>
             </div>
-            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+            <div class="card px-5 py-4">
               <dt class="text-xs leading-tight font-medium text-muted">Đang bán</dt>
               <dd class="mt-1 flex items-baseline gap-1.5">
                 <span class="font-display text-[1.65rem] leading-tight font-extrabold text-success tabular" id="stat-available"></span>
                 <span class="hidden text-xs text-muted sm:inline" id="stat-rows"></span>
               </dd>
             </div>
-            <div class="rounded-card bg-surface px-5 py-4 shadow-card ring-1 ring-edge">
+            <div class="card px-5 py-4">
               <dt class="text-xs leading-tight font-medium text-muted">Ngừng bán</dt>
               <dd class="mt-1 font-display text-[1.65rem] leading-tight font-extrabold text-fg tabular" id="stat-unavailable"></dd>
             </div>
