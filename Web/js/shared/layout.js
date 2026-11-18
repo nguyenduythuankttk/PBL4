@@ -1,5 +1,5 @@
 // Khung chung của các trang quản trị: kiểm tra đăng nhập, header 3 khối SAN, sidebar, menu tài khoản, trạng thái API
-import { Activity, ChevronDown, Cpu, LayoutDashboard, LogOut, Menu, QrCode, ScanEye, Soup, Store, UserRound, X } from 'lucide'
+import { Activity, ChartColumn, ChevronDown, Cpu, LayoutDashboard, LogOut, Menu, QrCode, ScanEye, Soup, Store, UserRound, X } from 'lucide'
 import { API_ORIGIN, adminClaims, api, isApiError, logout } from './api.js'
 import { avatar, btn, h, icon, render, toast } from './ui.js'
 
@@ -53,6 +53,7 @@ const NAV = [
       { key: 'devices', href: '/devices/', label: 'Thiết bị ESP', icon: Cpu },
       { key: 'qr', href: '/stores/qr.html', label: 'In mã QR quán', icon: QrCode },
       { key: 'status', href: '/status/', label: 'Trạng thái hệ thống', icon: Activity },
+      { key: 'stats', href: '/stats/', label: 'Thống kê', icon: ChartColumn },
     ],
   },
   { title: 'Tài khoản', items: [{ key: 'profile', href: '/profile/', label: 'Hồ sơ của tôi', icon: UserRound }] },

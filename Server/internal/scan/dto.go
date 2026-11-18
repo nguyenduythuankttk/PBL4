@@ -65,6 +65,8 @@ type CreateInput struct {
 	Predictions []aiclient.Prediction
 	// Số khung đã chốt, chỉ có ở luồng stream
 	FramesConfirmed *uint
+	// Lúc bấm "Quét" (nil nếu không có)
+	StartedAt *time.Time
 }
 
 type ResultItem struct {
