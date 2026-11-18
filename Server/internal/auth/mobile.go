@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 	"golang.org/x/oauth2"
 )
 
@@ -105,7 +106,7 @@ func (h *Handler) redirectMobile(c *gin.Context, q url.Values) {
 func (h *Handler) OAuthExchange(c *gin.Context) {
 	var req OAuthExchangeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	flow, ok := h.flows.take("c:" + req.Code)

@@ -54,7 +54,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Create(storeID, &req)
@@ -98,7 +98,7 @@ func (h *Handler) Update(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Update(storeID, foodID, size, &req)

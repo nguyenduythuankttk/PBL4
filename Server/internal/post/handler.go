@@ -59,7 +59,7 @@ func admin(c *gin.Context) bool {
 func bindList(c *gin.Context) (ListQuery, bool) {
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return q, false
 	}
 	return q, true
@@ -67,7 +67,7 @@ func bindList(c *gin.Context) (ListQuery, bool) {
 
 func bindJSON(c *gin.Context, req any) bool {
 	if err := c.ShouldBindJSON(req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return false
 	}
 	return true

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 	"golang.org/x/oauth2"
 	"gorm.io/gorm"
 )
@@ -58,7 +59,7 @@ func respondError(c *gin.Context, err error) {
 func (h *Handler) SendRegisterOTP(c *gin.Context) {
 	var req SendOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.SendRegisterOTP(req.Email); err != nil {
@@ -71,7 +72,7 @@ func (h *Handler) SendRegisterOTP(c *gin.Context) {
 func (h *Handler) Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Register(&req)
@@ -85,7 +86,7 @@ func (h *Handler) Register(c *gin.Context) {
 func (h *Handler) Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	// RemoteIP: IP của kết nối, không đọc X-Forwarded-For (gin mặc định tin mọi proxy nên header đó giả được)
@@ -109,7 +110,7 @@ func (h *Handler) Login(c *gin.Context) {
 func (h *Handler) Refresh(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Refresh(req.RefreshToken)
@@ -123,7 +124,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 func (h *Handler) Logout(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.Logout(req.RefreshToken); err != nil {

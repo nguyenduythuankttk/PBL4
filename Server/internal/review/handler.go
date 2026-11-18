@@ -53,7 +53,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if !h.images.RequireOwned(c, req.ImageURLs) {
@@ -74,7 +74,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	result, err := h.svc.List(c.Request.Context(), viewer(c), id, q)
@@ -132,7 +132,7 @@ func (h *Handler) Update(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if req.ImageURLs != nil && !h.images.RequireOwned(c, *req.ImageURLs) {
