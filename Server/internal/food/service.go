@@ -124,8 +124,12 @@ func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 		Label:       req.Label,
 		SearchKey:   req.SearchKey,
 		Description: req.Description,
+		Region:      req.Region,
+		Vegetarian:  req.Vegetarian,
 		Images:      images,
 		Variants:    variants,
+		// bản vi tạo cùng giao dịch với món (GORM ghi association trong transaction của Create)
+		Translations: []FoodTranslation{{Lang: LangVI, Name: req.Name, Description: req.Description, Reviewed: true}},
 	}
 	if err := svc.repo.Create(f); err != nil {
 		if errors.Is(err, gorm.ErrForeignKeyViolated) {
@@ -177,11 +181,74 @@ func (svc *Service) UpdateFood(id uint, req *UpdateRequest) (*Response, error) {
 	if req.Description != nil {
 		f.Description = req.Description
 	}
+	if req.Region != nil {
+		f.Region = emptyToNil(*req.Region)
+	}
+	if req.Vegetarian != nil {
+		f.Vegetarian = emptyToNil(*req.Vegetarian)
+	}
 
 	if err := svc.repo.Update(f); err != nil {
 		return nil, err
 	}
-	return toResponse(f, LangAll), nil
+	return svc.GetFood(id, LangAll) // đọc lại: bản vi vừa đồng bộ
+}
+
+func emptyToNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func checkTranslation(lang string, req *TranslationRequest) error {
+	if !isLang(lang) {
+		return ErrUnsupportedLang
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		return ErrNameRequired
+	}
+	return nil
+}
+
+func newTranslation(foodID uint, lang string, req *TranslationRequest) *FoodTranslation {
+	return &FoodTranslation{FoodID: foodID, Lang: lang, Name: strings.TrimSpace(req.Name), Description: req.Description,
+		Ingredients: req.Ingredients, Reviewed: req.Reviewed}
+}
+
+// SaveTranslation: PUT /admin/foods/:id/translations/:lang
+func (svc *Service) SaveTranslation(foodID uint, lang string, req *TranslationRequest) (*TranslationResponse, error) {
+	if err := checkTranslation(lang, req); err != nil {
+		return nil, err
+	}
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
+	}
+	t := newTranslation(foodID, lang, req)
+	if err := svc.repo.SaveTranslation(t); err != nil {
+		return nil, err
+	}
+	ingredients := t.Ingredients
+	if ingredients == nil {
+		ingredients = []string{}
+	}
+	return &TranslationResponse{FoodID: foodID, Lang: lang, Name: t.Name, Description: t.Description,
+		Ingredients: ingredients, Reviewed: t.Reviewed, UpdatedAt: t.UpdatedAt}, nil
+}
+
+// SetAllergens: PUT /admin/foods/:id/allergens, trả món (lang=all) sau khi lưu
+func (svc *Service) SetAllergens(foodID uint, req *AllergensRequest) (*Response, error) {
+	codes, err := ValidAllergens(req.Codes)
+	if err != nil {
+		return nil, err
+	}
+	if err := svc.ensureFood(foodID); err != nil {
+		return nil, err
+	}
+	if err := svc.repo.ReplaceAllergens(foodID, codes); err != nil {
+		return nil, err
+	}
+	return svc.GetFood(foodID, LangAll)
 }
 
 func (svc *Service) DeleteFood(id uint) error {

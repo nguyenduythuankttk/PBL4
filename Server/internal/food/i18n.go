@@ -15,7 +15,9 @@ import (
 var AllergenCodes = []string{"peanut", "shellfish", "fish", "egg", "milk", "gluten", "soy", "sesame", "fish_sauce"}
 
 var (
+	ErrUnsupportedLang = errors.New("unsupported language")
 	ErrInvalidAllergen = errors.New("invalid allergen code")
+	ErrNameRequired    = errors.New("translation name required")
 )
 
 // FoodTranslation: nội dung món theo 1 tiếng. Bản vi là gốc, luôn đồng bộ với foods.name / foods.description.

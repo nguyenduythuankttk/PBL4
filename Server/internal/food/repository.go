@@ -25,8 +25,56 @@ func (r *Reponsitory) Create(food *Food) error {
 	return r.db.Create(food).Error
 }
 
+// Update lưu cột của foods và bản vi trong cùng giao dịch (bản vi = foods.name / description)
 func (r *Reponsitory) Update(food *Food) error {
-	return r.db.Omit(clause.Associations).Save(food).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Omit(clause.Associations).Save(food).Error; err != nil {
+			return err
+		}
+		return syncVI(tx, food)
+	})
+}
+
+// syncVI ghi foods.name / description vào bản vi (giữ thành phần, ô đã duyệt đang có)
+func syncVI(tx *gorm.DB, f *Food) error {
+	vi := FoodTranslation{FoodID: f.FoodID, Lang: LangVI, Name: f.Name, Description: f.Description, Reviewed: true}
+	return tx.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"name", "description", "updated_at"})}).
+		Create(&vi).Error
+}
+
+// SaveTranslation ghi 1 tiếng; tiếng vi thì đổi luôn foods.name / description (cùng giao dịch)
+func (r *Reponsitory) SaveTranslation(t *FoodTranslation) error {
+	return r.db.Transaction(func(tx *gorm.DB) error { return saveTranslation(tx, t) })
+}
+
+func saveTranslation(tx *gorm.DB, t *FoodTranslation) error {
+	if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(t).Error; err != nil {
+		return err
+	}
+	if t.Lang != LangVI {
+		return nil
+	}
+	return tx.Model(&Food{}).Where("food_id = ?", t.FoodID).
+		Updates(map[string]any{"name": t.Name, "description": t.Description}).Error
+}
+
+// ReplaceAllergens thay toàn bộ mã dị ứng của 1 món
+func (r *Reponsitory) ReplaceAllergens(foodID uint, codes []string) error {
+	return r.db.Transaction(func(tx *gorm.DB) error { return replaceAllergens(tx, foodID, codes) })
+}
+
+func replaceAllergens(tx *gorm.DB, foodID uint, codes []string) error {
+	if err := tx.Where("food_id = ?", foodID).Delete(&FoodAllergen{}).Error; err != nil {
+		return err
+	}
+	if len(codes) == 0 {
+		return nil
+	}
+	rows := make([]FoodAllergen, len(codes))
+	for i, code := range codes {
+		rows[i] = FoodAllergen{FoodID: foodID, AllergenCode: code}
+	}
+	return tx.Create(&rows).Error
 }
 
 func (r *Reponsitory) FindByID(foodID uint) (*Food, error) {
