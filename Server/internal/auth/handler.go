@@ -45,7 +45,7 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
 	case errors.Is(err, ErrPasswordTooLong), errors.Is(err, ErrInvalidOTP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrOTPTooSoon):
+	case errors.Is(err, ErrOTPTooSoon), errors.Is(err, ErrTooManyRequests):
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
 	default:
 		log.Printf("auth: %v", err)

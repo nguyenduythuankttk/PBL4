@@ -67,7 +67,7 @@ func TestOAuthLinksOnlyVerifiedEmail(t *testing.T) {
 // Đăng ký bằng OTP và tài khoản admin tạo từ .env đều là email đã xác thực.
 func TestRegisterAndSeedAdminMarkEmailVerified(t *testing.T) {
 	svc, db := newTestService(t)
-	code, err := svc.otps.issue("reg@x.vn", time.Now())
+	code, err := svc.otps.issue("reg@x.vn", "reg@x.vn", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -70,6 +70,7 @@ const KNOWN_ERRORS = {
   'invalid allergen code': 'Mã dị ứng không hợp lệ.',
   'translation name required': 'Bản dịch phải có tên món.',
   'food has no image': 'Món mới chưa có ảnh: hãy thêm ảnh ở trang chi tiết món.',
+  'too many requests': 'Bạn thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.',
   'only jpeg, png, webp are allowed': 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
   'cannot read image': 'Không đọc được ảnh hoặc ảnh lớn hơn 5MB.',
   'upload failed': 'Tải ảnh lên thất bại, vui lòng thử lại.',
