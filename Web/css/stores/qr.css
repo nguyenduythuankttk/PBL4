@@ -1,0 +1,38 @@
+@import '../shared/style.css';
+
+/* Thẻ QR quán khổ A6 (105 × 148 mm), mỗi quán 1 trang khi in. Trên màn hình: xem trước thu nhỏ. */
+@page {
+  size: A6 portrait;
+  margin: 0;
+}
+
+.qr-card {
+  aspect-ratio: 105 / 148;
+  container-type: inline-size;
+}
+
+@media print {
+  /* chỉ in thẻ: ẩn header, sidebar, ngăn kéo (initAdmin chèn trước #shell) và phần chọn quán */
+  body > :not(#shell),
+  [data-picker] {
+    display: none !important;
+  }
+  #shell,
+  #main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  #cards {
+    display: block !important;
+  }
+  .qr-card {
+    width: 105mm;
+    height: 148mm;
+    aspect-ratio: auto;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
