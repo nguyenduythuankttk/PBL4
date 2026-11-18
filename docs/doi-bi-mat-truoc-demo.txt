@@ -1,0 +1,104 @@
+ĐỔI BÍ MẬT TRƯỚC DEMO (đợt 5 B13, máy B, 18/11/2026)
+=====================================================
+
+Vì sao: Server/.env đã lộ qua ảnh chụp màn hình 2 lần.
+- Ai có DB_PASSWORD thì vào được MySQL nếu tới được cổng 3306 (cùng mạng Wi-Fi, máy mở cổng).
+- Ai có JWT_SECERT thì tự ký được token đăng nhập của BẤT KỲ tài khoản nào, kể cả admin, không cần mật khẩu.
+=> Đổi cả 2 trước buổi demo, trên MỌI máy chạy server (máy demo, máy A, máy B): mỗi máy có Server/.env riêng.
+
+Quy tắc:
+- File này chỉ ghi TÊN biến, không ghi giá trị. Không dán giá trị mới vào chat, không chụp màn hình .env, không mở .env
+  trong khung xem file khi đang chia sẻ màn hình. Ai cần giá trị mới thì đưa qua kênh riêng (gặp trực tiếp, USB).
+- GIỮ NGUYÊN tên biến viết sai JWT_SECERT (không sửa thành JWT_SECRET): code đọc đúng tên này (Server/config/config.go),
+  đổi tên là server của mọi người không khởi động được.
+- Server/.env không vào git (Server/.gitignore). Kiểm: git check-ignore Server/.env phải in ra "Server/.env".
+- Giá trị mới: chuỗi ngẫu nhiên chỉ gồm 0-9 a-f (không có ký tự đặc biệt nên không vỡ dòng .env, không vỡ chuỗi kết nối
+  MySQL). Tạo bằng:
+      macOS / Linux:  openssl rand -hex 20          (DB_PASSWORD)     openssl rand -hex 32     (JWT_SECERT)
+      PowerShell:     $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+                      -join ($b | % { $_.ToString('x2') })
+
+
+1. ĐỔI DB_PASSWORD (mật khẩu tài khoản MySQL mà server dùng, tên tài khoản ở DB_USER)
+-------------------------------------------------------------------------------------
+Máy demo: dịch vụ Windows MySQL80 cổng 3306 (docs/demo-checklist.txt). Máy B: MySQL cài ở /usr/local/mysql cổng 3306.
+
+1.1 Dừng server Go (Ctrl+C ở cửa sổ server, hoặc đóng cửa sổ server mà scripts\start-demo.ps1 mở).
+1.2 Đổi mật khẩu bên trong MySQL. Đăng nhập bằng tài khoản quản trị MySQL, gõ mật khẩu khi được hỏi (không ghi mật khẩu
+    trên dòng lệnh):
+      Windows:  & "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p
+      macOS:    /usr/local/mysql/bin/mysql -u root -p
+    Trong mysql>:
+      SELECT user, host FROM mysql.user WHERE user = '<tên ở DB_USER>';
+      ALTER USER '<tên ở DB_USER>'@'<host ở dòng trên>' IDENTIFIED BY '<mật khẩu mới>';   -- mỗi dòng host 1 lần
+    - Trình mysql không ghi câu có IDENTIFIED / PASSWORD vào file lịch sử, nên mật khẩu mới không nằm lại trên máy.
+    - DB_USER là root thì câu trên đổi luôn mật khẩu root: lần sau đăng nhập mysql dùng mật khẩu mới.
+    - Dùng MySQL Workbench cũng được: Server > Users and Privileges > chọn tài khoản > Login > Password > Apply.
+1.3 Sửa Server/.env: dòng DB_PASSWORD= giá trị mới (không dấu nháy, không khoảng trắng).
+1.4 Bật lại server (scripts\start-demo.ps1, hoặc cd Server && go run ./cmd/api).
+1.5 Kiểm:
+    - curl http://localhost:8080/health  (PowerShell: irm http://localhost:8080/health) -> "mysql":"ok".
+      scripts\kiem-demo.ps1: dòng "Server Go (8080)" xanh, có mysql ok.
+    - .env sai mật khẩu thì server dừng ngay lúc khởi động, log "Khong ket noi duoc DB: ... Access denied ...".
+    - Đăng nhập mysql bằng mật khẩu CŨ phải bị "Access denied".
+    - Các lệnh phụ (cmd/seed, cmd/devtoken, cmd/cleanup, cmd/demo-data) đọc cùng Server/.env: không phải sửa gì thêm.
+
+
+2. ĐỔI JWT_SECERT (khoá ký token đăng nhập)
+-------------------------------------------
+2.1 Dừng server Go.
+2.2 Sửa Server/.env: dòng JWT_SECERT= khoá mới (tên biến giữ nguyên, viết sai như cũ).
+2.3 Thu hồi mọi phiên đăng nhập, để ai cũng phải đăng nhập lại. Trong mysql> (đăng nhập như 1.2):
+      USE <tên ở DB_NAME>;
+      UPDATE refresh_tokens SET revoked_at = NOW() WHERE revoked_at IS NULL;
+    Vì sao phải có bước này: refresh token là chuỗi ngẫu nhiên lưu trong bảng refresh_tokens (chỉ lưu SHA-256), KHÔNG ký
+    bằng JWT_SECERT. Chỉ đổi JWT_SECERT thì token truy cập cũ (sống JWT_ACCESS = 15 phút) hỏng ngay và token tự ký bằng
+    khoá cũ bị chặn, nhưng web admin / app tự xin token mới bằng refresh token (POST /api/v1/auth/refresh), nên người
+    dùng vẫn ở trạng thái đăng nhập. Thu hồi thì mọi phiên cũ hết, kể cả phiên của ai đó đã lấy được token.
+2.4 Bật lại server.
+2.5 Kiểm:
+    - Token cũ bị từ chối. TRƯỚC bước 2.2, lưu 1 token vào file, không in ra màn hình:
+          cd Server && go run ./cmd/devtoken > ../token-cu.txt
+      SAU bước 2.4:
+          curl -s -w " %{http_code}\n" -H "Authorization: Bearer $(cat ../token-cu.txt)" http://localhost:8080/api/v1/users/me
+          (PowerShell: curl.exe -s -w " %{http_code}" -H "Authorization: Bearer $(Get-Content ..\token-cu.txt)" http://localhost:8080/api/v1/users/me)
+      -> {"error":"invalid or expired token"} 401. Xong thì xoá file token-cu.txt.
+    - Web admin đang mở: bấm sang trang khác -> bị đưa về trang đăng nhập. App: mở lại -> màn đăng nhập.
+    - Đăng nhập lại bằng mật khẩu -> dùng bình thường.
+    - Trong mysql>: SELECT COUNT(*) FROM refresh_tokens WHERE revoked_at IS NULL;  -> 0 ngay sau 2.3, tăng dần khi mọi
+      người đăng nhập lại.
+2.6 Hệ quả:
+    - Mọi người (web admin, app trên mọi điện thoại, Postman) phải đăng nhập lại.
+    - Token Postman và PBL4_ADMIN_TOKEN của scripts/nhap_mon.py cũ hết hiệu lực: tạo lại bằng cd Server && go run ./cmd/devtoken.
+    - KHÔNG ảnh hưởng: máy quét ESP32 / kiosk (dùng X-Device-Key, khoá băm trong bảng devices: không phải nạp lại
+      firmware), mã QR check-in của quán, mật khẩu người dùng, mã OTP, dữ liệu.
+
+
+3. THỨ TỰ GỢI Ý (1 lần trước buổi demo, khoảng 10 phút)
+--------------------------------------------------------
+1) dừng server  2) đổi DB_PASSWORD (1.2, 1.3)  3) đổi JWT_SECERT (2.2) + thu hồi phiên (2.3)  4) bật server
+5) scripts\kiem-demo.ps1 xanh  6) đăng nhập lại web admin + app  7) xoá các ảnh cũ có .env trong máy / nhóm chat.
+
+
+4. BÍ MẬT KHÁC TRONG .env (chỉ tên; ảnh lộ có dòng nào thì đổi ở nơi cấp khoá, rồi sửa .env)
+-------------------------------------------------------------------------------------------
+- R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: Cloudflare > R2 > Manage API tokens: tạo token mới, xoá token cũ.
+- SMTP_PASSWORD: Gmail > Mật khẩu ứng dụng: xoá mật khẩu cũ, tạo mật khẩu mới.
+- GOOGLE_CLIENT_SECRET, FACEBOOK_APP_SECRET: Google Cloud Console / Meta for Developers: tạo secret mới.
+- TRANSLATION_GOOGLE_API_KEY (người dùng đã đổi ngày 18/11), TRANSLATION_AZURE_KEY, TRANSLATION_LIBRE_API_KEY: tạo khoá
+  mới, xoá khoá cũ.
+- ADMIN_PASSWORD: là mật khẩu hiện tại của tài khoản ADMIN_EMAIL (server chỉ dùng lúc tạo admin lần đầu, chưa có API đổi
+  mật khẩu). Ảnh lộ dòng này thì: đặt ADMIN_EMAIL mới + ADMIN_PASSWORD mới -> bật server (tự tạo admin mới) -> trong
+  mysql>: UPDATE users SET role = 'user' WHERE email = '<email admin cũ>';  -> xoá dòng ADMIN_PASSWORD khỏi .env.
+  Làm cùng mục 2 để phiên admin cũ hết ngay.
+- Khoá máy quét (device key) nếu từng hiện trong ảnh: web admin > Thiết bị ESP > "Tạo lại khoá" (có sau PR N6), rồi nạp
+  khoá mới vào kiosk.
+
+
+5. ĐÃ THỬ (máy B, 18/11/2026, server thử + MySQL 8 container, cùng DB, server thứ 2 dùng JWT_SECERT mới)
+------------------------------------------------------------------------------------------------------
+- DB_PASSWORD sai: server dừng lúc khởi động, log "Khong ket noi duoc DB: Error 1045 (28000): Access denied ...".
+- Token ký bằng khoá cũ gửi tới server khoá mới: 401 {"error":"invalid or expired token"}.
+- Chưa thu hồi phiên: refresh token cũ đổi được token mới trên server khoá mới (200), dùng tiếp bình thường. Đây là lý do
+  phải có bước 2.3.
+- Sau UPDATE refresh_tokens ... (2.3): refresh -> 401 {"error":"invalid or expired refresh token"}; đăng nhập lại -> 200.
