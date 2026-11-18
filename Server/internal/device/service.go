@@ -155,6 +155,19 @@ func (s *Service) ListAll(userID uuid.UUID, q *ListQuery) (*ListResponse, error)
 }
 
 // UpdateByAdmin không thay đổi chủ sở hữu hay quyền chia sẻ thiết bị.
+// GetByAdmin: admin xem mọi thiết bị, không cần là chủ / thành viên (màn kiosk lớn trên web, N7)
+func (s *Service) GetByAdmin(id uint, adminID uuid.UUID) (*Response, error) {
+	d, err := s.repo.FindByID(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrDeviceNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := adminResponse(d, adminID)
+	return &res, nil
+}
+
 func (s *Service) UpdateByAdmin(id uint, userID uuid.UUID, req *UpdateRequest) (*Response, error) {
 	d, err := s.repo.FindByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {

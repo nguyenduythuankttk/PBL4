@@ -6,6 +6,8 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -21,6 +23,13 @@ import (
 type Handler struct {
 	svc    *Service
 	images *upload.Uploader
+	// streak của khung gần nhất mỗi máy quét (device_id -> frameStreak): màn kiosk lớn vẽ chấm đếm khung (N7)
+	streaks sync.Map
+}
+
+type frameStreak struct {
+	n  int
+	at time.Time
 }
 
 func NewHandler(svc *Service, images *upload.Uploader) *Handler {
@@ -184,6 +193,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		respondError(c, ErrAIUnavailable)
 		return
 	}
+	h.streaks.Store(deviceID, frameStreak{n: fr.Streak, at: time.Now()})
 	out := gin.H{"status": fr.Status, "streak": fr.Streak}
 	if len(fr.Top) > 0 {
 		out["label"], out["confidence"] = fr.Top[0].Label, fr.Top[0].Confidence
