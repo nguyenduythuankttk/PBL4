@@ -1,0 +1,55 @@
+CHỖ CODE SERVER KHÁC HỢP ĐỒNG API (N11, 18/11/2026)
+=====================================================
+
+Đối chiếu: code server Go trên main 865b48f (Server/routes/, Server/internal/) với
+  - HOP-DONG-API-DAY-DU.md (15/11, Claude chat soạn, Thuận làm theo)
+  - HOP-DONG-DA-NGON-NGU.md (17/11)
+Người đối chiếu: Claude Code máy A, chỉ đọc Server/, không sửa server.
+Tài liệu đầy đủ từng route: docs/openapi.yaml (viết theo CODE, không theo hợp đồng).
+
+Mức: CAO = sai luồng app / demo; VỪA = app chạy được nhưng lệch, nên thống nhất; NHỎ = ghi cho biết.
+Đề xuất cột cuối chỉ là đề xuất: sửa server hay sửa hợp đồng do Claude chat + Thuận chốt.
+
+
+A. HOP-DONG-API-DAY-DU.md
+-------------------------
+
+| #  | Mục HĐ | Hợp đồng ghi | Code đang làm | Mức | Đề xuất |
+|----|--------|--------------|---------------|-----|---------|
+| 1  | 3.3 | Seed tạo sẵn qr_token cho mọi quán; server khởi động thì sinh mã cho quán chưa có | Không sinh lúc khởi động, seed không tạo. Mã chỉ sinh khi admin gọi GET (hoặc POST) /admin/stores/:id/qr-token | VỪA (demo: muốn in QR phải gọi API cho từng quán) | Thêm vào N6 (in QR quán demo): script gọi GET qr-token cho mọi quán, hoặc sinh lúc khởi động như HĐ |
+| 2  | 3.5 | PATCH /posts/:post_id, body chỉ {caption}, "" = xoá chú thích, KHÔNG sửa ảnh | PUT /posts/:post_id (PR #19), body như POST /posts: image_urls bắt buộc 1–10 + caption; thay cả ảnh | NHỎ (app-v2 đã gọi PUT, chạy được) | Sửa hợp đồng theo code |
+| 3  | 3.1 | AI không trả lời -> 503 "AI service unavailable" | 502 (StatusBadGateway), cùng câu. Áp dụng cho mọi route gọi AI: POST /scans, /devices/scans, /devices/frames, /scan-sessions/:id/frames | NHỎ (app so khớp câu, không so mã) | Sửa hợp đồng thành 502, hoặc server đổi 503 |
+| 4  | 3.1 | Mỗi người 1 phiên quét: mở phiên mới thì phiên cũ bị huỷ | Phiên cũ không bị huỷ, tự hết sau 30 giây (expires_at). Mở phiên chỉ dọn phiên đã hết hạn | NHỎ | Giữ như code (vô hại), ghi lại vào HĐ |
+| 5  | 3.1 | fps = SCAN_FPS, timeout_s = SCAN_TIMEOUT_S lấy từ cấu hình | Hằng số trong code: fps 2, timeout 8 giây, phiên sống 30 giây. Chỉ confirm_frames đọc .env (CONFIRM_FRAMES, mặc định 5) | NHỎ (số trả về đúng mặc định HĐ) | Giữ |
+| 6  | 3.2 | Thiếu toạ độ -> 400 "location required" (cũng ghi ở bảng 1.1) | latitude / longitude là binding required -> 400 với câu lỗi binding của Go, không có câu "location required" | NHỎ (HĐ đã ghi app hiện câu chung) | Sửa hợp đồng (bỏ câu này), hoặc server trả đúng câu |
+| 7  | 3.2 | Thứ tự kiểm: quán có không -> thiếu trường -> mã QR / lượt quét -> khoảng cách | binding -> thiếu qr_token / scan_id -> quán có không -> mã -> khoảng cách. Quán không tồn tại + thiếu qr_token trả "qr_token required" thay vì "store not found" | NHỎ | Giữ, sửa HĐ |
+| 8  | 3.2 | Bán kính CHECKIN_RADIUS_M (cấu hình, mặc định 100 m) | Hằng số 100 m (check-in); /stores/nearby radius_m mặc định 100, tối đa 5000 | NHỎ | Giữ |
+| 9  | 3.2 | GET /checkins: mảng, MỚI NHẤT trước | Mảng, CŨ trước (ORDER BY created_at) | NHỎ (app A5 tự sắp mới trước) | Sửa 1 dòng server (DESC) hoặc sửa HĐ; app không phụ thuộc |
+| 10 | 3.2 | GET /stores/nearby không bắt buộc đăng nhập | Bắt buộc JWT (RequireAuth + requireActiveUser) | NHỎ (app luôn gửi token) | Giữ, sửa HĐ |
+| 11 | 3.3 | Chỉ có POST /admin/stores/:id/qr-token (gọi lại = mã mới) | Có thêm GET /admin/stores/:id/qr-token: xem mã, chưa có thì tạo; POST luôn tạo mã mới. Mã dài 12 ký tự (trong khoảng 6–32 của HĐ) | NHỎ (thêm, không lệch) | Ghi vào HĐ: web admin in QR dùng GET |
+| 12 | 1 | Route cần đăng nhập gắn RequireAuth + requireActiveUser | /users/me, PATCH /users/me, PUT /users/me/avatar, DELETE /users/me, POST /uploads chỉ gắn RequireAuth. Tài khoản đã xoá gọi GET /users/me nhận 404 "user not found" thay vì 401 "user no longer exists" | NHỎ | Server thêm requireActiveUser (N5 bảo mật) |
+| 13 | 3.2 (A5) | (A5 đề nghị thêm) GET /checkins trả scan_id, food_label | Chưa có | VỪA (bưu thiếp đang ghép tạm lượt quét theo giờ) | Đã giao máy B (C1 trong gói đợt 4) |
+
+
+B. HOP-DONG-DA-NGON-NGU.md (đa ngôn ngữ, việc N2 của máy B, chưa làm)
+--------------------------------------------------------------------
+
+| #  | Mục HĐ | Hợp đồng ghi | Code đang làm | Mức | Ghi chú |
+|----|--------|--------------|---------------|-----|---------|
+| 14 | 4.1–4.2 | GET /foods, /foods/:id nhận ?lang= > Accept-Language > vi; trả lang, name_vi, ingredients, allergens (mã), vegetarian, region, available_langs | Không đọc ?lang hay Accept-Language. Món trả food_id, name, label, search_key, description, images, sizes (tiếng Việt) | CAO cho A7 / A8 (Trang 6 EN/JA, dị ứng, chay chỉ có ở dữ liệu giả) | Chờ N2 (máy B). App A7 đã đọc sẵn các trường, server thêm xong là dùng |
+| 15 | 2 | Bảng food_translations, food_allergens, cột foods.region, foods.vegetarian | Chưa có | (như 14) | N2 |
+| 16 | 4.3 | API admin sửa bản dịch, POST /admin/foods/import (upsert theo label) | Chưa có | VỪA (web N4 cần) | N2 + N4 |
+| 17 | 4.3 | 3 câu lỗi mới: "unsupported language", "invalid allergen code", "translation name required" | Chưa có | NHỎ | N2; app thêm vào ErrorMessages.kt, web vào api.js khi có |
+
+
+C. Ghi chú khác (không lệch hợp đồng, ghi để nhóm biết)
+-------------------------------------------------------
+
+- Giá menu (price) trả dạng CHUỖI số ("35000"), không phải số: thư viện shopspring/decimal mặc định như vậy. Gửi lên nhận cả số lẫn chuỗi.
+- Giờ mở / đóng cửa quán dạng "HH:MM" (chuỗi), không phải RFC 3339.
+- Module user (GET/PATCH/DELETE /users/me, GET /users/:id): lỗi lạ trả 500 kèm NGUYÊN câu lỗi Go (có thể lộ chi tiết DB); module khác trả "internal server error". Đề xuất cho N5.
+- POST /devices/frames: khung vừa chốt mà lưu lỗi (vd nhãn AI chưa có trong bảng foods) vẫn trả 200, lỗi nằm trong trường "error" của body.
+- POST /uploads chỉ tồn tại khi .env có R2_BUCKET hoặc UPLOAD_DIR (không có thì 404). Ảnh local phục vụ ở /uploads/<tên file>, ngoài /api/v1.
+- Đăng nhập Google / Facebook (/auth/oauth/...) trả lỗi bằng chuyển hướng ?error=<mã>, không trả JSON. Mã: unsupported_provider, email_missing, email_not_verified, email_taken, admin_oauth_disabled, access_denied, invalid_state, invalid_request, login_failed.
+- Mức 3 của HĐ (mục 5: báo "không có trong này", đổi / quên mật khẩu, lọc quán theo món, thông báo, …) chưa có: đúng HĐ (sau demo).
+- Trang xem tài liệu /docs trong web admin (Swagger UI, phần 2 của N11) CHƯA làm: thuộc Web/, máy A không sửa Web/.
