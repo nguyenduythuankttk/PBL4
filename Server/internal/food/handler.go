@@ -41,11 +41,13 @@ func (h *Handler) GetFood(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.GetFood(id)
+	lang := PickLang(c)
+	res, err := h.svc.GetFood(id, lang)
 	if err != nil {
 		respondError(c, err)
 		return
 	}
+	c.Header("Content-Language", ContentLanguage(lang, *res))
 	c.JSON(http.StatusOK, res)
 }
 
@@ -55,11 +57,13 @@ func (h *Handler) ListFoods(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	result, err := h.svc.ListFoods(q)
+	lang := PickLang(c)
+	result, err := h.svc.ListFoods(q, lang)
 	if err != nil {
 		respondError(c, err)
 		return
 	}
+	c.Header("Content-Language", ContentLanguage(lang, result.Items...))
 	c.JSON(http.StatusOK, result)
 }
 

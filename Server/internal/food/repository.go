@@ -19,7 +19,7 @@ func (r *Reponsitory) withRelations() *gorm.DB {
 		return tx.Order("is_cover DESC, sort_order")
 	}).Preload("Variants", func(tx *gorm.DB) *gorm.DB {
 		return tx.Joins("JOIN sizes ON sizes.code = food_variants.size").Order("sizes.sort_order")
-	})
+	}).Preload("Translations").Preload("Allergens")
 }
 func (r *Reponsitory) Create(food *Food) error {
 	return r.db.Create(food).Error
@@ -53,12 +53,21 @@ func (r *Reponsitory) FindByName(name string) ([]Food, error) {
 	return matches, nil
 }
 
-func (r *Reponsitory) List(q string, offset, limit int) ([]Food, int64, error) {
+// List: 1 truy vấn đếm + 1 truy vấn món + 1 truy vấn cho mỗi Preload (ảnh, size, bản dịch, dị ứng) = 6,
+// không đổi theo số món trong trang. Tìm q khớp tên mọi tiếng; không dấu nhờ collation MySQL (utf8mb4_0900_ai_ci).
+func (r *Reponsitory) List(q, missing string, offset, limit int) ([]Food, int64, error) {
 	query := func() *gorm.DB {
 		tx := r.withRelations().Model(&Food{})
 		if q != "" {
 			like := "%" + q + "%"
-			tx = tx.Where("name LIKE ? OR label LIKE ?", like, like)
+			tx = tx.Where("name LIKE ? OR label LIKE ? OR food_id IN (SELECT food_id FROM food_translations WHERE name LIKE ?)",
+				like, like, like)
+		}
+		switch missing {
+		case "en", "ja":
+			tx = tx.Where("food_id NOT IN (SELECT food_id FROM food_translations WHERE lang = ?)", missing)
+		case "ja_unreviewed":
+			tx = tx.Where("food_id IN (SELECT food_id FROM food_translations WHERE lang = 'ja' AND reviewed = ?)", false)
 		}
 		return tx
 	}

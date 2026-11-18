@@ -1,12 +1,21 @@
 package food
 
 // Đa ngôn ngữ cho món (N2, HOP-DONG-DA-NGON-NGU.md mục 2–4): bản dịch tên / mô tả / thành phần theo từng tiếng,
-// mã dị ứng, chọn ngôn ngữ cho request. foods.name, foods.description vẫn giữ (= bản vi) cho app bản cũ.
+// mã dị ứng (chọn ngôn ngữ cho request: lang.go). foods.name, foods.description vẫn giữ (= bản vi) cho app bản cũ.
 
 import (
+	"errors"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
+)
+
+// AllergenCodes: mã dị ứng hợp lệ, theo thứ tự trả về (bảng mục 3 hợp đồng). Chữ do client dịch từ mã.
+var AllergenCodes = []string{"peanut", "shellfish", "fish", "egg", "milk", "gluten", "soy", "sesame", "fish_sauce"}
+
+var (
+	ErrInvalidAllergen = errors.New("invalid allergen code")
 )
 
 // FoodTranslation: nội dung món theo 1 tiếng. Bản vi là gốc, luôn đồng bộ với foods.name / foods.description.
@@ -23,6 +32,71 @@ type FoodTranslation struct {
 type FoodAllergen struct {
 	FoodID       uint   `gorm:"primaryKey;autoIncrement:false"`
 	AllergenCode string `gorm:"type:varchar(20);primaryKey"`
+}
+
+// ValidAllergens bỏ trùng và xếp theo AllergenCodes; mã ngoài danh sách -> ErrInvalidAllergen
+func ValidAllergens(codes []string) ([]string, error) {
+	out := make([]string, 0, len(codes))
+	for _, code := range AllergenCodes {
+		if slices.Contains(codes, code) {
+			out = append(out, code)
+		}
+	}
+	for _, code := range codes {
+		if !slices.Contains(AllergenCodes, code) {
+			return nil, ErrInvalidAllergen
+		}
+	}
+	return out, nil
+}
+
+func allergenCodes(rows []FoodAllergen) []string {
+	codes := make([]string, len(rows))
+	for i, a := range rows {
+		codes[i] = a.AllergenCode
+	}
+	out, _ := ValidAllergens(codes) // mã lạ trong DB (ghi tay) thì bỏ qua
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+func (f *Food) translation(lang string) *FoodTranslation {
+	for i := range f.Translations {
+		if f.Translations[i].Lang == lang {
+			return &f.Translations[i]
+		}
+	}
+	return nil
+}
+
+// vi: bản vi; món chưa có dòng vi (tạo trước migration, chưa backfill) thì dựng từ foods.name / description
+func (f *Food) vi() FoodTranslation {
+	if t := f.translation(LangVI); t != nil {
+		return *t
+	}
+	return FoodTranslation{FoodID: f.FoodID, Lang: LangVI, Name: f.Name, Description: f.Description, Reviewed: true}
+}
+
+// localized: lùi về vi theo TỪNG trường (có tên en nhưng chưa có mô tả en thì mô tả lấy vi).
+// lang trả về = tiếng của tên món, client so với tiếng đang chọn để báo "chưa có bản dịch".
+func (f *Food) localized(lang string) (name string, desc *string, ingredients []string, used string) {
+	vi := f.vi()
+	name, desc, ingredients, used = vi.Name, vi.Description, vi.Ingredients, LangVI
+	if t := f.translation(lang); t != nil && lang != LangVI {
+		name, used = t.Name, lang
+		if t.Description != nil {
+			desc = t.Description
+		}
+		if len(t.Ingredients) > 0 {
+			ingredients = t.Ingredients
+		}
+	}
+	if ingredients == nil {
+		ingredients = []string{}
+	}
+	return
 }
 
 // BackfillVI chép foods.name / description sang food_translations (lang vi, đã duyệt) cho món chưa có bản vi.
