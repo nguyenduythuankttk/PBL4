@@ -19,6 +19,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
 )
 
 const maxDistanceM = 100 // phải đứng trong bán kính này quanh quán mới check-in được
@@ -71,15 +72,6 @@ func internal(c *gin.Context, err error) {
 	fail(c, http.StatusInternalServerError, "internal server error")
 }
 
-// distanceM: khoảng cách 2 điểm (mét), công thức haversine (giống distanceM ở app).
-func distanceM(lat1, lng1, lat2, lng2 float64) float64 {
-	const r = 6371000.0
-	rad := math.Pi / 180
-	dLat, dLng := (lat2-lat1)*rad, (lng2-lng1)*rad
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
-	return r * 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-}
-
 func toJSON(ck *Checkin, first bool) gin.H {
 	return gin.H{"checkin_id": ck.CheckinID, "store_id": ck.StoreID, "first_time": first, "created_at": ck.CreatedAt}
 }
@@ -123,7 +115,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 	}
-	if distanceM(*req.Latitude, *req.Longitude, st.Latitude, st.Longitude) > maxDistanceM {
+	if geo.DistanceM(*req.Latitude, *req.Longitude, st.Latitude, st.Longitude) > maxDistanceM {
 		fail(c, http.StatusForbidden, "too far from store")
 		return
 	}
@@ -201,7 +193,7 @@ func (h *Handler) Nearby(c *gin.Context) {
 	}
 	items := []nearbyItem{}
 	for _, r := range rows {
-		if d := distanceM(*q.Latitude, *q.Longitude, r.Latitude, r.Longitude); d <= q.RadiusM {
+		if d := geo.DistanceM(*q.Latitude, *q.Longitude, r.Latitude, r.Longitude); d <= q.RadiusM {
 			items = append(items, nearbyItem{StoreID: r.StoreID, Name: r.Name, DistanceM: int(math.Round(d)), distExactM: d})
 		}
 	}

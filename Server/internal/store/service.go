@@ -37,7 +37,8 @@ func nullable(s *string) *string {
 	return &v
 }
 
-func isOpen(open, close clock.Clock, now time.Time) bool {
+// IsOpen: quán đang mở lúc now (giờ đóng < giờ mở = mở qua đêm). Gợi ý quán (N8) dùng chung.
+func IsOpen(open, close clock.Clock, now time.Time) bool {
 	cur := clock.Clock(now.Hour()*60 + now.Minute())
 	if open <= close {
 		return open <= cur && cur < close
@@ -60,7 +61,7 @@ func toResponse(st *Store) *Response {
 		Longitude:   st.Longitude,
 		OpenTime:    st.OpenTime,
 		CloseTime:   st.CloseTime,
-		IsOpen:      isOpen(st.OpenTime, st.CloseTime, time.Now()),
+		IsOpen:      IsOpen(st.OpenTime, st.CloseTime, time.Now()),
 		Rating:      st.Rating,
 		RatingCount: st.RatingCount,
 	}
