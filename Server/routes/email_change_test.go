@@ -39,7 +39,7 @@ func TestChangeEmailRequiresOTPSentToNewEmail(t *testing.T) {
 	r := gin.New()
 	api := r.Group("/api/v1")
 	registerAuth(api, db, cfg)
-	registerUser(api, db, cfg, nil)
+	registerUser(api, db, nil, cfg, nil)
 
 	// chưa cấu hình SMTP thì server in mã ra log: test đọc mã ở đó, đóng vai người mở hộp thư
 	var logs bytes.Buffer
