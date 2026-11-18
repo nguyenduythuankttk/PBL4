@@ -32,6 +32,8 @@ BẢN DỊCH VI / EN / JA — MỘT NGUỒN CHO APP, WEB, KIOSK
    - Thiếu en / ja: app, web, kiosk tự hiện tiếng Việt (không bao giờ hiện ô trống).
 
 4. CHẠY LỆNH (ở thư mục gốc repo, cần Python 3.9 trở lên, không cần cài thêm gì)
+   Windows (PowerShell): gõ python thay cho python3. Script tự in UTF-8 nên console cp1252 không làm
+   hỏng lệnh; nếu chữ có dấu hiện thành ký tự lạ thì chỉ là hiển thị, mã thoát vẫn đúng.
    python3 scripts/i18n_build.py           sinh lại mọi file
    python3 scripts/i18n_build.py --check   chỉ kiểm, không ghi gì; -v để xem từng cảnh báo
    CI (GitHub Actions, job "Bản dịch i18n") chạy --check ở mỗi PR. CI ĐỎ khi:
