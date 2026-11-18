@@ -57,6 +57,21 @@ func (h *Handler) ListStores(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GET /stores/nearby?latitude=&longitude=&radius_m=&food_id=&limit= (JWT)
+func (h *Handler) Nearby(c *gin.Context) {
+	var q NearbyQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	items, err := h.svc.Nearby(q)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, items)
+}
+
 func (h *Handler) GetStore(c *gin.Context) {
 	id, ok := httpx.ParseID(c, "id")
 	if !ok {

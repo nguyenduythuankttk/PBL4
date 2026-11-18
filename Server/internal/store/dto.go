@@ -50,6 +50,21 @@ type ListResponse struct {
 	Page  int        `json:"page"`
 	Size  int        `json:"size"`
 }
+
+// GET /stores/nearby. food_id bỏ trống = mọi quán (ghim Home); có = chỉ quán có món đó trong menu (check-in khi quét món).
+type NearbyQuery struct {
+	Latitude  *float64 `form:"latitude"  binding:"required,latitude"`
+	Longitude *float64 `form:"longitude" binding:"required,longitude"`
+	FoodID    uint     `form:"food_id"`
+	RadiusM   float64  `form:"radius_m,default=100" binding:"min=1,max=5000"`
+	Limit     int      `form:"limit,default=30" binding:"min=1,max=100"`
+}
+
+// NearbyResponse: đủ field như GET /stores/:id, thêm khoảng cách (m, làm tròn).
+type NearbyResponse struct {
+	Response
+	DistanceM int `json:"distance_m"`
+}
 type ImageResponse struct {
 	ImageID   uint   `json:"image_id"`
 	URL       string `json:"url"`

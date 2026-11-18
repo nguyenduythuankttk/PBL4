@@ -15,5 +15,4 @@ func registerCheckin(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	auth := []gin.HandlerFunc{middleware.RequireAuth(cfg), requireActiveUser(db)}
 	api.POST("/checkins", append(auth, h.Create)...)
 	api.GET("/checkins", append(auth, h.List)...)
-	api.GET("/stores/nearby", append(auth, h.Nearby)...)
 }
