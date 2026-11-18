@@ -41,6 +41,8 @@ BẢN DỊCH VI / EN / JA — MỘT NGUỒN CHO APP, WEB, KIOSK
    - Chữ kiosk dùng ký hiệu kiểu printf: %s, %d, %% (firmware không hiểu %1$s; --check báo lỗi nếu có).
 
 4. CHẠY LỆNH (ở thư mục gốc repo, cần Python 3.9 trở lên, không cần cài thêm gì)
+   Windows (PowerShell): gõ python thay cho python3. Script tự in UTF-8 nên console cp1252 không làm
+   hỏng lệnh; nếu chữ có dấu hiện thành ký tự lạ thì chỉ là hiển thị, mã thoát vẫn đúng.
    python3 scripts/i18n_build.py           sinh lại mọi file
    python3 scripts/i18n_build.py --check   chỉ kiểm, không ghi gì; -v để xem từng cảnh báo
    python3 scripts/test_i18n_build.py      tự kiểm các luật của --check (khi sửa script)

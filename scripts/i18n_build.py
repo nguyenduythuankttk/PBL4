@@ -323,6 +323,9 @@ def check(rows, foods, meta, outputs):
 
 
 def main():
+    # Console Windows mặc định cp1252: in "CẢNH BÁO" sẽ văng UnicodeEncodeError và thoát 1 dù không có lỗi.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--targets", default="app,web,kiosk,foods")
