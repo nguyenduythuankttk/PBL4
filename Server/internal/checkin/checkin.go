@@ -147,15 +147,21 @@ type listItem struct {
 	Longitude float64   `json:"longitude"`
 	Method    string    `json:"method"`
 	CreatedAt time.Time `json:"created_at"`
+	ScanID    *uint     `json:"scan_id"`    // null khi check-in bằng QR
+	FoodLabel *string   `json:"food_label"` // món của lượt quét: món đã xác nhận, chưa có thì món hạng 1; null khi QR
 }
 
-// GET /checkins (JWT): các quán đã check-in, cũ trước mới sau (vệt trên bản đồ)
+// GET /checkins (JWT): các quán đã check-in, cũ trước mới sau (vệt trên bản đồ). 1 truy vấn.
 func (h *Handler) List(c *gin.Context) {
 	userID, _ := middleware.UserID(c)
 	items := []listItem{}
 	err := h.db.Table("checkins").
-		Select("checkins.store_id, stores.name AS store_name, stores.latitude, stores.longitude, checkins.method, checkins.created_at").
+		Select("checkins.store_id, stores.name AS store_name, stores.latitude, stores.longitude, checkins.method, checkins.created_at, "+
+			"checkins.scan_id, foods.label AS food_label").
 		Joins("JOIN stores ON stores.store_id = checkins.store_id").
+		Joins("LEFT JOIN scans ON scans.scan_id = checkins.scan_id").
+		Joins("LEFT JOIN scan_results ON scan_results.scan_id = scans.scan_id AND scan_results.`rank` = 1"). // rank là từ khoá MySQL 8
+		Joins("LEFT JOIN foods ON foods.food_id = COALESCE(scans.confirmed_food_id, scan_results.food_id)").
 		Where("checkins.user_id = ?", userID).Order("checkins.created_at, checkins.checkin_id").Scan(&items).Error
 	if err != nil {
 		internal(c, err)
