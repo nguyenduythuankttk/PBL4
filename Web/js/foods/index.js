@@ -8,12 +8,16 @@ initAdmin('foods')
 const PAGE_SIZE = 10
 const params = new URLSearchParams(location.search)
 const q = params.get('q') ?? ''
+// lọc món thiếu bản dịch (N4-W2): tính trên server, GET /foods?missing=en|ja|ja_unreviewed
+const missing = params.get('missing') ?? ''
 let page = parsePositiveInt(params.get('page')) ?? 1
 
 const form = document.getElementById('search-form')
 const list = document.getElementById('list')
 form.elements.q.value = q
-document.getElementById('clear').hidden = !q
+form.elements.missing.value = missing
+document.getElementById('clear').hidden = !q && !missing
+form.elements.missing.addEventListener('change', () => form.requestSubmit())
 
 // tìm kiếm: lưu từ khoá vào lịch sử của admin, rồi tải lại trang với ?q=
 form.addEventListener('submit', async (e) => {
@@ -26,12 +30,16 @@ form.addEventListener('submit', async (e) => {
       toast(`Đã tìm kiếm nhưng chưa lưu được lịch sử: ${errorMessage(err)}`, 'danger')
     }
   }
-  location.href = keyword ? `?q=${encodeURIComponent(keyword)}` : location.pathname
+  const next = new URLSearchParams()
+  if (keyword) next.set('q', keyword)
+  if (form.elements.missing.value) next.set('missing', form.elements.missing.value)
+  location.href = next.size ? `?${next}` : location.pathname
 })
 
 const setPage = (p) => {
   page = p
   const next = new URLSearchParams(q ? { q } : {})
+  if (missing) next.set('missing', missing)
   if (p > 1) next.set('page', p)
   history.replaceState(null, '', `?${next}`)
   load()
@@ -42,7 +50,8 @@ async function load() {
   else list.classList.add('opacity-60')
   let data
   try {
-    data = await api('/foods', { query: { q, page, size: PAGE_SIZE }, auth: false })
+    // lang=all: tên gốc tiếng Việt + tiếng nào đã có / đã duyệt (nhãn bản dịch ở mỗi dòng)
+    data = await api('/foods', { query: { q, missing: missing || undefined, lang: 'all', page, size: PAGE_SIZE }, auth: false })
   } catch (err) {
     list.classList.remove('opacity-60')
     return showError(list, err, load)
@@ -53,13 +62,14 @@ async function load() {
   render('#count', data.total)
 
   if (!data.items.length) {
+    const filtered = q || missing
     return render(
       list,
       emptyState({
-        art: q ? 'search' : 'bowl',
-        title: q ? 'Không có món phù hợp' : 'Chưa có món nào',
-        description: q ? `Không tìm thấy món khớp với “${q}”.` : 'Thêm món đầu tiên để bắt đầu quản lý.',
-        action: !q && h`<a href="/foods/new.html" class="${btn('primary')}">Thêm món</a>`,
+        art: filtered ? 'search' : 'bowl',
+        title: filtered ? 'Không có món phù hợp' : 'Chưa có món nào',
+        description: q ? `Không tìm thấy món khớp với “${q}”.` : missing ? 'Không còn món nào thiếu bản dịch theo bộ lọc này.' : 'Thêm món đầu tiên để bắt đầu quản lý.',
+        action: !filtered && h`<a href="/foods/new.html" class="${btn('primary')}">Thêm món</a>`,
       }),
     )
   }
@@ -72,7 +82,7 @@ async function load() {
         <div class="min-w-0 flex-1">
           <a href="/foods/detail.html?id=${f.food_id}" class="font-display text-base font-bold text-fg hover:underline">${f.name}</a>
           <p class="mt-0.5 text-xs break-words text-muted">#${f.food_id} · ${f.label}</p>
-          <div class="mt-2 flex flex-wrap gap-1">${(f.search_key ?? []).slice(0, 3).map((w) => badge(w))}</div>
+          <div class="mt-2 flex flex-wrap gap-1">${translationBadges(f)}${(f.search_key ?? []).slice(0, 3).map((w) => badge(w))}</div>
         </div>
         <div class="flex w-full justify-end gap-2 sm:w-auto">
           <a href="/foods/detail.html?id=${f.food_id}" class="${btn('secondary', 'sm')}">Chi tiết</a>
@@ -99,6 +109,13 @@ async function load() {
       }),
     )
   })
+}
+
+/** Nhãn bản dịch (W2): tiếng còn thiếu / JA chưa duyệt; đủ cả thì 1 nhãn xanh */
+function translationBadges(f) {
+  const out = ['en', 'ja'].filter((l) => !f.available_langs?.includes(l)).map((l) => badge(`Thiếu ${l.toUpperCase()}`, 'warning'))
+  if (f.available_langs?.includes('ja') && !f.reviewed?.ja) out.push(badge('JA chưa duyệt', 'info'))
+  return out.length ? out : badge('Đủ 3 tiếng', 'success')
 }
 
 load()
