@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"gorm.io/gorm"
@@ -12,9 +14,7 @@ import (
 
 // mdb (MongoDB): đánh giá món/quán và bài đăng; còn lại ở MySQL (db)
 func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Config) {
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok"})
-	})
+	r.GET("/health", health(db, mdb, strings.TrimRight(cfg.AIURL, "/")))
 	api := r.Group("/api/v1")
 	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
 
