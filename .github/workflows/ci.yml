@@ -3,7 +3,7 @@
 #
 # Job Android chỉ chạy unit test của app-v2 (JVM, không cần emulator); runner Ubuntu có sẵn Android SDK,
 # AGP tự tải platform 37 nếu thiếu. App cũ (Mobile/app) không chạy test.
-# TestMongoReviewsAndPosts tự bỏ qua vì CI không có MongoDB (cần biến PBL4_TEST_MONGO_URI).
+# Job server bỏ qua test MongoDB (TestMongo*, cần PBL4_TEST_MONGO_URI); job server-integration có MySQL + MongoDB thật và chạy chúng.
 name: CI
 
 on:
@@ -27,6 +27,43 @@ jobs:
       - run: go vet ./...
       # test dùng SQLite (gorm.io/driver/sqlite) nên cần CGO; runner Ubuntu có sẵn gcc
       - run: go test ./...
+
+  server-integration:
+    name: Server Go (test tích hợp MySQL + MongoDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    # 8 luồng thật qua HTTP (Server/integration/flows_test.go): đăng ký OTP, quét điện thoại, check-in 100 m, bài đăng,
+    # xoá tài khoản (Mongo), giới hạn đăng nhập, máy quét mức 2, gợi ý quán (luồng ngôn ngữ thêm khi N2 vào). AI giả, SMTP tắt.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: pbl4_it
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -ptest" --health-interval=5s --health-timeout=5s --health-retries=20
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: --health-cmd="mongosh --quiet --eval 'db.runCommand({ping:1})'" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: Server
+    env:
+      PBL4_IT_MYSQL_DSN: root:test@tcp(127.0.0.1:3306)/pbl4_it?charset=utf8mb4&parseTime=True&loc=Local
+      PBL4_IT_MONGO_URI: mongodb://127.0.0.1:27017
+      PBL4_TEST_MONGO_URI: mongodb://127.0.0.1:27017 # job server bỏ qua test MongoDB (không có Mongo), job này chạy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: Server/go.mod
+          cache-dependency-path: Server/go.sum
+      # -v: hỏng luồng nào thì log ghi đúng tên luồng (TestFlows/<số> <tên>)
+      - run: go test -tags integration -count=1 -v ./integration/
+      # cả bộ test với MongoDB thật: chạy được các phần job server bỏ qua (TestMongo*, TestCleanup, TestReset,
+      # /health đủ MySQL + MongoDB), test mới cần MongoDB cũng tự chạy, không phải sửa danh sách
+      - run: go test -count=1 ./...
 
   i18n:
     name: Bản dịch i18n (kiểm TSV + file sinh)
