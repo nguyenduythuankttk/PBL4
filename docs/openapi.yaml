@@ -3,8 +3,8 @@
 openapi: "3.0.3"
 info:
   title: "PBL4 SAN — API server Go"
-  version: "2026-11-18"
-  description: "Tài liệu mọi route server Go (`Server/routes/`), viết cho N11, đọc từ code `main` `865b48f` (18/11/2026).\n\n- **Gốc:** `http://<server>:8080/api/v1`; riêng `/health` ở gốc.\n- **Lỗi:** body luôn `{\"error\": \"<câu tiếng Anh>\"}`. App (`ErrorMessages.kt`) và web dịch bằng **so khớp nguyên câu**: câu cố định ghi trong mô tả từng mã lỗi và trong `x-error-messages`. Lỗi binding (validator Go) không cố định.\n- **Đăng nhập:** `Authorization: Bearer <access_token>`. Phần lớn route cần đăng nhập còn kiểm tài khoản còn tồn tại (`user no longer exists`).\n- **Quản trị (`/admin/...`):** token có `role = admin`, sai thì 403 `forbidden`.\n- **Máy quét ESP32:** header `X-Device-Key` (lấy khi tạo thiết bị / rotate-key).\n- **Giờ:** RFC 3339. Giờ mở cửa quán: `HH:MM`. Giá menu: chuỗi số.\n- **Phân trang:** `{\"items\": [...], \"total\": n, \"page\": p, \"size\": s}`.\n- Chỗ code khác hợp đồng (`HOP-DONG-API-DAY-DU.md`, `HOP-DONG-DA-NGON-NGU.md`): `docs/api-lech-hop-dong.txt`.\n- Thêm / sửa route trong `Server/routes/` thì sửa file này; CI (`scripts/kiem_openapi.py`) đỏ khi thiếu hoặc thừa route."
+  version: "2026-11-19"
+  description: "Tài liệu mọi route server Go (`Server/routes/`), viết cho N11, đọc từ code `main` `22a15a3` (19/11/2026, sau #29–#45).\n\n- **Gốc:** `http://<server>:8080/api/v1`; riêng `/health` ở gốc.\n- **Lỗi:** body luôn `{\"error\": \"<câu tiếng Anh>\"}`. App (`ErrorMessages.kt`) và web dịch bằng **so khớp nguyên câu**: câu cố định ghi trong mô tả từng mã lỗi và trong `x-error-messages`. Lỗi binding (validator Go) không cố định.\n- **Đăng nhập:** `Authorization: Bearer <access_token>`. Phần lớn route cần đăng nhập còn kiểm tài khoản còn tồn tại (`user no longer exists`).\n- **Quản trị (`/admin/...`):** token có `role = admin`, sai thì 403 `forbidden`.\n- **Máy quét ESP32:** header `X-Device-Key` (lấy khi tạo thiết bị / rotate-key).\n- **Giờ:** RFC 3339. Giờ mở cửa quán: `HH:MM`. Giá menu: chuỗi số.\n- **Phân trang:** `{\"items\": [...], \"total\": n, \"page\": p, \"size\": s}`.\n- Chỗ code khác hợp đồng (`HOP-DONG-API-DAY-DU.md`, `HOP-DONG-DA-NGON-NGU.md`): `docs/api-lech-hop-dong.txt`.\n- Thêm / sửa route trong `Server/routes/` thì sửa file này; CI (`scripts/kiem_openapi.py`) đỏ khi thiếu hoặc thừa route."
 servers:
   - url: "http://localhost:8080"
     description: "Máy chạy server (demo: IP LAN của máy A)"
@@ -28,8 +28,10 @@ tags:
   - name: "Máy quét (ESP32, X-Device-Key)"
   - name: "Quản trị: máy quét"
   - name: "Lượt quét"
+  - name: "Quản trị: lượt quét"
   - name: "Phiên quét điện thoại"
   - name: "Check-in"
+  - name: "Quản trị: thống kê"
 paths:
   /api/v1/admin/devices:
     get:
@@ -72,11 +74,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/DevicePage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -103,7 +109,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/DeviceCreated"
         "400":
-          description: "Sai dữ liệu.\n\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -113,6 +119,7 @@ paths:
           x-error-messages:
             - "device name must contain 1 to 100 characters"
             - "provide both latitude (-90 to 90) and longitude (-180 to 180)"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -148,7 +155,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Device"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -159,6 +166,7 @@ paths:
             - "invalid id"
             - "device name must contain 1 to 100 characters"
             - "provide both latitude (-90 to 90) and longitude (-180 to 180)"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -223,6 +231,68 @@ paths:
             - "device not found"
         "500":
           "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/feedback/export:
+    get:
+      tags:
+        - "Quản trị: thống kê"
+      summary: "Xuất dữ liệu phản hồi cho AI (zip ảnh + labels.csv) để train lại"
+      description: "`images/<scan_id>.<đuôi>` + `labels.csv` (scan_id, source, time, predicted_label, confidence, user_label, top5). Tên file: `phan-hoi-ai_<from>_<to>.zip`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "from"
+          in: "query"
+          required: false
+          description: "Từ ngày `YYYY-MM-DD` (mặc định: 29 ngày trước `to`)."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          description: "Tới ngày `YYYY-MM-DD` (mặc định: hôm nay)."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "max_confidence"
+          in: "query"
+          required: false
+          description: "Lấy lượt có độ tin cậy hạng 1 dưới ngưỡng này (cùng mọi lượt bị báo sai)."
+          schema:
+            type: "number"
+            minimum: 0
+            maximum: 1
+            default: 0.6
+      responses:
+        "200":
+          description: "File zip."
+          headers:
+            Content-Disposition:
+              schema:
+                type: "string"
+              description: "attachment; filename=\"phan-hoi-ai_<from>_<to>.zip\""
+          content:
+            application/zip:
+              schema:
+                type: "string"
+                format: "binary"
+        "400":
+          description: "Sai ngày / `from` sau `to`.\n\n- `from must not be after to`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "from must not be after to"
+          x-error-messages:
+            - "from must not be after to"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "500":
+          "$ref": "#/components/responses/InternalError"
   /api/v1/admin/foods:
     post:
       tags:
@@ -244,7 +314,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Food"
         "400":
-          description: "Sai dữ liệu / cỡ không có.\n\n- `unknown size`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / cỡ không có.\n\n- `unknown size`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -253,6 +323,7 @@ paths:
                 error: "unknown size"
           x-error-messages:
             - "unknown size"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -267,6 +338,48 @@ paths:
                 error: "label already exists"
           x-error-messages:
             - "label already exists"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/foods/import:
+    post:
+      tags:
+        - "Quản trị: món"
+      summary: "Nhập nhiều món từ file (upsert theo `label`)"
+      description: "Kiểm cả file trước: sai 1 món thì 400 kèm `index` + `label`, không ghi gì. Chạy lại nhiều lần không nhân bản. Món mới tạo với cỡ M, chưa có ảnh: ghi vào `errors[]` (`food has no image`) để admin thêm ảnh."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "array"
+              items:
+                "$ref": "#/components/schemas/FoodImportItem"
+        description: "Mảng món của `i18n/build/foods_import.json` (≤ 4MB)."
+      responses:
+        "200":
+          description: "Kết quả nhập."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FoodImportResult"
+        "400":
+          description: "1 món sai (body có thêm `index`, `label`), hoặc file hỏng.\n\n- `label already exists`\n- `unsupported language`\n- `invalid allergen code`\n- `translation name required`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FoodImportError"
+          x-error-messages:
+            - "label already exists"
+            - "unsupported language"
+            - "invalid allergen code"
+            - "translation name required"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/admin/foods/{id}:
@@ -298,7 +411,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Food"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -307,6 +420,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -376,6 +490,62 @@ paths:
             - "food not found"
         "500":
           "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/foods/{id}/allergens:
+    put:
+      tags:
+        - "Quản trị: món"
+      summary: "Đặt mã dị ứng của món (thay toàn bộ)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "Mã (số nguyên ≥ 1)."
+          schema:
+            type: "integer"
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AllergensRequest"
+      responses:
+        "200":
+          description: "Món sau khi sửa."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Food"
+        "400":
+          description: "Sai dữ liệu / mã lạ.\n\n- `invalid id`\n- `invalid allergen code`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "invalid id"
+          x-error-messages:
+            - "invalid id"
+            - "invalid allergen code"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          description: "Không có món.\n\n- `food not found`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "food not found"
+          x-error-messages:
+            - "food not found"
+        "500":
+          "$ref": "#/components/responses/InternalError"
   /api/v1/admin/foods/{id}/images:
     post:
       tags:
@@ -415,7 +585,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Image"
         "400":
-          description: "Sai dữ liệu / mã / ảnh.\n\n- `invalid id`\n- `field 'image' is required (1-1 files, max 5MB each)`\n- `cannot read image`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã / ảnh.\n\n- `invalid id`\n- `field 'image' is required (1-1 files, max 5MB each)`\n- `cannot read image`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -426,6 +596,7 @@ paths:
             - "invalid id"
             - "field 'image' is required (1-1 files, max 5MB each)"
             - "cannot read image"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -524,6 +695,175 @@ paths:
           x-error-messages:
             - "food not found"
             - "image not found"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/foods/{id}/translations/{lang}:
+    put:
+      tags:
+        - "Quản trị: món"
+      summary: "Lưu bản dịch 1 tiếng của món (tên, mô tả, thành phần, đã duyệt)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "Mã (số nguyên ≥ 1)."
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "lang"
+          in: "path"
+          required: true
+          description: "Tiếng."
+          schema:
+            type: "string"
+            enum:
+              - "vi"
+              - "en"
+              - "ja"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TranslationRequest"
+      responses:
+        "200":
+          description: "Bản dịch đã lưu."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Translation"
+        "400":
+          description: "Sai dữ liệu / tiếng lạ / thiếu tên.\n\n- `invalid id`\n- `unsupported language`\n- `translation name required`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "invalid id"
+          x-error-messages:
+            - "invalid id"
+            - "unsupported language"
+            - "translation name required"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          description: "Không có món.\n\n- `food not found`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "food not found"
+          x-error-messages:
+            - "food not found"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/scans:
+    get:
+      tags:
+        - "Quản trị: lượt quét"
+      summary: "Lượt quét của mọi người / mọi máy (mới trước)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          description: "Trang, từ 1."
+          schema:
+            type: "integer"
+            minimum: 1
+            default: 1
+        - name: "size"
+          in: "query"
+          required: false
+          description: "Số mục mỗi trang, tối đa 50."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: "device_id"
+          in: "query"
+          required: false
+          description: "Chỉ lấy lượt quét của 1 thiết bị."
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Trang lượt quét."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ScanPage"
+        "400":
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+  /api/v1/admin/stats/scans:
+    get:
+      tags:
+        - "Quản trị: thống kê"
+      summary: "Thống kê lượt quét (trang Thống kê + chương 6 báo cáo)"
+      description: "Món của 1 lượt = món người dùng đã xác nhận, chưa xác nhận thì món hạng 1 khi nhận diện được. \"Báo sai\" = xác nhận món khác món hạng 1."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "from"
+          in: "query"
+          required: false
+          description: "Từ ngày `YYYY-MM-DD` (mặc định: 29 ngày trước `to`)."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          description: "Tới ngày `YYYY-MM-DD` (mặc định: hôm nay)."
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Số liệu."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ScanStats"
+        "400":
+          description: "Sai ngày / `from` sau `to`.\n\n- `from must not be after to`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "from must not be after to"
+          x-error-messages:
+            - "from must not be after to"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/admin/store-suggestions:
@@ -661,11 +1001,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Store"
         "400":
-          description: "Sai dữ liệu (giờ dạng `HH:MM`).\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu (giờ dạng `HH:MM`).\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -711,7 +1055,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Store"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -720,6 +1064,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -834,7 +1179,7 @@ paths:
                 items:
                   "$ref": "#/components/schemas/Image"
         "400":
-          description: "Sai dữ liệu / mã / ảnh.\n\n- `invalid id`\n- `field 'image' is required (1-10 files, max 5MB each)`\n- `cannot read image`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã / ảnh.\n\n- `invalid id`\n- `field 'image' is required (1-10 files, max 5MB each)`\n- `cannot read image`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -845,6 +1190,7 @@ paths:
             - "invalid id"
             - "field 'image' is required (1-10 files, max 5MB each)"
             - "cannot read image"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -973,7 +1319,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/MenuItem"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `price must be greater than 0`\n- `food is not sold in this size`\n- `provide either food_name or food_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `price must be greater than 0`\n- `food is not sold in this size`\n- `provide either food_name or food_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -985,6 +1331,7 @@ paths:
             - "price must be greater than 0"
             - "food is not sold in this size"
             - "provide either food_name or food_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -1055,7 +1402,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/MenuItem"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid food_id`\n- `price must be greater than 0`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid food_id`\n- `price must be greater than 0`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1066,6 +1413,7 @@ paths:
             - "invalid id"
             - "invalid food_id"
             - "price must be greater than 0"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -1260,11 +1608,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/TokenResponse"
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           description: "Sai email hoặc mật khẩu.\n\n- `invalid email or password`"
           content:
@@ -1275,6 +1627,16 @@ paths:
                 error: "invalid email or password"
           x-error-messages:
             - "invalid email or password"
+        "429":
+          description: "Sai mật khẩu 5 lần trong 15 phút (theo IP + email): tạm khoá đăng nhập.\n\n- `too many requests`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "too many requests"
+          x-error-messages:
+            - "too many requests"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/auth/logout:
@@ -1293,11 +1655,15 @@ paths:
         "204":
           description: "Thành công, không có body."
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/auth/oauth/exchange:
@@ -1320,11 +1686,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/TokenResponse"
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           description: "Mã sai / hết hạn / verifier không khớp.\n\n- `invalid or expired code`"
           content:
@@ -1428,11 +1798,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/TokenResponse"
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           description: "Refresh token sai / hết hạn / đã dùng.\n\n- `invalid or expired refresh token`"
           content:
@@ -1465,7 +1839,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/TokenResponse"
         "400":
-          description: "Sai dữ liệu / OTP sai / mật khẩu dài.\n\n- `invalid or expired otp`\n- `password must be at most 72 bytes`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / OTP sai / mật khẩu dài.\n\n- `invalid or expired otp`\n- `password must be at most 72 bytes`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1475,6 +1849,7 @@ paths:
           x-error-messages:
             - "invalid or expired otp"
             - "password must be at most 72 bytes"
+            - "malformed request"
         "409":
           description: "Trùng email / số điện thoại.\n\n- `email already in use`\n- `phone already in use`\n- `email or phone already in use`"
           content:
@@ -1494,7 +1869,7 @@ paths:
       tags:
         - "Đăng nhập"
       summary: "Gửi mã OTP đăng ký về email"
-      description: "Mã 6 số gửi qua SMTP. Gọi lại quá sớm trả 429."
+      description: "Mã 6 số gửi qua SMTP (gửi nền, trả 204 ngay). Gọi lại quá sớm, hoặc quá 5 mã / giờ cho 1 email, trả 429."
       security: []
       requestBody:
         required: true
@@ -1506,11 +1881,15 @@ paths:
         "204":
           description: "Thành công, không có body."
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "409":
           description: "Email đã có tài khoản.\n\n- `email already in use`"
           content:
@@ -1522,7 +1901,7 @@ paths:
           x-error-messages:
             - "email already in use"
         "429":
-          description: "Xin mã quá sớm.\n\n- `otp requested too recently`"
+          description: "Xin mã quá sớm / quá 5 mã một giờ cho 1 email / hàng đợi gửi mail đầy.\n\n- `otp requested too recently`\n- `too many requests`"
           content:
             application/json:
               schema:
@@ -1531,16 +1910,9 @@ paths:
                 error: "otp requested too recently"
           x-error-messages:
             - "otp requested too recently"
+            - "too many requests"
         "500":
-          description: "Lỗi server / gửi mail lỗi.\n\n- `internal server error`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "internal server error"
-          x-error-messages:
-            - "internal server error"
+          "$ref": "#/components/responses/InternalError"
   /api/v1/checkins:
     post:
       tags:
@@ -1574,7 +1946,7 @@ paths:
                 first_time: true
                 created_at: "2026-11-18T08:00:00Z"
         "400":
-          description: "Thiếu trường / sai mã QR.\n\n- `qr_token required`\n- `scan_id required`\n- `invalid qr token`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Thiếu trường / sai mã QR.\n\n- `qr_token required`\n- `scan_id required`\n- `invalid qr token`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1585,6 +1957,7 @@ paths:
             - "qr_token required"
             - "scan_id required"
             - "invalid qr token"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
@@ -1671,7 +2044,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/DeviceCreated"
         "400":
-          description: "Sai dữ liệu.\n\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `device name must contain 1 to 100 characters`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1681,6 +2054,7 @@ paths:
           x-error-messages:
             - "device name must contain 1 to 100 characters"
             - "provide both latitude (-90 to 90) and longitude (-180 to 180)"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -1781,7 +2155,7 @@ paths:
         "204":
           description: "Thành công, không có body."
         "400":
-          description: "Sai dữ liệu / IP không phải IPv4 nội bộ.\n\n- `invalid lan ip`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / IP không phải IPv4 nội bộ.\n\n- `invalid lan ip`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1790,6 +2164,7 @@ paths:
                 error: "invalid lan ip"
           x-error-messages:
             - "invalid lan ip"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/DeviceUnauthorized"
         "500":
@@ -1816,7 +2191,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Device"
         "400":
-          description: "Mã sai / hết hạn.\n\n- `invalid or expired share code`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Mã sai / hết hạn.\n\n- `invalid or expired share code`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1825,6 +2200,7 @@ paths:
                 error: "invalid or expired share code"
           x-error-messages:
             - "invalid or expired share code"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -1903,7 +2279,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Scan"
         "400":
-          description: "Sai dữ liệu.\n\n- `predictions must be a JSON array of 1 to 10 {label, confidence 0..1}`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `predictions must be a JSON array of 1 to 10 {label, confidence 0..1}`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -1912,6 +2288,7 @@ paths:
                 error: "predictions must be a JSON array of 1 to 10 {label, confidence 0..1}"
           x-error-messages:
             - "predictions must be a JSON array of 1 to 10 {label, confidence 0..1}"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/DeviceUnauthorized"
         "413":
@@ -2017,7 +2394,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Scan"
         "400":
-          description: "Sai tham số / đọc ảnh lỗi.\n\n- `cannot read image`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số / đọc ảnh lỗi.\n\n- `cannot read image`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -2026,6 +2403,7 @@ paths:
                 error: "cannot read image"
           x-error-messages:
             - "cannot read image"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/DeviceUnauthorized"
         "413":
@@ -2172,7 +2550,7 @@ paths:
       tags:
         - "Máy quét (app)"
       summary: "Trạng thái lượt quét mới nhất của máy quét (app hỏi ở Trang 4)"
-      description: "Chủ hoặc thành viên mới xem được. Xem `DeviceLatest`."
+      description: "Chủ hoặc thành viên xem được; admin xem được mọi thiết bị (màn kiosk lớn trên web, N7). Xem `DeviceLatest`."
       security:
         - bearerAuth: []
       parameters:
@@ -2500,8 +2878,8 @@ paths:
     get:
       tags:
         - "Món"
-      summary: "Danh sách món (phân trang, tìm theo tên)"
-      description: "Chưa có `?lang=` (đa ngôn ngữ chờ N2, xem `docs/api-lech-hop-dong.txt`)."
+      summary: "Danh sách món (phân trang, tìm theo tên, theo ngôn ngữ)"
+      description: "Đa ngôn ngữ (N2, HOP-DONG-DA-NGON-NGU mục 4): `name`, `description`, `ingredients` theo tiếng đã chọn, thiếu bản dịch thì lùi tiếng Việt theo từng trường; `lang` = tiếng thật của `name`."
       security: []
       parameters:
         - name: "page"
@@ -2529,6 +2907,33 @@ paths:
           schema:
             type: "string"
             maxLength: 255
+        - name: "lang"
+          in: "query"
+          required: false
+          description: "Ngôn ngữ nội dung: `vi` | `en` | `ja` | `all` (đủ 3 tiếng: thêm `names`, `descriptions`, `reviewed`). Ưu tiên `?lang=` > header `Accept-Language` > `vi`; mã lạ coi như `vi`."
+          schema:
+            type: "string"
+            enum:
+              - "vi"
+              - "en"
+              - "ja"
+              - "all"
+        - name: "Accept-Language"
+          in: "header"
+          required: false
+          description: "App gửi `vi` / `en` / `ja` theo ngôn ngữ app. Dùng khi không có `?lang=`."
+          schema:
+            type: "string"
+        - name: "missing"
+          in: "query"
+          required: false
+          description: "Web admin: chỉ món còn thiếu bản dịch `en` / `ja`, hoặc có `ja` chưa duyệt."
+          schema:
+            type: "string"
+            enum:
+              - "en"
+              - "ja"
+              - "ja_unreviewed"
       responses:
         "200":
           description: "Trang món."
@@ -2537,19 +2942,23 @@ paths:
               schema:
                 "$ref": "#/components/schemas/FoodPage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/foods/{id}:
     get:
       tags:
         - "Món"
-      summary: "Chi tiết 1 món"
-      description: "Chưa có `lang`, `ingredients`, `allergens`, `vegetarian`… của HOP-DONG-DA-NGON-NGU (chờ N2). App A7 đọc thêm các trường này nếu có."
+      summary: "Chi tiết 1 món (theo ngôn ngữ)"
+      description: "`lang` khác tiếng đã chọn = món chưa có bản dịch, nội dung là tiếng Việt (app hiện \"Chưa có bản dịch\"). Dị ứng là mã (`allergens`), app tự dịch."
       security: []
       parameters:
         - name: "id"
@@ -2559,6 +2968,23 @@ paths:
           schema:
             type: "integer"
             minimum: 1
+        - name: "lang"
+          in: "query"
+          required: false
+          description: "Ngôn ngữ nội dung: `vi` | `en` | `ja` | `all` (đủ 3 tiếng: thêm `names`, `descriptions`, `reviewed`). Ưu tiên `?lang=` > header `Accept-Language` > `vi`; mã lạ coi như `vi`."
+          schema:
+            type: "string"
+            enum:
+              - "vi"
+              - "en"
+              - "ja"
+              - "all"
+        - name: "Accept-Language"
+          in: "header"
+          required: false
+          description: "App gửi `vi` / `en` / `ja` theo ngôn ngữ app. Dùng khi không có `?lang=`."
+          schema:
+            type: "string"
       responses:
         "200":
           description: "Món."
@@ -2633,6 +3059,94 @@ paths:
             - "food not found"
         "500":
           "$ref": "#/components/responses/InternalError"
+  /api/v1/foods/{id}/recommend-stores:
+    get:
+      tags:
+        - "Món"
+      summary: "Gợi ý quán cho món vừa nhận diện (N8)"
+      description: "Công khai. Chỉ quán có món trong thực đơn và đang bán. `score = 0,5·rating (Bayes) + 0,2·popularity + 0,3·distance`; không có toạ độ thì bỏ distance, chia lại trọng số. Quán đang mở trước, rồi điểm cao, rồi gần. Công thức + bảng tính tay: `docs/goi-y-quan.txt`."
+      security: []
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "Mã (số nguyên ≥ 1)."
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "lat"
+          in: "query"
+          required: false
+          description: "Vĩ độ người dùng / máy quét. Gửi cả `lat` lẫn `lng` hoặc không gửi."
+          schema:
+            type: "number"
+            minimum: -90
+            maximum: 90
+        - name: "lng"
+          in: "query"
+          required: false
+          description: "Kinh độ."
+          schema:
+            type: "number"
+            minimum: -180
+            maximum: 180
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "Số quán."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 20
+            default: 5
+        - name: "lang"
+          in: "query"
+          required: false
+          description: "Ngôn ngữ nội dung: `vi` | `en` | `ja` | `all` (đủ 3 tiếng: thêm `names`, `descriptions`, `reviewed`). Ưu tiên `?lang=` > header `Accept-Language` > `vi`; mã lạ coi như `vi`."
+          schema:
+            type: "string"
+            enum:
+              - "vi"
+              - "en"
+              - "ja"
+              - "all"
+        - name: "Accept-Language"
+          in: "header"
+          required: false
+          description: "App gửi `vi` / `en` / `ja` theo ngôn ngữ app. Dùng khi không có `?lang=`."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Danh sách gợi ý."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Recommendation"
+        "400":
+          description: "Sai tham số / chỉ gửi 1 trong 2 toạ độ.\n\n- `invalid id`\n- `provide both latitude (-90 to 90) and longitude (-180 to 180)`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "invalid id"
+          x-error-messages:
+            - "invalid id"
+            - "provide both latitude (-90 to 90) and longitude (-180 to 180)"
+            - "malformed request"
+        "404":
+          description: "Không có món.\n\n- `food not found`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "food not found"
+          x-error-messages:
+            - "food not found"
+        "500":
+          "$ref": "#/components/responses/InternalError"
   /api/v1/foods/{id}/reviews:
     get:
       tags:
@@ -2676,7 +3190,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReviewPage"
         "400":
-          description: "Sai tham số.\n\n- `invalid id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -2685,6 +3199,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/UnauthorizedOptional"
         "404":
@@ -2727,7 +3242,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Review"
         "400":
-          description: "Sai dữ liệu / ảnh ngoài.\n\n- `invalid id`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / ảnh ngoài.\n\n- `invalid id`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -2737,6 +3252,7 @@ paths:
           x-error-messages:
             - "invalid id"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -2852,7 +3368,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Review"
         "400":
-          description: "Sai dữ liệu / trống.\n\n- `invalid id`\n- `invalid review_id`\n- `provide score, comment or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống.\n\n- `invalid id`\n- `invalid review_id`\n- `provide score, comment or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -2864,6 +3380,7 @@ paths:
             - "invalid review_id"
             - "provide score, comment or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -2966,7 +3483,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -2976,6 +3493,7 @@ paths:
           x-error-messages:
             - "invalid id"
             - "invalid review_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3076,7 +3594,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid id`\n- `invalid review_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid id`\n- `invalid review_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3088,6 +3606,7 @@ paths:
             - "invalid review_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3145,7 +3664,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3158,6 +3677,7 @@ paths:
             - "invalid reply_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3274,7 +3794,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3285,6 +3805,7 @@ paths:
             - "invalid id"
             - "invalid review_id"
             - "invalid reply_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3395,11 +3916,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/PostPage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/UnauthorizedOptional"
         "500":
@@ -3424,7 +3949,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Post"
         "400":
-          description: "Sai dữ liệu / ảnh ngoài.\n\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / ảnh ngoài.\n\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3433,6 +3958,7 @@ paths:
                 error: "images must be uploaded via /uploads"
           x-error-messages:
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -3513,7 +4039,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Post"
         "400":
-          description: "Sai dữ liệu / mã / ảnh ngoài.\n\n- `invalid post_id`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã / ảnh ngoài.\n\n- `invalid post_id`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3523,6 +4049,7 @@ paths:
           x-error-messages:
             - "invalid post_id"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3620,7 +4147,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/CommentPage"
         "400":
-          description: "Sai tham số.\n\n- `invalid post_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- `invalid post_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3629,6 +4156,7 @@ paths:
                 error: "invalid post_id"
           x-error-messages:
             - "invalid post_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/UnauthorizedOptional"
         "404":
@@ -3671,7 +4199,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid post_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid post_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3682,6 +4210,7 @@ paths:
             - "invalid post_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3732,7 +4261,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3744,6 +4273,7 @@ paths:
             - "invalid comment_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3846,7 +4376,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- `invalid comment_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- `invalid comment_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3856,6 +4386,7 @@ paths:
           x-error-messages:
             - "invalid post_id"
             - "invalid comment_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -3956,7 +4487,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -3968,6 +4499,7 @@ paths:
             - "invalid comment_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -4025,7 +4557,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -4038,6 +4570,7 @@ paths:
             - "invalid reply_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -4154,7 +4687,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `invalid reply_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- `invalid comment_id`\n- `invalid reply_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -4165,6 +4698,7 @@ paths:
             - "invalid post_id"
             - "invalid comment_id"
             - "invalid reply_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -4269,7 +4803,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Post"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid post_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -4278,6 +4812,7 @@ paths:
                 error: "invalid post_id"
           x-error-messages:
             - "invalid post_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -4516,11 +5051,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ScanPage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -4560,11 +5099,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Scan"
         "400":
-          description: "Thiếu ảnh / sai toạ độ.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Thiếu ảnh / sai toạ độ.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "413":
@@ -4684,7 +5227,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Scan"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -4693,6 +5236,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -4747,7 +5291,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/StoreSuggestion"
         "400":
-          description: "Sai dữ liệu / ảnh ngoài.\n\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / ảnh ngoài.\n\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -4756,6 +5300,7 @@ paths:
                 error: "images must be uploaded via /uploads"
           x-error-messages:
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -4800,19 +5345,23 @@ paths:
               schema:
                 "$ref": "#/components/schemas/StorePage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/stores/nearby:
     get:
       tags:
         - "Quán"
-      summary: "Quán gần có bán 1 món (check-in, mục 3.2 hợp đồng)"
-      description: "Chỉ quán có món trong menu (mọi cỡ, kể cả đang hết), trong bán kính, gần trước (haversine). Mảng rỗng: không có quán nào."
+      summary: "Quán gần (ghim Trang chủ; check-in khi quét món nếu có `food_id`)"
+      description: "Trong bán kính, gần trước (haversine). Mỗi quán có đủ trường như `GET /stores/{id}` + `distance_m` (B3b, #45). Mảng rỗng: không có quán nào."
       security:
         - bearerAuth: []
       parameters:
@@ -4834,8 +5383,8 @@ paths:
             maximum: 180
         - name: "food_id"
           in: "query"
-          required: true
-          description: "Món vừa quét."
+          required: false
+          description: "Có: chỉ quán có món này trong menu (mọi cỡ, kể cả đang hết) — check-in khi quét món. Bỏ trống: mọi quán."
           schema:
             type: "integer"
             minimum: 1
@@ -4848,6 +5397,15 @@ paths:
             minimum: 1
             maximum: 5000
             default: 100
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "Số quán tối đa."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 30
       responses:
         "200":
           description: "Mảng quán gần."
@@ -4857,16 +5415,16 @@ paths:
                 type: "array"
                 items:
                   "$ref": "#/components/schemas/NearbyStore"
-              example:
-                - store_id: 12
-                  name: "Bún bò mụ Rơi"
-                  distance_m: 35
         "400":
-          description: "Thiếu / sai toạ độ, `food_id`, `radius_m`.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Thiếu / sai toạ độ, `radius_m`, `limit`.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -5107,7 +5665,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReviewPage"
         "400":
-          description: "Sai tham số.\n\n- `invalid id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5116,6 +5674,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/UnauthorizedOptional"
         "404":
@@ -5158,7 +5717,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Review"
         "400":
-          description: "Sai dữ liệu / ảnh ngoài.\n\n- `invalid id`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / ảnh ngoài.\n\n- `invalid id`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5168,6 +5727,7 @@ paths:
           x-error-messages:
             - "invalid id"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5283,7 +5843,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Review"
         "400":
-          description: "Sai dữ liệu / trống.\n\n- `invalid id`\n- `invalid review_id`\n- `provide score, comment or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống.\n\n- `invalid id`\n- `invalid review_id`\n- `provide score, comment or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5295,6 +5855,7 @@ paths:
             - "invalid review_id"
             - "provide score, comment or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5397,7 +5958,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5407,6 +5968,7 @@ paths:
           x-error-messages:
             - "invalid id"
             - "invalid review_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5507,7 +6069,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid id`\n- `invalid review_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / trống / ảnh ngoài.\n\n- `invalid id`\n- `invalid review_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5519,6 +6081,7 @@ paths:
             - "invalid review_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5576,7 +6139,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Comment"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- `provide content or image_urls`\n- `images must be uploaded via /uploads`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5589,6 +6152,7 @@ paths:
             - "invalid reply_id"
             - "provide content or image_urls"
             - "images must be uploaded via /uploads"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5705,7 +6269,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ReactionSummary"
         "400":
-          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / mã.\n\n- `invalid id`\n- `invalid review_id`\n- `invalid reply_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5716,6 +6280,7 @@ paths:
             - "invalid id"
             - "invalid review_id"
             - "invalid reply_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -5795,7 +6360,7 @@ paths:
       tags:
         - "Ảnh"
       summary: "Tải 1 ảnh lên, nhận link để gửi kèm bài / bình luận / đánh giá / đề nghị quán"
-      description: "Route chỉ có khi server cấu hình `R2_BUCKET` hoặc `UPLOAD_DIR` (không có thì 404). Bài / bình luận / đánh giá chỉ nhận link do route này trả (`images must be uploaded via /uploads`). Có `UPLOAD_DIR` thì ảnh local phục vụ ở `/uploads/<tên file>` (ngoài `/api/v1`). Route chỉ gắn `RequireAuth`."
+      description: "Route chỉ có khi server cấu hình `R2_BUCKET` hoặc `UPLOAD_DIR` (không có thì 404). Bài / bình luận / đánh giá chỉ nhận link do route này trả (`images must be uploaded via /uploads`). Có `UPLOAD_DIR` thì ảnh local phục vụ ở `/uploads/<tên file>` (ngoài `/api/v1`)."
       security:
         - bearerAuth: []
       requestBody:
@@ -5836,18 +6401,7 @@ paths:
             - "field 'image' is required (1-1 files, max 5MB each)"
             - "cannot read image"
         "401":
-          description: "Chưa đăng nhập / token sai hoặc hết hạn.\n\n- `missing Authorization header`\n- `Authorization header must be 'Bearer <token>'`\n- `invalid or expired token`\n- `invalid token subject`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "missing Authorization header"
-          x-error-messages:
-            - "missing Authorization header"
-            - "Authorization header must be 'Bearer <token>'"
-            - "invalid or expired token"
-            - "invalid token subject"
+          "$ref": "#/components/responses/Unauthorized"
         "415":
           description: "Sai định dạng ảnh.\n\n- `only jpeg, png, webp are allowed`"
           content:
@@ -5894,19 +6448,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Profile"
         "401":
-          description: "Chưa đăng nhập / token sai hoặc hết hạn. Nhóm `/users/me` chỉ gắn `RequireAuth` (không gắn `requireActiveUser`).\n\n- `missing Authorization header`\n- `Authorization header must be 'Bearer <token>'`\n- `invalid or expired token`\n- `invalid token subject`\n- `unauthorized`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "missing Authorization header"
-          x-error-messages:
-            - "missing Authorization header"
-            - "Authorization header must be 'Bearer <token>'"
-            - "invalid or expired token"
-            - "invalid token subject"
-            - "unauthorized"
+          "$ref": "#/components/responses/Unauthorized"
         "404":
           description: "Tài khoản đã xoá.\n\n- `user not found`"
           content:
@@ -5918,11 +6460,7 @@ paths:
           x-error-messages:
             - "user not found"
         "500":
-          description: "Lỗi server (trả nguyên câu lỗi Go)."
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
+          "$ref": "#/components/responses/InternalError"
     patch:
       tags:
         - "Người dùng"
@@ -5944,7 +6482,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Profile"
         "400":
-          description: "Sai dữ liệu / đổi email không qua OTP.\n\n- `email change requires verification`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / đổi email không qua OTP.\n\n- `email change requires verification`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -5953,20 +6491,9 @@ paths:
                 error: "email change requires verification"
           x-error-messages:
             - "email change requires verification"
+            - "malformed request"
         "401":
-          description: "Chưa đăng nhập / token sai hoặc hết hạn. Nhóm `/users/me` chỉ gắn `RequireAuth` (không gắn `requireActiveUser`).\n\n- `missing Authorization header`\n- `Authorization header must be 'Bearer <token>'`\n- `invalid or expired token`\n- `invalid token subject`\n- `unauthorized`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "missing Authorization header"
-          x-error-messages:
-            - "missing Authorization header"
-            - "Authorization header must be 'Bearer <token>'"
-            - "invalid or expired token"
-            - "invalid token subject"
-            - "unauthorized"
+          "$ref": "#/components/responses/Unauthorized"
         "404":
           description: "Tài khoản đã xoá.\n\n- `user not found`"
           content:
@@ -5990,34 +6517,19 @@ paths:
             - "phone already in use"
             - "email or phone already in use"
         "500":
-          description: "Lỗi server (trả nguyên câu lỗi Go)."
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
+          "$ref": "#/components/responses/InternalError"
     delete:
       tags:
         - "Người dùng"
       summary: "Xoá tài khoản của tôi"
+      description: "Xoá xong (204) server xoá luôn bài, bình luận, đánh giá, trả lời, react của người này trong MongoDB và file ảnh của chúng."
       security:
         - bearerAuth: []
       responses:
         "204":
           description: "Thành công, không có body."
         "401":
-          description: "Chưa đăng nhập / token sai hoặc hết hạn. Nhóm `/users/me` chỉ gắn `RequireAuth` (không gắn `requireActiveUser`).\n\n- `missing Authorization header`\n- `Authorization header must be 'Bearer <token>'`\n- `invalid or expired token`\n- `invalid token subject`\n- `unauthorized`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "missing Authorization header"
-          x-error-messages:
-            - "missing Authorization header"
-            - "Authorization header must be 'Bearer <token>'"
-            - "invalid or expired token"
-            - "invalid token subject"
-            - "unauthorized"
+          "$ref": "#/components/responses/Unauthorized"
         "404":
           description: "Tài khoản đã xoá.\n\n- `user not found`"
           content:
@@ -6029,11 +6541,7 @@ paths:
           x-error-messages:
             - "user not found"
         "500":
-          description: "Lỗi server (trả nguyên câu lỗi Go)."
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
+          "$ref": "#/components/responses/InternalError"
   /api/v1/users/me/avatar:
     put:
       tags:
@@ -6074,19 +6582,7 @@ paths:
             - "field 'image' is required (1-1 files, max 5MB each)"
             - "cannot read image"
         "401":
-          description: "Chưa đăng nhập / token sai hoặc hết hạn. Nhóm `/users/me` chỉ gắn `RequireAuth` (không gắn `requireActiveUser`).\n\n- `missing Authorization header`\n- `Authorization header must be 'Bearer <token>'`\n- `invalid or expired token`\n- `invalid token subject`\n- `unauthorized`"
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
-              example:
-                error: "missing Authorization header"
-          x-error-messages:
-            - "missing Authorization header"
-            - "Authorization header must be 'Bearer <token>'"
-            - "invalid or expired token"
-            - "invalid token subject"
-            - "unauthorized"
+          "$ref": "#/components/responses/Unauthorized"
         "404":
           description: "Tài khoản đã xoá.\n\n- `user not found`"
           content:
@@ -6148,7 +6644,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Profile"
         "400":
-          description: "Sai dữ liệu / OTP sai.\n\n- `invalid or expired otp`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / OTP sai.\n\n- `invalid or expired otp`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -6157,6 +6653,7 @@ paths:
                 error: "invalid or expired otp"
           x-error-messages:
             - "invalid or expired otp"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "409":
@@ -6189,11 +6686,15 @@ paths:
         "204":
           description: "Thành công, không có body."
         "400":
-          description: "Sai dữ liệu.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "409":
@@ -6207,7 +6708,7 @@ paths:
           x-error-messages:
             - "email already in use"
         "429":
-          description: "Xin mã quá sớm.\n\n- `otp requested too recently`"
+          description: "Xin mã quá sớm / quá 5 mã một giờ / hàng đợi gửi mail đầy.\n\n- `otp requested too recently`\n- `too many requests`"
           content:
             application/json:
               schema:
@@ -6216,6 +6717,7 @@ paths:
                 error: "otp requested too recently"
           x-error-messages:
             - "otp requested too recently"
+            - "too many requests"
         "500":
           "$ref": "#/components/responses/InternalError"
   /api/v1/users/me/favorites/foods:
@@ -6252,11 +6754,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/FavoritePage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -6288,7 +6794,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Favorite"
         "400":
-          description: "Sai dữ liệu / gửi nhầm trường.\n\n- `provide only food_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / gửi nhầm trường.\n\n- `provide only food_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -6297,6 +6803,7 @@ paths:
                 error: "provide only food_id"
           x-error-messages:
             - "provide only food_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -6489,11 +6996,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/FavoritePage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -6525,7 +7036,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Favorite"
         "400":
-          description: "Sai dữ liệu / gửi nhầm trường.\n\n- `provide only store_id`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / gửi nhầm trường.\n\n- `provide only store_id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -6534,6 +7045,7 @@ paths:
                 error: "provide only store_id"
           x-error-messages:
             - "provide only store_id"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -6733,11 +7245,15 @@ paths:
               schema:
                 "$ref": "#/components/schemas/HistoryPage"
         "400":
-          description: "Sai tham số.\n\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai tham số.\n\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+              example:
+                error: "malformed request"
+          x-error-messages:
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -6762,7 +7278,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/History"
         "400":
-          description: "Sai dữ liệu / toàn dấu cách.\n\n- `keyword must not be blank`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu / toàn dấu cách.\n\n- `keyword must not be blank`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -6771,6 +7287,7 @@ paths:
                 error: "keyword must not be blank"
           x-error-messages:
             - "keyword must not be blank"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "500":
@@ -6862,7 +7379,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/History"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- `keyword must not be blank`\n- Lỗi binding: câu của validator Go (gin), không cố định, vd `Key: 'LoginRequest.Email' Error:Field validation for 'Email' failed on the 'required' tag`. App / web hiện câu chung theo mã HTTP."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `keyword must not be blank`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -6872,6 +7389,7 @@ paths:
           x-error-messages:
             - "invalid id"
             - "keyword must not be blank"
+            - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "404":
@@ -6968,32 +7486,39 @@ paths:
           x-error-messages:
             - "user not found"
         "500":
-          description: "Lỗi server (trả nguyên câu lỗi Go)."
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
+          "$ref": "#/components/responses/InternalError"
   /health:
     get:
       tags:
         - "Hệ thống"
-      summary: "Kiểm server sống"
-      description: "Nằm ở gốc, không có `/api/v1`. Script demo (`kiem-demo.ps1`) và CI dùng."
+      summary: "Kiểm server + MySQL + MongoDB + AI"
+      description: "Nằm ở gốc, không có `/api/v1`. Mỗi phần kiểm có hạn 1 giây, chạy song song. AI hỏng vẫn 200 (app vẫn xem quán, bài được), chỉ `ai: down`. Script demo (`kiem-demo.ps1`) và web (trạng thái hệ thống) dùng."
       security: []
       responses:
         "200":
-          description: "Server đang chạy."
+          description: "MySQL và MongoDB chạy."
           content:
             application/json:
               schema:
-                type: "object"
-                properties:
-                  status:
-                    type: "string"
-                    enum:
-                      - "ok"
+                "$ref": "#/components/schemas/Health"
               example:
                 status: "ok"
+                mysql: "ok"
+                mongo: "ok"
+                ai: "ok"
+                version: "003b8ab…"
+        "503":
+          description: "MySQL hoặc MongoDB hỏng (`status: down`)."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Health"
+              example:
+                status: "down"
+                mysql: "down"
+                mongo: "ok"
+                ai: "ok"
+                version: "dev"
 components:
   securitySchemes:
     bearerAuth:
@@ -7253,6 +7778,7 @@ components:
           type: "integer"
         name:
           type: "string"
+          description: "Theo tiếng đã chọn (lùi vi)"
         label:
           type: "string"
           description: "Mã món = nhãn AI, vd `bun_bo_hue`"
@@ -7272,6 +7798,78 @@ components:
           type: "array"
           items:
             type: "string"
+        name_vi:
+          type: "string"
+        lang:
+          type: "string"
+          enum:
+            - "vi"
+            - "en"
+            - "ja"
+          description: "Tiếng thật của `name`; khác tiếng đã chọn = chưa có bản dịch"
+        region:
+          type: "string"
+          enum:
+            - "bac"
+            - "trung"
+            - "nam"
+          nullable: true
+        vegetarian:
+          type: "string"
+          enum:
+            - "yes"
+            - "no"
+            - "depends"
+          nullable: true
+        allergens:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "peanut"
+              - "shellfish"
+              - "fish"
+              - "egg"
+              - "milk"
+              - "gluten"
+              - "soy"
+              - "sesame"
+              - "fish_sauce"
+        ingredients:
+          oneOf:
+            - type: "array"
+              items:
+                type: "string"
+            - type: "object"
+              additionalProperties:
+                type: "array"
+                items:
+                  type: "string"
+          description: "Mảng theo tiếng đã chọn; `?lang=all`: `{\"vi\": […], \"en\": […]}`"
+        available_langs:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "vi"
+              - "en"
+              - "ja"
+        names:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Chỉ khi `?lang=all`"
+        descriptions:
+          type: "object"
+          additionalProperties:
+            type: "string"
+            nullable: true
+          description: "Chỉ khi `?lang=all`"
+        reviewed:
+          type: "object"
+          additionalProperties:
+            type: "boolean"
+          description: "Chỉ khi `?lang=all`"
       required:
         - "food_id"
         - "name"
@@ -7280,6 +7878,192 @@ components:
         - "description"
         - "images"
         - "sizes"
+        - "name_vi"
+        - "lang"
+        - "region"
+        - "vegetarian"
+        - "allergens"
+        - "ingredients"
+        - "available_langs"
+    FoodBrief:
+      type: "object"
+      properties:
+        food_id:
+          type: "integer"
+        label:
+          type: "string"
+        names:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          example:
+            vi: "Mì Quảng"
+            en: "Mi Quang noodles"
+            ja: "ミークアン"
+        allergens:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "peanut"
+              - "shellfish"
+              - "fish"
+              - "egg"
+              - "milk"
+              - "gluten"
+              - "soy"
+              - "sesame"
+              - "fish_sauce"
+      required:
+        - "food_id"
+        - "label"
+        - "names"
+        - "allergens"
+    TranslationRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          maxLength: 255
+          description: "Trống -> `translation name required`"
+        description:
+          type: "string"
+          nullable: true
+        ingredients:
+          type: "array"
+          items:
+            type: "string"
+            maxLength: 100
+          maxItems: 50
+        reviewed:
+          type: "boolean"
+    Translation:
+      type: "object"
+      properties:
+        food_id:
+          type: "integer"
+        lang:
+          type: "string"
+          enum:
+            - "vi"
+            - "en"
+            - "ja"
+        name:
+          type: "string"
+        description:
+          type: "string"
+          nullable: true
+        ingredients:
+          type: "array"
+          items:
+            type: "string"
+        reviewed:
+          type: "boolean"
+        updated_at:
+          type: "string"
+          format: "date-time"
+          description: "RFC 3339"
+      required:
+        - "food_id"
+        - "lang"
+        - "name"
+        - "description"
+        - "ingredients"
+        - "reviewed"
+        - "updated_at"
+    AllergensRequest:
+      type: "object"
+      properties:
+        codes:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "peanut"
+              - "shellfish"
+              - "fish"
+              - "egg"
+              - "milk"
+              - "gluten"
+              - "soy"
+              - "sesame"
+              - "fish_sauce"
+      required:
+        - "codes"
+      description: "`[]` = không có chất dị ứng nào"
+    FoodImportItem:
+      type: "object"
+      properties:
+        label:
+          type: "string"
+          maxLength: 255
+        region:
+          type: "string"
+          enum:
+            - "bac"
+            - "trung"
+            - "nam"
+          nullable: true
+        vegetarian:
+          type: "string"
+          enum:
+            - "yes"
+            - "no"
+            - "depends"
+          nullable: true
+        allergens:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "peanut"
+              - "shellfish"
+              - "fish"
+              - "egg"
+              - "milk"
+              - "gluten"
+              - "soy"
+              - "sesame"
+              - "fish_sauce"
+        translations:
+          type: "object"
+          additionalProperties:
+            "$ref": "#/components/schemas/TranslationRequest"
+          description: "Khoá `vi` / `en` / `ja`; món mới cần `vi`"
+      required:
+        - "label"
+    FoodImportResult:
+      type: "object"
+      properties:
+        created:
+          type: "integer"
+        updated:
+          type: "integer"
+        skipped:
+          type: "integer"
+          description: "Món có sẵn, dữ liệu y hệt file"
+        errors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/FoodImportError"
+      required:
+        - "created"
+        - "updated"
+        - "skipped"
+        - "errors"
+    FoodImportError:
+      type: "object"
+      properties:
+        index:
+          type: "integer"
+        label:
+          type: "string"
+        error:
+          type: "string"
+      required:
+        - "index"
+        - "label"
+        - "error"
     FoodPage:
       type: "object"
       properties:
@@ -7313,6 +8097,20 @@ components:
             type: "string"
         description:
           type: "string"
+          nullable: true
+        region:
+          type: "string"
+          enum:
+            - "bac"
+            - "trung"
+            - "nam"
+          nullable: true
+        vegetarian:
+          type: "string"
+          enum:
+            - "yes"
+            - "no"
+            - "depends"
           nullable: true
         image_urls:
           type: "array"
@@ -7350,6 +8148,22 @@ components:
         description:
           type: "string"
           nullable: true
+        region:
+          type: "string"
+          enum:
+            - "bac"
+            - "trung"
+            - "nam"
+          nullable: true
+          description: "`\"\"` = xoá về chưa rõ (null)"
+        vegetarian:
+          type: "string"
+          enum:
+            - "yes"
+            - "no"
+            - "depends"
+          nullable: true
+          description: "`\"\"` = xoá về chưa rõ (null)"
     Image:
       type: "object"
       properties:
@@ -7610,19 +8424,15 @@ components:
         - "qr_token"
         - "qr_content"
     NearbyStore:
-      type: "object"
-      properties:
-        store_id:
-          type: "integer"
-        name:
-          type: "string"
-        distance_m:
-          type: "integer"
-          description: "Mét, làm tròn"
-      required:
-        - "store_id"
-        - "name"
-        - "distance_m"
+      allOf:
+        - "$ref": "#/components/schemas/Store"
+        - type: "object"
+          properties:
+            distance_m:
+              type: "integer"
+              description: "Mét, làm tròn"
+          required:
+            - "distance_m"
     MenuItem:
       type: "object"
       properties:
@@ -8312,6 +9122,11 @@ components:
           type: "integer"
           nullable: true
           description: "Số khung đã chốt (luồng stream / phiên). null = ảnh chụp 1 lần"
+        food:
+          allOf:
+            - "$ref": "#/components/schemas/FoodBrief"
+          nullable: true
+          description: "Món của lượt quét, tên 3 thứ tiếng + mã dị ứng (N2): món đã xác nhận; chưa xác nhận thì món hạng 1 khi `recognized`; còn lại null"
       required:
         - "scan_id"
         - "user_id"
@@ -8327,6 +9142,7 @@ components:
         - "recognized"
         - "threshold"
         - "frames_confirmed"
+        - "food"
     ScanPage:
       type: "object"
       properties:
@@ -8449,6 +9265,15 @@ components:
             - "confirmed"
             - "not_recognized"
           description: "idle: chưa bấm Quét lần nào từ lúc server chạy"
+        timeout_s:
+          type: "integer"
+          example: 8
+        confirm_frames:
+          type: "integer"
+          example: 5
+        streak:
+          type: "integer"
+          description: "Số khung liên tiếp camera đã chốt trong phiên này (0 khi chưa có)"
         started_at:
           type: "string"
           format: "date-time"
@@ -8462,6 +9287,9 @@ components:
         - "status"
         - "started_at"
         - "scan"
+        - "timeout_s"
+        - "confirm_frames"
+        - "streak"
     DeviceFrameResult:
       type: "object"
       properties:
@@ -8478,8 +9306,15 @@ components:
         scan_id:
           type: "integer"
           description: "Có khi khung này vừa chốt và đã lưu lượt quét"
+        food:
+          allOf:
+            - "$ref": "#/components/schemas/FoodBrief"
+          nullable: true
+          description: "Cùng lúc với `scan_id`: tên 3 thứ tiếng cho kiosk"
         error:
           type: "string"
+          enum:
+            - "internal server error"
           description: "Có khi vừa chốt nhưng lưu lỗi (vd nhãn chưa có trong bảng foods); HTTP vẫn 200"
       required:
         - "status"
@@ -8554,6 +9389,14 @@ components:
           type: "string"
           format: "date-time"
           description: "RFC 3339"
+        scan_id:
+          type: "integer"
+          nullable: true
+          description: "null khi check-in bằng QR"
+        food_label:
+          type: "string"
+          nullable: true
+          description: "Món của lượt quét (đã xác nhận, chưa có thì hạng 1); null khi QR"
       required:
         - "store_id"
         - "store_name"
@@ -8561,3 +9404,280 @@ components:
         - "longitude"
         - "method"
         - "created_at"
+        - "scan_id"
+        - "food_label"
+    Health:
+      type: "object"
+      properties:
+        status:
+          type: "string"
+          enum:
+            - "ok"
+            - "down"
+        mysql:
+          type: "string"
+          enum:
+            - "ok"
+            - "down"
+        mongo:
+          type: "string"
+          enum:
+            - "ok"
+            - "down"
+        ai:
+          type: "string"
+          enum:
+            - "ok"
+            - "down"
+        version:
+          type: "string"
+          description: "Commit git của bản build (`-dirty` nếu có sửa chưa commit); `go run` = `dev`"
+      required:
+        - "status"
+        - "mysql"
+        - "mongo"
+        - "ai"
+        - "version"
+    RecommendItem:
+      type: "object"
+      properties:
+        store_id:
+          type: "integer"
+        name:
+          type: "string"
+        address:
+          type: "string"
+        latitude:
+          type: "number"
+        longitude:
+          type: "number"
+        distance_m:
+          type: "integer"
+          nullable: true
+          description: "null khi không gửi toạ độ"
+        open_now:
+          type: "boolean"
+        rating:
+          type: "number"
+        rating_count:
+          type: "integer"
+        score:
+          type: "number"
+          description: "0..1, làm tròn 3 chữ số"
+        bayes_rating:
+          type: "number"
+        parts:
+          type: "object"
+          properties:
+            rating:
+              type: "number"
+            popularity:
+              type: "number"
+            distance:
+              type: "number"
+              description: "Không có khi không gửi toạ độ"
+          required:
+            - "rating"
+            - "popularity"
+        reason:
+          type: "string"
+          enum:
+            - "near_and_top_rated"
+            - "top_rated"
+            - "nearest"
+            - "popular"
+          description: "App hiện câu giải thích theo mã"
+      required:
+        - "store_id"
+        - "name"
+        - "address"
+        - "latitude"
+        - "longitude"
+        - "distance_m"
+        - "open_now"
+        - "rating"
+        - "rating_count"
+        - "score"
+        - "bayes_rating"
+        - "parts"
+        - "reason"
+    Recommendation:
+      type: "object"
+      properties:
+        food_id:
+          type: "integer"
+        lang:
+          type: "string"
+          enum:
+            - "vi"
+            - "en"
+            - "ja"
+            - "all"
+        weights:
+          type: "object"
+          additionalProperties:
+            type: "number"
+          example:
+            rating: 0.5
+            popularity: 0.2
+            distance: 0.3
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/RecommendItem"
+      required:
+        - "food_id"
+        - "lang"
+        - "weights"
+        - "items"
+    ScanStats:
+      type: "object"
+      properties:
+        from:
+          type: "string"
+          format: "date"
+        to:
+          type: "string"
+          format: "date"
+        threshold:
+          type: "number"
+        total:
+          type: "integer"
+        by_day:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              date:
+                type: "string"
+                format: "date"
+              count:
+                type: "integer"
+            required:
+              - "date"
+              - "count"
+        by_source:
+          type: "object"
+          additionalProperties:
+            type: "integer"
+          example:
+            ESP32: 12
+            Phone: 30
+            Upload: 3
+        recognized:
+          type: "integer"
+        not_recognized:
+          type: "integer"
+        recognized_rate:
+          type: "number"
+        top_foods:
+          type: "array"
+          items:
+            allOf:
+              - type: "object"
+                properties:
+                  food_id:
+                    type: "integer"
+                  label:
+                    type: "string"
+                  name:
+                    type: "string"
+                required:
+                  - "food_id"
+                  - "label"
+                  - "name"
+              - type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                required:
+                  - "count"
+        confidence_histogram:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              from:
+                type: "number"
+              to:
+                type: "number"
+              count:
+                type: "integer"
+            required:
+              - "from"
+              - "to"
+              - "count"
+        duration:
+          allOf:
+            - type: "object"
+              properties:
+                count:
+                  type: "integer"
+                mean_s:
+                  type: "number"
+                median_s:
+                  type: "number"
+              required:
+                - "count"
+                - "mean_s"
+                - "median_s"
+          nullable: true
+          description: "Từ lúc bấm Quét tới lúc chốt; null khi chưa có lượt nào ghi giờ bấm"
+        confirmed:
+          type: "integer"
+        corrections:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              predicted:
+                type: "object"
+                properties:
+                  food_id:
+                    type: "integer"
+                  label:
+                    type: "string"
+                  name:
+                    type: "string"
+                required:
+                  - "food_id"
+                  - "label"
+                  - "name"
+              actual:
+                type: "object"
+                properties:
+                  food_id:
+                    type: "integer"
+                  label:
+                    type: "string"
+                  name:
+                    type: "string"
+                required:
+                  - "food_id"
+                  - "label"
+                  - "name"
+              count:
+                type: "integer"
+            required:
+              - "predicted"
+              - "actual"
+              - "count"
+        correction_rate:
+          type: "number"
+          nullable: true
+      required:
+        - "from"
+        - "to"
+        - "threshold"
+        - "total"
+        - "by_day"
+        - "by_source"
+        - "recognized"
+        - "not_recognized"
+        - "recognized_rate"
+        - "top_foods"
+        - "confidence_histogram"
+        - "duration"
+        - "confirmed"
+        - "corrections"
+        - "correction_rate"
