@@ -15,6 +15,9 @@ val apiUrl = (project.findProperty("apiUrl") as String?) ?: local.getProperty("A
 // Công tắc dữ liệu giả cho API chưa có ở server (HOP-DONG-API mục 6: phiên quét điện thoại, check-in):
 // server đã làm xong (PR #18) nên mặc định gọi API thật; -PfakeApi=true khi build để dùng lại dữ liệu giả.
 val fakeApi = ((project.findProperty("fakeApi") as String?) ?: "false").toBoolean()
+// Bản đồ Trang chủ (A6): VIETMAP_API_KEY=... trong Mobile/local.properties (không commit, không in ra log).
+// Không có key (CI, máy mới clone) thì Trang chủ giữ nền minh hoạ vẽ bằng code.
+val vietmapKey = local.getProperty("VIETMAP_API_KEY", "").trim()
 
 android {
     namespace = "com.pbl4.food.v2"
@@ -30,6 +33,7 @@ android {
         versionName = "2.0-dev"
         buildConfigField("String", "API_URL", "\"${apiUrl.trimEnd('/')}\"")
         buildConfigField("boolean", "FAKE_API", fakeApi.toString())
+        buildConfigField("String", "VIETMAP_API_KEY", "\"$vietmapKey\"")
     }
 
     buildTypes {
@@ -63,6 +67,13 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
+    // Bản đồ Trang chủ (A6): SDK Vietmap 4.1.1 như app cũ (bản sửa từ MapLibre, đọc được tile vector đã mã hoá của Vietmap).
+    // POM của SDK không khai báo dependency: tự thêm các thư viện nó dùng, thiếu là crash lúc chạy
+    implementation(libs.vietmap)
+    implementation(libs.vietmap.geojson)
+    implementation(libs.vietmap.turf)
+    implementation(libs.okhttp)
+    implementation(libs.gson)
     debugImplementation(libs.androidx.compose.ui.tooling) // Android Studio vẽ bản xem trước
     testImplementation(libs.junit)
 }

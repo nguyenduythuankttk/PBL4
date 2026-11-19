@@ -42,8 +42,6 @@ import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.ContentLang
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
 import com.pbl4.food.v2.ui.detail.FoodDetailUiState
-import com.pbl4.food.v2.ui.home.HomeScreen
-import com.pbl4.food.v2.ui.home.PreviewHome
 import com.pbl4.food.v2.ui.result.ResultScreen
 import com.pbl4.food.v2.ui.result.ResultUiState
 import com.pbl4.food.v2.ui.scan.ScanScreen
@@ -202,15 +200,13 @@ fun BumpAppRoot() {
 
         is Route.StoreCard -> StoreCardRoute(route.storeId, onBack = ::pop, onDish = { push(Route.Detail(it)) }, alreadyCheckedIn = route.alreadyCheckedIn)
 
-        Route.Home -> HomeScreen(
-            PreviewHome, // TODO(map): dữ liệu giả, chưa có API quán / check-in / Vietmap
+        Route.Home -> HomeRoute(
             onMenu = openMenu,
             onNotifications = { resetTo(Route.Notifications) },
             onSearch = { searchVm.clear(); push(Route.Search) },
-            onPin = {},
-            onCart = {},
-            onStore = { push(Route.Stores(null, null)) },
-            onSelectTab = onTab,
+            onTab = onTab,
+            onStore = { push(Route.StoreCard(it)) },
+            onNearby = { push(Route.Stores(null, null)) },
             onCamera = { push(Route.PhoneScan) },
         )
 

@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,8 +54,11 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.LatLng
 import com.pbl4.food.v2.ui.components.BumpBottomNav
+import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpHeader
+import com.pbl4.food.v2.ui.components.BumpScale
 import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.FoodSticker
 import com.pbl4.food.v2.ui.components.HeaderAction
@@ -61,24 +66,41 @@ import com.pbl4.food.v2.ui.components.HomeSheet
 import com.pbl4.food.v2.ui.components.StoreCardInfo
 import com.pbl4.food.v2.ui.components.handBorder
 import com.pbl4.food.v2.ui.components.paperGrain
+import com.pbl4.food.v2.ui.components.scaled
+import com.pbl4.food.v2.ui.theme.BumpColors
 import com.pbl4.food.v2.ui.theme.BumpTheme
 import kotlin.random.Random
 
 /** Miền của quán: quyết định màu vệt "đã đi qua" (spec 1.8). */
 enum class Region { North, Central, South }
 
-/** Một ghim món trên bản đồ; [x], [y] là vị trí tương đối 0..1 trong khung bản đồ (dữ liệu giả). */
-@Immutable
-data class MapPin(val foodName: String, val x: Float, val y: Float)
-
-/** Một vệt "đã đi qua" quanh một check-in; [radius] tương đối theo bề ngang khung bản đồ. */
-@Immutable
-data class TrailMark(val x: Float, val y: Float, val region: Region, val radius: Float = 0.18f)
-
 /**
- * Dữ liệu Home. CHƯA NỐI: bản đồ Vietmap (chưa có key), vệt cần API check-in có tọa độ (PROMPT mục 8, vấn đề 3),
- * ghim cần /stores có tọa độ. Tất cả là dữ liệu giả để xem bố cục.
+ * Một ghim trên bản đồ. [x], [y]: vị trí tương đối 0..1 trong khung bản đồ minh hoạ (bản không có key Vietmap);
+ * [lat], [lng]: toạ độ thật cho bản đồ Vietmap. [foodName]: khoá sticker + chữ cho TalkBack (ghim quán thật mang tên
+ * quán nên ra hình bát trống; sticker món trong ghim làm sau, Q6 mục 3). [storeId] null = dữ liệu giả.
  */
+@Immutable
+data class MapPin(
+    val foodName: String,
+    val x: Float,
+    val y: Float,
+    val storeId: Long? = null,
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+)
+
+/** Một vệt "đã đi qua" quanh một check-in; [radius] tương đối theo bề ngang khung minh hoạ; [lat], [lng] cho Vietmap. */
+@Immutable
+data class TrailMark(
+    val x: Float,
+    val y: Float,
+    val region: Region,
+    val radius: Float = 0.18f,
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+)
+
+/** Dữ liệu Home: quán từ GET /stores/nearby (hoặc /stores khi chưa có vị trí), vệt từ GET /checkins (buildHome). */
 @Immutable
 data class HomeUiState(
     val pins: List<MapPin>,
@@ -86,6 +108,12 @@ data class HomeUiState(
     /** Vị trí của tôi (tương đối 0..1); null = chưa có quyền vị trí */
     val me: Offset?,
     val nearestStore: StoreCardInfo?,
+    /** Quán của thẻ ở tấm kéo lên ([nearestStore]) để mở Trang 9; null = dữ liệu giả / chưa có quán */
+    val nearestStoreId: Long? = null,
+    /** Vị trí thật của tôi cho bản đồ Vietmap; null = chưa có */
+    val meLatLng: LatLng? = null,
+    /** Chưa lấy được vị trí: hiện câu nhắc + nút bật vị trí trên bản đồ (Q6 mục 1) */
+    val locationMissing: Boolean = false,
 )
 
 /**
@@ -93,7 +121,7 @@ data class HomeUiState(
  * số đo ở khung-con-thieu.md): header = thanh trạng thái + 64dp hàng tiêu đề + 52dp ô tìm kiếm vắt ngang 3 khối;
  * bản đồ phủ phần còn lại; nút vuông 0,19W (52–72dp); thẻ trong tấm kéo lên cao 0,4W; thanh dưới luôn hiện,
  * tấm kéo lên nằm trên thanh (spec 1.11). Tab sáng: nhà (người dùng chốt 13/11; mockup tô la bàn).
- * KHUNG BẢN ĐỒ GIỮ CHỖ: vẽ nền chàm + đường + vệt + ghim bằng code; giai đoạn sau thay bằng Vietmap.
+ * Bản đồ: [useVietmap] = bản đồ Vietmap thật (A6, có key); không thì khung minh hoạ vẽ bằng code (preview, bản không key).
  */
 @Composable
 fun HomeScreen(
@@ -109,6 +137,8 @@ fun HomeScreen(
     hasNewNotification: Boolean = false,
     initiallyExpanded: Boolean = false,
     onCamera: (() -> Unit)? = null,
+    useVietmap: Boolean = false,
+    onEnableLocation: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     var expanded by remember { mutableStateOf(initiallyExpanded) }
@@ -140,7 +170,11 @@ fun HomeScreen(
                     .padding(innerPadding)
                     .fillMaxSize(),
             ) {
-                MapPlaceholder(state, pinSize, onPin, Modifier.fillMaxSize())
+                if (useVietmap) HomeVietmap(state, pinSize, onPin, Modifier.fillMaxSize())
+                else MapPlaceholder(state, pinSize, onPin, Modifier.fillMaxSize())
+                if (state.locationMissing) {
+                    LocationHint(onEnableLocation, Modifier.align(Alignment.TopCenter).padding(horizontal = side, vertical = 12.dp))
+                }
                 HomeSheet(
                     expanded = expanded,
                     onExpandedChange = { expanded = it },
@@ -180,9 +214,54 @@ private fun SearchField(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Câu nhắc chưa có vị trí (Q6 mục 1): thanh tối như thông báo check-in, nút chính thu nhỏ "Cho phép". */
+@Composable
+private fun LocationHint(onEnable: () -> Unit, modifier: Modifier = Modifier) {
+    val c = BumpTheme.colors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(c.ink.copy(alpha = 0.92f), RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.error_location_required),
+            style = scaled(BumpScale.sp(0.042f, 14f, 18f), FontWeight.Normal),
+            color = c.paper,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        BumpButton(stringResource(R.string.location_allow), onEnable, Modifier.height(44.dp), textSize = 16.sp, horizontalPadding = 12.dp)
+    }
+}
+
+/** Màu vệt theo miền (spec 1.8). */
+internal fun trailColor(region: Region, c: BumpColors): Color = when (region) {
+    Region.North -> c.brick
+    Region.Central -> c.turmeric
+    Region.South -> c.moss
+}
+
 /**
- * TODO(map): khung giữ chỗ cho bản đồ Vietmap (style tối, spec 1.8). Vẽ: nền chàm, đường phố nét kem mờ,
- * vệt "đã đi qua" (tròn loang, độ đặc 35%, màu theo miền), ghim sticker món, ghim "S" vị trí của tôi.
+ * Vệt đã đi qua kiểu SƠN XỊT (SUA-LAN-2 5B, được vẽ code: hình tròn + nhiễu): 4 vòng lệch tâm + hạt sơn bắn quanh
+ * mép, độ đậm 35%. [seed] cố định theo vệt để hạt sơn không nhảy khi vẽ lại.
+ */
+internal fun DrawScope.drawTrail(center: Offset, r: Float, color: Color, seed: Int) {
+    val spray = Random(seed)
+    repeat(4) {
+        val o = Offset((spray.nextFloat() - 0.5f) * r * 0.6f, (spray.nextFloat() - 0.5f) * r * 0.6f)
+        drawCircle(color.copy(alpha = 0.35f / 2.2f), radius = r * (0.55f + spray.nextFloat() * 0.25f), center = center + o)
+    }
+    repeat(70) {
+        val ang = spray.nextFloat() * 6.2832f
+        val dist = r * (0.75f + spray.nextFloat() * 0.45f)
+        drawCircle(color.copy(alpha = 0.35f), radius = (0.6f + spray.nextFloat() * 1.8f).dp.toPx(), center = center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist))
+    }
+}
+
+/**
+ * Khung bản đồ minh hoạ khi KHÔNG có key Vietmap (CI, preview, máy mới clone): nền chàm, đường phố nét kem mờ,
+ * vệt "đã đi qua", ghim quán, ghim "S" vị trí của tôi, đặt theo vị trí tương đối x, y.
  */
 @Composable
 private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Unit, modifier: Modifier) {
@@ -206,26 +285,8 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
                 )
                 drawLine(c.paper.copy(alpha = 0.12f), a, b, strokeWidth = (2 + random.nextFloat() * 6).dp.toPx(), cap = StrokeCap.Round)
             }
-            // vệt đã đi qua kiểu SƠN XỊT (SUA-LAN-2 5B, được vẽ code: hình tròn + nhiễu): 4 vòng lệch tâm + hạt sơn
-            // bắn quanh mép, độ đậm 35%, màu theo miền
             state.trails.forEach { t ->
-                val color = when (t.region) {
-                    Region.North -> c.brick
-                    Region.Central -> c.turmeric
-                    Region.South -> c.moss
-                }
-                val center = Offset(t.x * size.width, t.y * size.height)
-                val r = t.radius * size.width
-                val spray = Random((t.x * 1000 + t.y * 7).toInt())
-                repeat(4) {
-                    val o = Offset((spray.nextFloat() - 0.5f) * r * 0.6f, (spray.nextFloat() - 0.5f) * r * 0.6f)
-                    drawCircle(color.copy(alpha = 0.35f / 2.2f), radius = r * (0.55f + spray.nextFloat() * 0.25f), center = center + o)
-                }
-                repeat(70) {
-                    val ang = spray.nextFloat() * 6.2832f
-                    val dist = r * (0.75f + spray.nextFloat() * 0.45f)
-                    drawCircle(color.copy(alpha = 0.35f), radius = (0.6f + spray.nextFloat() * 1.8f).dp.toPx(), center = center + Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist))
-                }
+                drawTrail(Offset(t.x * size.width, t.y * size.height), t.radius * size.width, trailColor(t.region, c), (t.x * 1000 + t.y * 7).toInt())
             }
         }
         state.pins.forEach { pin ->
@@ -253,7 +314,7 @@ private fun MapPlaceholder(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> U
  * (mép trái nơi gọi + size/2, mép trên nơi gọi + size) như ghim cũ nên nơi gọi không đổi offset.
  */
 @Composable
-private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable (hole: Dp) -> Unit) {
+internal fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Modifier, content: @Composable (hole: Dp) -> Unit) {
     val fw = size * (0.19f / 0.15f)
     val fh = fw * (384f / 305f)
     val hole = fw * 0.570f
@@ -274,7 +335,7 @@ private fun Pin(size: Dp, onClick: () -> Unit, description: String, modifier: Mo
 
 /** Ghim "vị trí của tôi": logo chữ S (bump-logo.png cắt tròn, spec 1.8, 1.9). */
 @Composable
-private fun LogoS(size: Dp) {
+internal fun LogoS(size: Dp) {
     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.bump_logo), contentDescription = null, modifier = Modifier.size(size))
 }
 
