@@ -1,0 +1,7 @@
+# Bang phan vung kiosk SAN, flash 16 MB (ESP32-S3 N16R8). Arduino core tu dung file nay khi no nam trong thu muc sketch.
+# app 4 MB (khong OTA) + LittleFS ~11,9 MB (dot sau: 30 sticker .bin ~1,7 MB, am thanh...) + coredump 64 KB.
+# Name,    Type, SubType,  Offset,   Size
+nvs,       data, nvs,      0x9000,   0x5000
+app0,      app,  factory,  0x10000,  0x400000
+spiffs,    data, spiffs,   0x410000, 0xBE0000
+coredump,  data, coredump, 0xFF0000, 0x10000
