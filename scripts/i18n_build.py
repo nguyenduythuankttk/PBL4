@@ -27,8 +27,21 @@ GEN = "FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts
 GEN_XML = f"<!-- {GEN} -->\n"
 APP_RES = "Mobile/app-v2/src/main/res"
 WEB_DIR = "Web/js/shared/i18n"
-KIOSK_H = "Firmware/esp32-cam/kiosk_strings.h"
-KIOSK_CHARS = "Firmware/esp32-cam/fonts/chars.txt"
+KIOSK_CHUOI = "Firmware/kiosk/kiosk_fw/chuoi.h"
+KIOSK_MON = "Firmware/kiosk/kiosk_fw/mon.h"
+# Tên chuỗi firmware kiosk đang dùng (giao_dien.cpp) <- khoá ui.tsv, kèm chú thích chỗ dùng. Thêm chuỗi kiosk
+# mới: thêm dòng ui.tsv (platforms có kiosk) + 1 dòng ở đây + dùng trong giao_dien.cpp.
+KIOSK_IDS = (
+    ("S_QUET_MON", "kiosk_scan_button", "nut lon man Cho"),
+    ("S_DAT_MON", "kiosk_place_dish", "tieu de man Dang quet"),
+    ("S_HUY", "kiosk_cancel", "nut Huy man Dang quet"),
+    ("S_QUET_TIEP", "kiosk_scan_next", "nut man Ket qua"),
+    ("S_CHUA_NHAN_RA", "kiosk_unknown_title", "tieu de man Chua ro"),
+    ("S_GOI_Y_CHUA_RO", "kiosk_unknown_body", "dong phu man Chua ro"),
+    ("S_THU_LAI", "kiosk_rescan", "nut man Chua ro"),
+    ("S_MAT_KET_NOI", "kiosk_offline", "tieu de man Mat ket noi"),
+    ("S_DANG_THU_LAI", "kiosk_retrying", "dong phu man Mat ket noi"),
+)
 FOODS_JSON = "i18n/build/foods_import.json"
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]|%%|\{[a-z_]+\}")
 POSITIONAL = re.compile(r"%\d+\$")  # %1$s: app có, printf của firmware không có
@@ -168,34 +181,37 @@ def web_files(rows):
     }
 
 
-# ---------------- kiosk: C header + tập ký tự cho phông ----------------
+# ---------------- kiosk: chuoi.h + mon.h của firmware Firmware/kiosk/ ----------------
 
 def c_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
 def kiosk_files(rows, foods):
-    # số nhiều không vào kiosk (--check báo lỗi): câu kiosk viết tránh số ít / nhiều
-    kiosk = [r for r in rows if is_text(r) and "kiosk" in r["platforms"].split(",") and not plural(r)[1]]
-    labels = sorted({f["label"] for f in foods})
+    """Đúng bố cục firmware đang dùng (chuoi.h: CHUOI[S_SO][NN_SO]; mon.h: MON[] {ma, ten[3]}) nên không phải sửa code.
+    Phông LVGL lấy chữ Nhật từ 2 file này: có chữ Nhật mới thì chạy lại Firmware/kiosk/cong-cu/tao_font.py."""
+    by_key = {r["key"]: r for r in rows if is_text(r)}
+    width = max(len(i) for i, _, _ in KIOSK_IDS)
+    h = [f"// {GEN}", "// Bang chuoi man kiosk SAN - 3 ngon ngu. File UTF-8. \"\\n\" = xuong dong co chu dich.",
+         "// Quy tac: dong to <= 18 ky tu, dong nho <= 32 (JA: 1 chu = 2) - max_len trong ui.tsv.",
+         "// (Ten file la chuoi.h, KHONG dat strings.h: trung header chuan <strings.h> cua thu vien C.)",
+         "#pragma once", "", "enum NgonNgu { NN_VI = 0, NN_EN = 1, NN_JA = 2, NN_SO = 3 };", "", "enum ChuoiId {"]
+    h += [f"  {(i + ',').ljust(width + 1)}  // {ghi}" for i, _, ghi in KIOSK_IDS] + ["  S_SO", "};", "",
+          "static const char *const CHUOI[S_SO][NN_SO] = {"]
+    for i, key, _ in KIOSK_IDS:
+        r = by_key.get(key) or sys.exit(f"ui.tsv thiếu khoá {key} (firmware kiosk dùng {i}, xem KIOSK_IDS)")
+        h.append(f"  /* {i.ljust(width)} */ {{{', '.join(c_str(text(r, lang)) for lang in LANGS)}}},  // {key}")
+    h += ["};", "", "// Chip chon ngon ngu: viet bang ten goc cua tung tieng, khong dich.",
+          'static const char *const TEN_NGON_NGU[NN_SO] = {"VI", "EN", "日本語"};', ""]
+
     name = {(f["label"], f["lang"]): f["name"] for f in foods}
-    food_name = lambda label, lang: name.get((label, lang)) or name[(label, "vi")]
-    enum = lambda key: "S_" + key.removeprefix("kiosk_").upper()
-    h = [f"// {GEN}", "// Chữ cố định màn kiosk + tên 30 món (dùng khi mất mạng; có mạng thì lấy food.names từ server).", "#pragma once", "",
-         "enum KioskLang { LANG_VI, LANG_EN, LANG_JA, LANG_COUNT };", "",
-         "enum KioskStr {", *[f"  {enum(r['key'])}," for r in kiosk], "  S_COUNT", "};", "",
-         "static const char* const KIOSK_STR[LANG_COUNT][S_COUNT] = {"]
-    for lang in LANGS:
-        h += [f"  {{  // {lang}", *[f"    {c_str(text(r, lang))}," for r in kiosk], "  },"]
-    h += ["};", "", f"#define FOOD_COUNT {len(labels)}",
-          "static const char* const FOOD_LABEL[FOOD_COUNT] = {", *[f'  "{l}",' for l in labels], "};",
-          "static const char* const FOOD_NAME[LANG_COUNT][FOOD_COUNT] = {"]
-    for lang in LANGS:
-        h += [f"  {{  // {lang}", *[f"    {c_str(food_name(l, lang))}," for l in labels], "  },"]
-    h += ["};", ""]
-    used = "".join(text(r, lang) for r in kiosk for lang in LANGS) + "".join(food_name(l, lang) for l in labels for lang in LANGS)
-    chars = "".join(sorted(set(used) | {chr(c) for c in range(32, 127)}))
-    return {KIOSK_H: "\n".join(h), KIOSK_CHARS: f"# {GEN}\n# Ký tự cần có trong phông con u8g2 (bdfconv), dòng dưới:\n{chars}\n"}
+    m = [f"// {GEN}", '// Ten 30 mon VI / EN / JA tu i18n/foods.tsv. "" = chua co ban dich -> giao dien hien ten VI.', "#pragma once", "",
+         "struct Mon {", "  const char *ma;  // label AI = ten file sticker /mon/<ma>.bin", "  const char *ten[3];", "};", "",
+         "static const Mon MON[] = {"]
+    for label in sorted({f["label"] for f in foods}):
+        m.append(f"    {{{c_str(label)}, {{{', '.join(c_str(name.get((label, lang), '')) for lang in LANGS)}}}}},")
+    m += ["};", "static const int SO_MON = sizeof(MON) / sizeof(MON[0]);", ""]
+    return {KIOSK_CHUOI: "\n".join(h), KIOSK_MON: "\n".join(m)}
 
 
 # ---------------- foods: file cho POST /admin/foods/import ----------------

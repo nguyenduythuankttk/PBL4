@@ -9,7 +9,7 @@ BẢN DỊCH VI / EN / JA — MỘT NGUỒN CHO APP, WEB, KIOSK
    KHÔNG sửa tay các file sinh ra (dòng đầu có chữ "FILE SINH TỰ ĐỘNG"):
    app   Mobile/app-v2/src/main/res/values*/strings*.xml   (sau khi máy A áp, xem mục 5)
    web   Web/js/shared/i18n/vi.json, en.json, ja.json
-   kiosk Firmware/esp32-cam/kiosk_strings.h, Firmware/esp32-cam/fonts/chars.txt
+   kiosk Firmware/kiosk/kiosk_fw/chuoi.h (chữ màn, tên chuỗi firmware ở KIOSK_IDS trong script), mon.h (tên 30 món)
    món   i18n/build/foods_import.json  (gửi POST /admin/foods/import để nạp vào DB)
 
 2. CÁCH MỞ FILE

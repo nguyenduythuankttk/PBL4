@@ -15,7 +15,7 @@ Phu thuoc ngoai repo (can cai tren may nap):
 Bi mat: chep kiosk_fw/secrets.example.h -> secrets.h (.gitignore chan) HOAC go lenh Serial !ssid / !pass / !url / !key
 (luu NVS, uu tien hon secrets.h, khong bao gio in mat khau / key).
 Ten 30 mon EN/JA trong kiosk_fw/mon.h lay tu ban D1 (Claude chat 19/11) - JA CHO NGUOI DUNG DUYET.
-KHONG chay cong-cu/tao_bang_mon.py khi i18n/foods.tsv tren main chua co EN/JA (se ghi de mon.h thanh o trong).
+chuoi.h + mon.h SINH TU i18n/*.tsv: sua i18n/ui.tsv, foods.tsv roi chay python3 scripts/i18n_build.py o goc repo (khong sua tay).
 Luu y cho server / AI: quet lai cung mon -> "Chua ro" vi AI giu "confirmed" giua 2 luot; de xuat reset bo chot khi
 POST /devices/scan-start. scripts/i18n_build.py dang sinh chu kiosk vao Firmware/esp32-cam/ (thu muc cu).
 
@@ -93,7 +93,7 @@ Mở Serial Monitor 115200 (Arduino IDE, cổng COM7, chọn kết thúc dòng "
 | `python -I chup_man.py COM7` | 21 ảnh (7 màn × 3 tiếng) → `..\chup` |
 | `python -I chup_30_mon.py COM7` | Màn Kết quả của 30 món → `..\chup\mon`, kiểm lề / thanh % / sticker |
 | `python -I kiem_le.py` · `python -I do_lech.py` · `python -I so_sanh.py vi` | Kiểm lề, lệch so mockup (`..\giao-dien-lvgl\mockup-320`), ảnh so sánh |
-| `python -I tao_bang_mon.py` | Sinh `kiosk_fw\mon.h` từ `i18n/foods.tsv` (origin/main, chỉ đọc) |
+| `python3 scripts/i18n_build.py` (gốc repo) | Sinh `kiosk_fw\chuoi.h` + `mon.h` từ `i18n/ui.tsv`, `foods.tsv` (thay `tao_bang_mon.py` cũ) |
 | `python -I tao_littlefs.py [COM7]` | 30 sticker → LittleFS (+ nạp) |
 | `python -I gia_ket_qua.py --cho-quet` | Giả kết quả AI khi chưa có camera (`$env:PBL4_DEVICE_KEY`, không in key) |
 | `python -I may_chu_gia.py` | Server giả 5 API kiosk dùng (thử không cần MySQL / Go) |

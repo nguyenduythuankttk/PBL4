@@ -1,6 +1,5 @@
-// FILE SINH TU DONG boi cong-cu/tao_bang_mon.py tu i18n/foods.tsv (origin/main) - khong sua tay.
-// Thu tu VI, EN, JA. "" = chua co ban dich (cho D1) -> giao dien hien ten VI.
-// 19/11: lay tu A. PBL4i18n-noi-dungoods.tsv (D1). EN da duyet; JA CHO NGUOI DUNG DUYET.
+// FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py
+// Ten 30 mon VI / EN / JA tu i18n/foods.tsv. "" = chua co ban dich -> giao dien hien ten VI.
 #pragma once
 
 struct Mon {
