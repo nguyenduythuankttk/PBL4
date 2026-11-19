@@ -59,5 +59,14 @@ if __name__ == "__main__":
     assert post(f"http://127.0.0.1:{httpd.server_port}/frames/8", "image/jpeg", jpg)[1]["streak"] == 1
     assert post(f"http://127.0.0.1:{httpd.server_port}/frames/", "image/jpeg", jpg)[0] == 404
     assert post(frames, "image/jpeg", b"not an image")[0] == 400
+
+    # máy quét bấm "Quét" lần 2 cùng món: Go gọi /reset -> chốt lại được; camera khác giữ nguyên chuỗi khung
+    again = [post(frames, "image/jpeg", jpg)[1] for _ in range(config.CONFIRM_FRAMES)]
+    assert not any(o["just_confirmed"] for o in again), again  # không reset: món vẫn nằm đó, không chốt lại
+    assert post(frames + "/reset", "", b"") == (200, {"status": "reset"})
+    again = [post(frames, "image/jpeg", jpg)[1] for _ in range(config.CONFIRM_FRAMES)]
+    assert again[0]["streak"] == 1 and again[-1]["just_confirmed"] and "result" in again[-1], again
+    assert post(f"http://127.0.0.1:{httpd.server_port}/frames/9/reset", "", b"")[0] == 200  # camera chưa gửi khung nào
+    assert post(f"http://127.0.0.1:{httpd.server_port}/frames/8", "image/jpeg", jpg)[1]["streak"] == 2
     httpd.shutdown()
     print("ok")

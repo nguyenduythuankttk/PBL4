@@ -2338,7 +2338,7 @@ paths:
       tags:
         - "Máy quét (ESP32, X-Device-Key)"
       summary: "Máy quét bấm nút Quét: mở phiên chờ 8 giây"
-      description: "Server nhớ thời điểm bắt đầu trong bộ nhớ (mất khi khởi động lại). Trong `timeout_s` có lượt quét của thiết bị → `confirmed`, không có → `not_recognized`."
+      description: "Server nhớ thời điểm bắt đầu trong bộ nhớ (mất khi khởi động lại). Trong `timeout_s` có lượt quét của thiết bị → `confirmed`, không có → `not_recognized`. Mỗi lần bấm, server bảo AI xoá chuỗi khung cũ của máy (`POST /frames/<device_id>/reset` phía AI) nên quét lại cùng món vẫn chốt được; AI lỗi thì vẫn trả 200."
       security:
         - deviceKey: []
       responses:
@@ -4874,7 +4874,7 @@ paths:
       tags:
         - "Phiên quét điện thoại"
       summary: "Mở phiên quét bằng camera điện thoại"
-      description: "Body rỗng. App đọc các số trả về để chỉnh tốc độ gửi khung và vẽ đồng hồ, không ghi cứng. Phiên giữ trong bộ nhớ (mất khi server khởi động lại)."
+      description: "Body rỗng. App đọc các số trả về để chỉnh tốc độ gửi khung và vẽ đồng hồ, không ghi cứng. Phiên giữ trong bộ nhớ (mất khi server khởi động lại). Mỗi người 1 phiên: mở phiên mới thì phiên cũ của người đó bị huỷ, khung gửi vào phiên cũ trả 404 `scan session not found`."
       security:
         - bearerAuth: []
       responses:
