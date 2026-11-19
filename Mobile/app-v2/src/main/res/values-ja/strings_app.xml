@@ -35,4 +35,5 @@
     <string name="error_checkin_scan_missing">チェックインに使うスキャンがありません。もう一度料理をスキャンしてください。</string>
     <string name="error_too_many_requests">操作が多すぎます。しばらくしてからもう一度お試しください。</string>
     <string name="error_malformed_request">送信データに誤りがあります。</string>
+    <string name="error_translation_unavailable">現在翻訳できません。しばらくしてからもう一度お試しください。</string>
 </resources>

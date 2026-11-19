@@ -62,6 +62,7 @@ strings_app.xml	error_location_required	Chưa lấy được vị trí của b�
 strings_app.xml	error_checkin_scan_missing	Chưa có lượt quét để check-in, hãy quét món lại.	No scan to check in with. Please scan the dish again.	チェックインに使うスキャンがありません。もう一度料理をスキャンしてください。		app		0	
 strings_app.xml	error_too_many_requests	Bạn thao tác quá nhanh, thử lại sau ít phút.	Too many attempts. Please try again in a few minutes.	操作が多すぎます。しばらくしてからもう一度お試しください。		app,web	429 "too many requests" (N5)	0	
 strings_app.xml	error_malformed_request	Dữ liệu gửi lên bị lỗi.	The request data is invalid.	送信データに誤りがあります。		app,web	400 "malformed request" (N5)	0	
+strings_app.xml	error_translation_unavailable	Chưa dịch được lúc này, thử lại sau.	Translation isn't available right now. Please try again later.	現在翻訳できません。しばらくしてからもう一度お試しください。		app,web	503 "translation unavailable" (C6-3, POST /translate)	0	
 strings_auth.xml	#!	 Chuỗi Trang 13 Màn chào, 14 Đăng nhập, 18 Đăng ký, 19 Xác thực email. Bản gốc tiếng Việt. 							
 strings_auth.xml	login_google	Google	Google	Google		app	D1: tên riêng	0	
 strings_auth.xml	register_title	Đăng ký	Sign up	新規登録		app		0	

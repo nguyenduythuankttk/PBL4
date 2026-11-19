@@ -57,6 +57,10 @@ class DataLogicTest {
         assertEquals(R.string.error_invalid_login, ErrorMessages.of(ApiException(401, "invalid email or password")))
         assertEquals(R.string.error_network, ErrorMessages.of(ApiException(0, HttpClient.NETWORK)))
         assertEquals(R.string.error_ai_unavailable, ErrorMessages.of(ApiException(502, "AI service unavailable")))
+        // câu riêng thay cho câu chung theo mã (400 / 429 / 503)
+        assertEquals(R.string.error_too_many_requests, ErrorMessages.of(ApiException(429, "too many requests")))
+        assertEquals(R.string.error_malformed_request, ErrorMessages.of(ApiException(400, "malformed request")))
+        assertEquals(R.string.error_translation_unavailable, ErrorMessages.of(ApiException(503, "translation unavailable")))
         // chuỗi lạ: dịch theo mã HTTP
         assertEquals(R.string.error_not_found, ErrorMessages.of(ApiException(404, "something new")))
         assertEquals(R.string.error_server, ErrorMessages.of(ApiException(500, "")))
