@@ -1,0 +1,68 @@
+CHỖ CODE SERVER KHÁC HỢP ĐỒNG API (N11, cập nhật 19/11/2026)
+==============================================================
+
+Đối chiếu: code server Go trên main 22a15a3 (sau #29–#45: I6, việc 0, N8, C1, N2, B4, B12, N4, N5, B8, N6, N7, N9, N10, B3b)
+với
+  - HOP-DONG-API-DAY-DU.md (15/11, Claude chat soạn, Thuận làm theo)
+  - HOP-DONG-DA-NGON-NGU.md (17/11)
+Người đối chiếu: Claude Code máy A, chỉ đọc Server/, không sửa server.
+Tài liệu đầy đủ từng route: docs/openapi.yaml (viết theo CODE, không theo hợp đồng).
+
+Mức: CAO = sai luồng app / demo; VỪA = app chạy được nhưng lệch, nên thống nhất; NHỎ = ghi cho biết.
+Đề xuất cột cuối chỉ là đề xuất: sửa server hay sửa hợp đồng do Claude chat + Thuận chốt (máy B đã đề xuất trong gói đợt 5).
+
+
+A. Còn lệch — HOP-DONG-API-DAY-DU.md
+------------------------------------
+
+| #  | Mục HĐ | Hợp đồng ghi | Code đang làm | Mức | Đề xuất |
+|----|--------|--------------|---------------|-----|---------|
+| 1  | 3.3 | Seed tạo sẵn qr_token cho mọi quán; server khởi động thì sinh mã cho quán chưa có | Không sinh lúc khởi động. Mã sinh khi gọi GET (hoặc POST) /admin/stores/:id/qr-token; web admin in QR (N6, #40) gọi route này | NHỎ (N6 đã gỡ phần demo) | Sửa HĐ theo code |
+| 2  | 3.5 | PATCH /posts/:post_id, body chỉ {caption}, "" = xoá chú thích, KHÔNG sửa ảnh | PUT /posts/:post_id (PR #19), body như POST /posts: image_urls bắt buộc 1–10 + caption; thay cả ảnh | NHỎ (app-v2 đã gọi PUT) | Sửa HĐ theo code |
+| 3  | 3.1 | AI không trả lời -> 503 "AI service unavailable" | 502, cùng câu. Mọi route gọi AI: POST /scans, /devices/scans, /devices/frames, /scan-sessions/:id/frames (nay có thêm hạn chờ AI_TIMEOUT_*) | NHỎ (app so khớp câu, không so mã) | Sửa HĐ thành 502 |
+| 4  | 3.1 | Mỗi người 1 phiên quét: mở phiên mới thì phiên cũ bị huỷ | Phiên cũ không bị huỷ, tự hết sau 30 giây | NHỎ | Ghi lại vào HĐ |
+| 5  | 3.1 | fps = SCAN_FPS, timeout_s = SCAN_TIMEOUT_S từ cấu hình | Hằng số: fps 2, timeout 8 giây, phiên sống 30 giây. Chỉ confirm_frames đọc .env (CONFIRM_FRAMES) | NHỎ | Giữ |
+| 6  | 3.2 | Thiếu toạ độ -> 400 "location required" | Lỗi đọc dữ liệu chung: "Key: 'Latitude' Error:Field validation for 'Latitude' failed on the 'required' tag" (N5 bỏ tên struct Go) | NHỎ | Sửa HĐ (bỏ câu này) |
+| 7  | 3.2 | Thứ tự kiểm: quán có không -> thiếu trường -> mã -> khoảng cách | dữ liệu -> thiếu qr_token / scan_id -> quán có không -> mã -> khoảng cách | NHỎ | Sửa HĐ |
+| 8  | 3.2 | Bán kính CHECKIN_RADIUS_M (cấu hình) | Hằng số 100 m; /stores/nearby radius_m mặc định 100, tối đa 5000 | NHỎ | Giữ |
+| 9  | 3.2 | GET /checkins: MỚI NHẤT trước | CŨ trước (ORDER BY created_at) | NHỎ (app A5 tự sắp) | Sửa 1 dòng server hoặc sửa HĐ |
+| 10 | 3.2 | GET /stores/nearby không bắt buộc đăng nhập; bắt buộc food_id; trả {store_id, name, distance_m} | Bắt buộc JWT. Từ B3b (#45): food_id không bắt buộc (trống = mọi quán, cho ghim Trang chủ), thêm limit (mặc định 30, tối đa 100), mỗi quán đủ trường như GET /stores/:id + distance_m (3 trường cũ giữ nguyên) | NHỎ (app luôn gửi token; app-v2 không phải sửa) | Sửa HĐ |
+| 11 | 3.3 | Chỉ có POST /admin/stores/:id/qr-token | Thêm GET (xem, chưa có thì tạo). Mã 12 ký tự | NHỎ (thêm, không lệch) | Ghi vào HĐ |
+
+
+B. Đã gỡ trên main (bản 18/11 còn ghi)
+--------------------------------------
+
+| #  | Việc | Gỡ bằng |
+|----|------|---------|
+| 12 | /users/me*, /uploads thiếu requireActiveUser | N5 (#38): thêm requireActiveUser cho /users/me*, /uploads và cả nhóm /admin |
+| 13 | GET /checkins thiếu scan_id, food_label | C1 (#32) |
+| 14 | GET /foods, /foods/:id chưa đa ngôn ngữ (?lang, Accept-Language, name_vi, ingredients, allergens, vegetarian, region, available_langs) | N2 (#33) |
+| 15 | Chưa có bảng bản dịch, dị ứng, region, vegetarian | N2 (#33) |
+| 16 | Chưa có API admin sửa bản dịch / import | N2 (#33): PUT /admin/foods/:id/translations/:lang, PUT /admin/foods/:id/allergens, POST /admin/foods/import |
+| 17 | 3 câu lỗi mới "unsupported language", "invalid allergen code", "translation name required" | N2 (#33) |
+| —  | Module user trả nguyên câu lỗi Go khi 500 | N5: nay "internal server error" |
+| —  | POST /devices/frames lưu lỗi trả chi tiết lỗi | N5: nay "internal server error" trong trường error |
+
+
+C. Mới trên main, HĐ chưa ghi (ghi để HĐ cập nhật)
+--------------------------------------------------
+
+- GET /health: trả {status, mysql, mongo, ai, version}; MySQL / MongoDB hỏng -> 503 (AI hỏng vẫn 200).
+- 429 "too many requests": đăng nhập sai 5 lần / 15 phút (theo IP + email); quá 5 mã OTP / giờ cho 1 email; hàng đợi gửi mail đầy. App / web cần thêm câu này vào bảng dịch.
+- Lỗi đọc dữ liệu (N5-H9): mỗi trường sai 1 dòng "Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag"; JSON hỏng: "malformed request" (câu mới, nên thêm vào bảng dịch).
+- Lượt quét (scan) có thêm trường "food": {food_id, label, names {vi, en, ja}, allergens}. GET /devices/:id/latest, /devices/me/latest có thêm timeout_s, confirm_frames, streak; admin xem được mọi thiết bị.
+- B3b (#45): GET /stores/nearby food_id không bắt buộc, thêm limit, trả đủ thông tin quán.
+- N8 GET /foods/:id/recommend-stores (công khai), N9 GET /admin/scans, /admin/stats/scans, /admin/feedback/export.
+- DELETE /users/me xoá luôn bài, bình luận, đánh giá, react của người đó trong MongoDB.
+
+
+D. Ghi chú khác (không lệch hợp đồng)
+-------------------------------------
+
+- Giá menu (price) trả dạng CHUỖI số ("35000"). Gửi lên nhận cả số lẫn chuỗi.
+- Giờ mở / đóng cửa quán dạng "HH:MM".
+- POST /uploads chỉ tồn tại khi .env có R2_BUCKET hoặc UPLOAD_DIR. Ảnh local ở /uploads/<tên file>, ngoài /api/v1.
+- Đăng nhập Google / Facebook trả lỗi bằng chuyển hướng ?error=<mã>: unsupported_provider, email_missing, email_not_verified, email_taken, admin_oauth_disabled, access_denied, invalid_state, invalid_request, login_failed.
+- Mức 3 của HĐ (mục 5) chưa có: đúng HĐ (sau demo).
+- Xem tài liệu: Postman -> Import -> docs/openapi.yaml. Không làm trang xem trong web admin.
