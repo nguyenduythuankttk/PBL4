@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
@@ -36,9 +37,9 @@ func newUploader(r *gin.Engine, cfg *config.Config) *upload.Uploader {
 	return nil
 }
 
-func registerUpload(api *gin.RouterGroup, cfg *config.Config, images *upload.Uploader) {
+func registerUpload(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
 	if images == nil {
 		return
 	}
-	api.POST("/uploads", middleware.RequireAuth(cfg), images.Upload)
+	api.POST("/uploads", middleware.RequireAuth(cfg), requireActiveUser(db), images.Upload)
 }

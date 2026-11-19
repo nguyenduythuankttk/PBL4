@@ -1,6 +1,7 @@
 package food
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -26,7 +27,8 @@ func respondError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrFoodNotFound), errors.Is(err, ErrImageNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrUnknownSize), errors.Is(err, ErrLastImage):
+	case errors.Is(err, ErrUnknownSize), errors.Is(err, ErrLastImage),
+		errors.Is(err, ErrUnsupportedLang), errors.Is(err, ErrInvalidAllergen), errors.Is(err, ErrNameRequired):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		c.JSON(http.StatusConflict, gin.H{"error": "label already exists"})
@@ -41,25 +43,29 @@ func (h *Handler) GetFood(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.GetFood(id)
+	lang := PickLang(c)
+	res, err := h.svc.GetFood(id, lang)
 	if err != nil {
 		respondError(c, err)
 		return
 	}
+	c.Header("Content-Language", ContentLanguage(lang, *res))
 	c.JSON(http.StatusOK, res)
 }
 
 func (h *Handler) ListFoods(c *gin.Context) {
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
-	result, err := h.svc.ListFoods(q)
+	lang := PickLang(c)
+	result, err := h.svc.ListFoods(q, lang)
 	if err != nil {
 		respondError(c, err)
 		return
 	}
+	c.Header("Content-Language", ContentLanguage(lang, result.Items...))
 	c.JSON(http.StatusOK, result)
 }
 
@@ -75,7 +81,7 @@ func (h *Handler) ListSizes(c *gin.Context) {
 func (h *Handler) CreateFood(c *gin.Context) {
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.CreateFood(&req)
@@ -93,7 +99,7 @@ func (h *Handler) UpdateFood(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.UpdateFood(id, &req)
@@ -148,7 +154,7 @@ func (h *Handler) AddPicture(c *gin.Context) {
 		}
 		req.URL = uploaded[0]
 	} else if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.AddPicture(id, uploaderID, &req)
@@ -174,4 +180,63 @@ func (h *Handler) DeleteImage(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// PUT /admin/foods/:id/translations/:lang
+func (h *Handler) SaveTranslation(c *gin.Context) {
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	var req TranslationRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	res, err := h.svc.SaveTranslation(id, c.Param("lang"), &req)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// PUT /admin/foods/:id/allergens
+func (h *Handler) SetAllergens(c *gin.Context) {
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return
+	}
+	var req AllergensRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	res, err := h.svc.SetAllergens(id, &req)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// POST /admin/foods/import  (body = mảng món của i18n/build/foods_import.json)
+// Kiểm cả file trước: sai 1 món thì 400 kèm index + label, không ghi gì.
+func (h *Handler) Import(c *gin.Context) {
+	// không dùng ShouldBindJSON: gin kiểm cả mảng và gộp lỗi mất số thứ tự món; Import tự kiểm từng món
+	var items []ImportItem
+	if err := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 4<<20)).Decode(&items); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	res, bad, err := h.svc.Import(items)
+	if bad != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": bad.Error, "index": bad.Index, "label": bad.Label})
+		return
+	}
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }

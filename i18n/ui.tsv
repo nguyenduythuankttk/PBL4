@@ -145,8 +145,10 @@ strings_more.xml	forgot_title	Quên mật khẩu	Forgot password	パスワード
 strings_more.xml	forgot_body	Nhập email để nhận mã	Enter your email to get a code	メールアドレスを入力してコードを受け取る		app		0	
 strings_more.xml	forgot_back_login	Quay lại đăng nhập	Back to log in	ログインに戻る		app		0	
 strings_more.xml	phone_scan_title	Quét món	Scan a dish	料理をスキャン		app		0	
-strings_more.xml	phone_scan_left	Còn %1$d giây	%1$d s left	残り%1$d秒		app		0	
-strings_more.xml	phone_scan_seconds	%1$d s				app		0	
+strings_more.xml	phone_scan_left#one		%1$d second left			app		0	
+strings_more.xml	phone_scan_left#other	Còn %1$d giây	%1$d seconds left	残り%1$d秒		app		0	
+strings_more.xml	phone_scan_seconds#one					app		0	
+strings_more.xml	phone_scan_seconds#other	%1$d s				app		0	
 strings_more.xml	phone_scan_hold	Giữ máy yên trên món ăn	Hold the phone still over the dish	料理の上でスマホを動かさないでください		app		0	
 strings_more.xml	phone_scan_stop	Dừng	Stop	停止		app		0	
 strings_more.xml	phone_scan_again	Quét lại	Scan again	もう一度スキャン		app		0	
@@ -200,14 +202,20 @@ strings_profile.xml	profile_scan_unknown	Chưa rõ món	Unknown dish	料理不�
 strings_profile.xml	#	 Phần trăm trong vòng nhỏ: "87%" 							
 strings_profile.xml	profile_percent	%1$d%%				app		0	
 strings_profile.xml	time_just_now	Vừa xong	Just now	たった今		app		0	
-strings_profile.xml	time_minutes	%1$d phút	%1$d min	%1$d分		app		0	
-strings_profile.xml	time_hours	%1$d giờ	%1$d h	%1$d時間		app		0	
+strings_profile.xml	time_minutes#one		%1$d min			app		0	
+strings_profile.xml	time_minutes#other	%1$d phút	%1$d min	%1$d分		app		0	
+strings_profile.xml	time_hours#one		%1$d h			app		0	
+strings_profile.xml	time_hours#other	%1$d giờ	%1$d h	%1$d時間		app		0	
 strings_profile.xml	time_yesterday	Hôm qua	Yesterday	昨日		app		0	
-strings_profile.xml	time_days	%1$d ngày	%1$d days	%1$d日		app	chỉ dùng khi ≥ 2 ngày (1 ngày = Hôm qua)	0	
+strings_profile.xml	time_days#one		%1$d day			app		0	
+strings_profile.xml	time_days#other	%1$d ngày	%1$d days	%1$d日		app	chỉ dùng khi ≥ 2 ngày (1 ngày = Hôm qua)	0	
 strings_profile.xml	#	 Mô tả cho trình đọc màn hình 							
-strings_profile.xml	cd_stat_tried	Đã thử %1$d món	Tried %1$d dishes	%1$d品の料理を試した		app		0	
-strings_profile.xml	cd_stat_stores	%1$d quán yêu thích	%1$d favorite stores	お気に入りのお店 %1$d件		app		0	
-strings_profile.xml	cd_stat_posts	%1$d bài đã đăng	%1$d posts	投稿 %1$d件		app		0	
+strings_profile.xml	cd_stat_tried#one		Tried %1$d dish			app		0	
+strings_profile.xml	cd_stat_tried#other	Đã thử %1$d món	Tried %1$d dishes	%1$d品の料理を試した		app		0	
+strings_profile.xml	cd_stat_stores#one		%1$d favorite store			app		0	
+strings_profile.xml	cd_stat_stores#other	%1$d quán yêu thích	%1$d favorite stores	お気に入りのお店 %1$d件		app		0	
+strings_profile.xml	cd_stat_posts#one		%1$d post			app		0	
+strings_profile.xml	cd_stat_posts#other	%1$d bài đã đăng	%1$d posts	投稿 %1$d件		app		0	
 strings_profile.xml	#	 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) 							
 strings_profile.xml	profile_edit_title	Sửa hồ sơ	Edit profile	プロフィール編集		app		0	
 strings_profile.xml	profile_phone_hint	0901 234 567				app		0	
@@ -225,7 +233,8 @@ strings_regions.xml	region_south	Nam				app		0
 strings_regions.xml	#	 Tiến độ đã thử trên tổng số món: "12/30" 							
 strings_regions.xml	regions_progress	%1$d/%2$d				app		0	
 strings_regions.xml	#	 Mô tả cho trình đọc màn hình 							
-strings_regions.xml	cd_regions_progress	Đã thử %1$d trên %2$d món	Tried %1$d of %2$d dishes	%2$d品中%1$d品を試した		app		0	
+strings_regions.xml	cd_regions_progress#one		Tried %1$d of %2$d dish			app		0	
+strings_regions.xml	cd_regions_progress#other	Đã thử %1$d trên %2$d món	Tried %1$d of %2$d dishes	%2$d品中%1$d品を試した		app	số nhiều chọn theo %2$d (tổng số món)	0	
 strings_regions.xml	cd_dish_tried	%1$s, đã thử	%1$s, tried	%1$s、試した		app		0	
 strings_regions.xml	cd_dish_untried	%1$s, chưa thử	%1$s, not tried yet	%1$s、まだ試していない		app		0	
 strings_result.xml	#!	 Chuỗi Trang 5 Kết quả nhận diện. Bản gốc tiếng Việt. 							
@@ -251,7 +260,8 @@ strings_scan.xml	#	 Nhãn trên ảnh: %1$s = tên món, %2$d = phần trăm, vd
 strings_scan.xml	scan_label	%1$s %2$d%%				app		0	
 strings_scan.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_scan.xml	cd_camera_view	Hình từ camera	Camera view	カメラの映像		app		0	
-strings_scan.xml	cd_confirmed_frames	Đã chốt %1$d/%2$d khung	Locked %1$d/%2$d frames	%1$d/%2$dフレーム確定		app		0	
+strings_scan.xml	cd_confirmed_frames#one		Locked %1$d/%2$d frame			app		0	
+strings_scan.xml	cd_confirmed_frames#other	Đã chốt %1$d/%2$d khung	Locked %1$d/%2$d frames	%1$d/%2$dフレーム確定		app	số nhiều chọn theo %2$d (tổng số khung)	0	
 strings_scan.xml	cd_camera_online	%1$s, đang kết nối	%1$s, connected	%1$s、接続中		app		0	
 strings_scan.xml	cd_camera_offline	%1$s, mất kết nối	%1$s, disconnected	%1$s、接続なし		app		0	
 strings_scan.xml	cd_stop_scan	Dừng nhận diện	Stop recognizing	認識を停止		app		0	

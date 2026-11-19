@@ -49,7 +49,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	id, other := req.FoodID, req.StoreID
@@ -88,7 +88,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	result, err := h.svc.List(userID, q)

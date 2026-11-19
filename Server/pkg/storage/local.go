@@ -6,7 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
+
+// Object: 1 file đã lưu (cmd/cleanup tìm ảnh không còn chỗ nào dùng)
+type Object struct {
+	URL      string
+	Modified time.Time
+}
 
 // Local lưu file vào thư mục trên máy chạy server, dùng thay R2 khi demo không có Internet.
 // Server phục vụ thư mục này ở đường /uploads (routes.Register).
@@ -55,4 +62,27 @@ func (s *Local) Remove(ctx context.Context, url string) error {
 		return nil
 	}
 	return err
+}
+
+// Get mở file theo link do Put trả về (xuất dữ liệu phản hồi cho AI, N9); link không thuộc thư mục này -> os.ErrNotExist
+func (s *Local) Get(ctx context.Context, url string) (io.ReadCloser, error) {
+	if !s.Owns(url) {
+		return nil, os.ErrNotExist
+	}
+	return os.Open(filepath.Join(s.dir, strings.TrimPrefix(url, s.publicURL+"/")))
+}
+
+// List mọi file trong thư mục (không đi vào thư mục con: Put không tạo thư mục con)
+func (s *Local) List(ctx context.Context) ([]Object, error) {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []Object
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
+			out = append(out, Object{URL: s.publicURL + "/" + e.Name(), Modified: info.ModTime()})
+		}
+	}
+	return out, nil
 }

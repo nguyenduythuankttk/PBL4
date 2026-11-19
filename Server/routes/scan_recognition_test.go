@@ -29,7 +29,7 @@ import (
 func TestDeviceRecognitionStoresConfirmedResultWithoutCallingAI(t *testing.T) {
 	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{},
-		&food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
+		&food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := &user.User{UserName: "owner", Email: "owner@x.vn"}
@@ -54,7 +54,8 @@ func TestDeviceRecognitionStoresConfirmedResultWithoutCallingAI(t *testing.T) {
 	cfg := &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: "http://127.0.0.1:1", AIMinConfidence: 0.6}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	registerScan(r.Group("/api/v1"), db, cfg, upload.New(local))
+	api := r.Group("/api/v1")
+	registerScan(api, api.Group("/admin"), db, cfg, upload.New(local))
 
 	jpeg := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, bytes.Repeat([]byte{0}, 64)...)
 	// form: field nào để "" thì không gửi

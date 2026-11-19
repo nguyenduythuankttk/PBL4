@@ -59,7 +59,7 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	defer ai.Close()
 
 	db := testdb.Open(t)
-	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}, &food.Food{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
+	if err := db.AutoMigrate(&user.User{}, &device.Device{}, &device.DeviceMember{}, &food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &scan.Scan{}, &scan.ScanResult{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := &user.User{UserName: "owner", Email: "owner@x.vn"}
@@ -84,7 +84,7 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	router := func(aiURL string) *gin.Engine {
 		r := gin.New()
 		api := r.Group("/api/v1")
-		registerScan(api, db,&config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: aiURL, AIMinConfidence: 0.6}, upload.New(local))
+		registerScan(api, api.Group("/admin"), db, &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: aiURL, AIMinConfidence: 0.6}, upload.New(local))
 		return r
 	}
 	r := router(ai.URL)
@@ -131,6 +131,10 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	}
 	// khung thứ 6: AI chốt -> Go lưu đúng result AI gửi, trả scan_id
 	code, got := post(r, created.DeviceKey, jpeg)
+	// N2-S4: kèm food (tên 3 thứ tiếng) để kiosk khỏi gọi thêm; chưa có bản en/ja thì lùi vi
+	if f, _ := got["food"].(map[string]any); f == nil || f["label"] != "mi_quang" || fmt.Sprint(f["names"]) != "map[en:Mì Quảng ja:Mì Quảng vi:Mì Quảng]" {
+		t.Fatalf("food trong phan hoi /devices/frames: %v", got["food"])
+	}
 	if code != 200 || got["status"] != "confirmed" || got["scan_id"] == nil {
 		t.Fatalf("khung chot: %d %v", code, got)
 	}

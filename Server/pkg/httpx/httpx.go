@@ -1,10 +1,14 @@
 package httpx
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -25,4 +29,27 @@ func ParseObjectID(c *gin.Context, name string) (bson.ObjectID, bool) {
 		return id, false
 	}
 	return id, true
+}
+
+// BindError trả 400 khi đọc dữ liệu gửi lên lỗi (ShouldBindJSON / ShouldBindQuery / ShouldBind), không đưa chữ của
+// thư viện ra ngoài (N5-H9):
+//   - sai luật kiểm (binding:"required,max=…"): mỗi trường 1 dòng
+//     "Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag" — đúng dạng web đang dịch
+//     (translateValidation trong Web/js/shared/api.js), chỉ bỏ tên struct Go;
+//   - JSON hỏng, sai kiểu dữ liệu, thiếu body: "malformed request".
+func BindError(c *gin.Context, err error) {
+	c.JSON(http.StatusBadRequest, gin.H{"error": BindMessage(err)})
+}
+
+// BindMessage: chữ lỗi BindError trả ra (dùng riêng khi kiểm từng phần tử, vd từng món của file import)
+func BindMessage(err error) string {
+	var fields validator.ValidationErrors
+	if !errors.As(err, &fields) {
+		return "malformed request"
+	}
+	lines := make([]string, len(fields))
+	for i, f := range fields {
+		lines[i] = fmt.Sprintf("Key: '%s' Error:Field validation for '%s' failed on the '%s' tag", f.Field(), f.Field(), f.Tag())
+	}
+	return strings.Join(lines, "\n")
 }

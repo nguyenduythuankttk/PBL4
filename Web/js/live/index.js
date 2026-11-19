@@ -1,4 +1,4 @@
-import { CameraOff, CircleCheck, LoaderCircle, RotateCw, ScanEye } from 'lucide'
+import { CameraOff, CircleCheck, LoaderCircle, RotateCw } from 'lucide'
 import { AI_ORIGIN, LIVE_VIDEO_URL, api, getLiveResult } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { alertBox, badge, btn, emptyState, formatDateTime, h, icon, loadingBlock, render, showError, thumb } from '../shared/ui.js'
@@ -18,7 +18,7 @@ const percent = (v) => `${(v * 100).toFixed(1)}%`
 /** Thanh độ tin cậy, vạch dọc là ngưỡng (dưới ngưỡng = không nhận diện được) */
 const confidenceBar = (value, threshold) => h`
   <div class="relative h-2.5 overflow-hidden rounded-full bg-subtle">
-    <div class="h-full rounded-full transition-[width] duration-300 ${value >= threshold ? 'bg-primary' : 'bg-muted/50'}" style="width: ${Math.min(100, value * 100)}%"></div>
+    <div class="h-full rounded-full transition-[width] duration-300 ${value >= threshold ? 'bg-brick' : 'bg-brick/45'}" style="width: ${Math.min(100, value * 100)}%"></div>
     <div class="absolute inset-y-0 w-0.5 bg-fg/60" style="left: ${threshold * 100}%" aria-hidden="true"></div>
   </div>`
 
@@ -36,14 +36,14 @@ function drawVideo(state, liveStatus) {
         video,
         h`<img src="${LIVE_VIDEO_URL}" alt="Video trực tiếp từ camera" class="size-full object-contain">
           <!-- model chỉ nhìn ô vuông giữa khung (resize 256 rồi cắt 224): 224/256 = 87,5% cạnh ngắn -->
-          <div class="pointer-events-none absolute top-1/2 left-1/2 aspect-square h-[87.5%] -translate-1/2 rounded-lg border-2 border-dashed border-white/75" aria-hidden="true"></div>
-          <p class="absolute inset-x-0 bottom-0 bg-black/55 px-4 py-2 text-center text-sm text-white empty:hidden" data-overlay></p>`,
+          <div class="pointer-events-none absolute top-1/2 left-1/2 aspect-square h-[87.5%] -translate-1/2 rounded-lg border-2 border-dashed border-paper/75" aria-hidden="true"></div>
+          <p class="absolute inset-x-0 bottom-0 bg-indigo/88 px-4 py-2 text-center text-sm text-paper empty:hidden" data-overlay></p>`,
       )
       video.querySelector('img').addEventListener('error', () => drawVideo('failed'))
     } else {
       render(
         video,
-        h`<div class="grid size-full place-items-center px-6 text-center text-sm text-white/80"><div class="flex flex-col items-center gap-3">
+        h`<div class="grid size-full place-items-center px-6 text-center text-sm text-paper/85"><div class="flex flex-col items-center gap-3">
           ${icon(CameraOff, 'size-8')}<p>Không mở được video từ AI service (${AI_ORIGIN}).</p>
           ${state === 'failed' && h`<button type="button" class="${btn('secondary', 'sm')}" data-retry>${icon(RotateCw)}Thử lại</button>`}
         </div></div>`,
@@ -76,7 +76,7 @@ function drawStatus(d) {
           ${confidenceBar(d.current.confidence, d.threshold)}
         </div>`}
         <div class="mt-3 flex items-center gap-1.5" aria-label="Xác nhận ${streak}/${d.confirm_frames} lần">
-          ${Array.from({ length: d.confirm_frames }, (_, i) => h`<span class="size-2.5 rounded-full ${i < d.streak ? 'bg-primary' : 'bg-subtle ring-1 ring-edge'}"></span>`)}
+          ${Array.from({ length: d.confirm_frames }, (_, i) => h`<span class="size-2.5 rounded-full ${i < d.streak ? 'bg-turmeric ring-1 ring-ink' : 'ring-1 ring-ink/40'}"></span>`)}
           <span class="ml-1 text-xs text-muted tabular">${streak}/${d.confirm_frames}</span>
         </div>
       </div>
@@ -101,7 +101,7 @@ async function pollLive() {
   } catch (err) {
     live = null
     drawVideo('down')
-    showError(statusEl, new Error(`${err.message} Lệnh: python demo_web.py --source <nguồn camera>`), () => (render(statusEl, loadingBlock('Đang kết nối AI service…')), clearTimeout(liveTimer), pollLive()), 'Chưa kết nối được AI service')
+    showError(statusEl, Object.assign(new Error(`${err.message} Lệnh: python demo_web.py --source <nguồn camera>`), { status: err.status }), () => (render(statusEl, loadingBlock('Đang kết nối AI service…')), clearTimeout(liveTimer), pollLive()), 'Chưa kết nối được AI service')
     // AI service tắt thì hỏi thưa lại, đỡ spam lỗi
     liveTimer = setTimeout(pollLive, 3000)
   }
@@ -145,7 +145,7 @@ async function pollScans() {
         scansEl,
         data.items.length
           ? h`<ul class="mt-2 divide-y divide-line">${data.items.map(scanRow)}</ul>`
-          : emptyState({ icon: ScanEye, title: 'Chưa có món nào được lưu', description: 'Đặt món trước camera. Khi AI chốt món (đủ ngưỡng nhiều lần liên tiếp), kết quả sẽ hiện ở đây.' }),
+          : emptyState({ art: 'bowl', title: 'Chưa có món nào được lưu', description: 'Đặt món trước camera. Khi AI chốt món (đủ ngưỡng nhiều lần liên tiếp), kết quả sẽ hiện ở đây.' }),
       )
     }
   } catch (err) {

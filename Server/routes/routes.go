@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"gorm.io/gorm"
@@ -12,27 +14,28 @@ import (
 
 // mdb (MongoDB): đánh giá món/quán và bài đăng; còn lại ở MySQL (db)
 func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Config) {
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok"})
-	})
+	r.GET("/health", health(db, mdb, strings.TrimRight(cfg.AIURL, "/")))
 	api := r.Group("/api/v1")
-	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
+	// requireActiveUser: admin vừa bị xoá thì token còn hạn (15 phút) cũng không dùng được (N5-H7)
+	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"), requireActiveUser(db))
 
 	images := newUploader(r, cfg) // nil khi chưa cấu hình R2 hoặc UPLOAD_DIR
 	storeReviews := review.NewRepository(db, mdb, review.StoreTarget)
 	foodReviews := review.NewRepository(db, mdb, review.FoodTarget)
 
 	registerAuth(api, db, cfg)
-	registerUser(api, db, cfg, images)
+	registerUser(api, db, mdb, cfg, images, storeReviews, foodReviews)
 	registerFood(api, admin, db, images, foodReviews)
+	registerRecommend(api, db, cfg)
 	registerStore(api, admin, db, cfg, images, storeReviews)
 	registerMenu(api, admin, db)
 	registerReview(api, db, cfg, images, storeReviews, foodReviews)
 	registerPost(api, db, mdb, cfg, images)
 	registerFavorite(api, db, cfg)
 	registerHistory(api, db, cfg)
-	registerUpload(api, cfg, images)
+	registerUpload(api, db, cfg, images)
 	registerDevice(api, admin, db, cfg)
-	registerScan(api, db, cfg, images)
+	registerScan(api, admin, db, cfg, images)
+	registerStats(admin, db, cfg, images)
 	registerCheckin(api, db, cfg)
 }

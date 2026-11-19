@@ -1,5 +1,5 @@
 // Thẻ dùng chung cho trang chi tiết món và quán: yêu thích, ảnh, đánh giá
-import { ChevronLeft, Heart, ImagePlus, MessageSquare, Pencil, Plus, SearchX, Star, Trash2, Upload } from 'lucide'
+import { ChevronLeft, Heart, Pencil, Plus, Star, Trash2, Upload } from 'lucide'
 import { IMAGE_TYPES, api, errorMessage, imageFilesError, imageForm, isApiError } from './api.js'
 import {
   COVER_BADGE,
@@ -40,18 +40,21 @@ export const pageHeader = ({ back, title, description = '', meta = '', actions =
     </div>
   </header>`
 
+/** Ảnh chụp đặt bên phải khay đầu trang chi tiết */
+export const heroPhoto = (src, alt) => thumb(src, alt, 'aspect-[16/10] rounded-tile ring-1 ring-edge lg:aspect-auto lg:min-h-72')
+
 /**
- * Đầu trang chi tiết: cùng "khay" xanh nhạt với trang đăng nhập, tên cỡ lớn,
- * vài con số chính (facts: [{label, value, sub}]) và ảnh bìa (nếu có) đặt trong khay.
+ * Đầu trang chi tiết: khay xanh rêu nhạt viền mực, tên cỡ lớn, vài con số chính (facts: [{label, value, sub}])
+ * và media (HTML: sticker món trong khung tem, ảnh bìa quán hoặc tranh quán khi chưa có ảnh) bên phải khay.
  */
-export const detailHero = ({ back, title, meta = '', lede = '', facts = [], actions = '', image }) => h`
+export const detailHero = ({ back, title, meta = '', lede = '', facts = [], actions = '', media = '' }) => h`
   <header class="mb-6 sm:mb-8">
     ${backLink(back.href, back.label)}
-    <div class="grid gap-3 rounded-panel bg-primary-soft p-2.5 sm:p-3 ${image?.src ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]' : ''}">
+    <div class="grid gap-3 rounded-panel border-2 border-ink bg-primary-soft p-2.5 sm:p-3 ${media ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]' : ''}">
       <div class="flex min-w-0 flex-col px-3.5 pt-4 pb-3.5 sm:px-6 sm:pt-7 sm:pb-6">
         ${meta && h`<div class="mb-4 flex flex-wrap items-center gap-2">${meta}</div>`}
-        <h1 class="text-[2.25rem] leading-[1.04] font-black tracking-[-0.025em] text-balance text-primary-soft-fg sm:text-[2.75rem] lg:text-[3.25rem]">${title}</h1>
-        ${lede && h`<div class="mt-3 max-w-2xl text-[15px] leading-relaxed text-pretty text-fg/75 sm:text-base">${lede}</div>`}
+        <h1 class="text-[2.5rem] leading-[1.1] text-balance text-primary-soft-fg sm:text-[3rem] lg:text-[3.5rem]">${title}</h1>
+        ${lede && h`<div class="mt-3 max-w-2xl text-[15px] leading-relaxed text-pretty text-fg/80 sm:text-base">${lede}</div>`}
         ${facts.length > 0 && h`<dl class="mt-7 flex flex-wrap gap-x-10 gap-y-5">${facts.map(
           (f) => h`<div class="min-w-0">
             <dt class="text-[13px] font-medium text-primary-soft-fg/80">${f.label}</dt>
@@ -61,7 +64,7 @@ export const detailHero = ({ back, title, meta = '', lede = '', facts = [], acti
         )}</dl>`}
         ${actions && h`<div class="mt-auto flex flex-wrap items-center gap-2 pt-7" data-hero-actions>${actions}</div>`}
       </div>
-      ${image?.src && thumb(image.src, image.alt, 'aspect-[16/10] rounded-tile ring-1 ring-edge lg:aspect-auto lg:min-h-72')}
+      ${media}
     </div>
   </header>`
 
@@ -105,9 +108,9 @@ export function flashCreated(message) {
 export function showDetailError(el, { header = '', noun, id, listHref, err, retry }) {
   render(el, h`${header}<section class="card"></section>`)
   const card = el.lastElementChild
-  if (!err) render(card, emptyState({ icon: SearchX, title: `ID ${noun} không hợp lệ`, description: `ID ${noun} phải là số nguyên dương.` }))
+  if (!err) render(card, emptyState({ art: 'search', title: `ID ${noun} không hợp lệ`, description: `ID ${noun} phải là số nguyên dương.` }))
   else if (isApiError(err, 404)) {
-    render(card, emptyState({ icon: SearchX, title: `Không tìm thấy ${noun} #${id}`, description: `${noun[0].toUpperCase()}${noun.slice(1)} có thể đã bị xoá hoặc ID không đúng.`, action: h`<a href="${listHref}" class="${btn()}">Về danh sách ${noun}</a>` }))
+    render(card, emptyState({ art: 'search', title: `Không tìm thấy ${noun} #${id}`, description: `${noun[0].toUpperCase()}${noun.slice(1)} có thể đã bị xoá hoặc ID không đúng.`, action: h`<a href="${listHref}" class="${btn()}">Về danh sách ${noun}</a>` }))
   } else showError(card, err, retry)
 }
 
@@ -119,7 +122,7 @@ export function cardSection({ title, description = '', actions = '' }) {
     el,
     h`<div class="flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-6">
       <div class="min-w-0">
-        <h2 class="text-[17px] leading-snug font-bold text-fg" data-title>${title}</h2>
+        <h2 class="text-[1.375rem] leading-tight text-fg" data-title>${title}</h2>
         <p class="mt-1 text-sm leading-relaxed text-muted empty:hidden" data-description>${description}</p>
       </div>
       ${actions && h`<div class="flex shrink-0 flex-wrap items-center gap-2" data-actions>${actions}</div>`}
@@ -204,7 +207,7 @@ export function imageGallery({ owner, ownerName, basePath, uploadEach = false, m
     if (!items.length) {
       return render(
         list,
-        emptyState({ icon: ImagePlus, title: `${owner} chưa có ảnh`, description: 'Ảnh đầu tiên được thêm sẽ tự động trở thành ảnh bìa.', cls: 'rounded-tile border border-dashed border-line-strong py-10' }),
+        emptyState({ art: 'plate', title: `${owner} chưa có ảnh`, description: 'Ảnh đầu tiên được thêm sẽ tự động trở thành ảnh bìa.', cls: 'rounded-tile border border-dashed border-line-strong py-10' }),
       )
     }
     const locked = items.length <= minimumImages
@@ -281,7 +284,7 @@ const profileCache = new Map()
 export function reviewAuthor(userId, own = false) {
   const el = document.createElement('span')
   el.className = 'flex items-center gap-2'
-  const draw = (name, url) => render(el, h`${avatar(name, url, 'size-8 text-xs')}<span class="font-medium text-fg">${name}${own ? ' (bạn)' : ''}</span>`)
+  const draw = (name, url) => render(el, h`${avatar(url)}<span class="font-medium text-fg">${name}${own ? ' (bạn)' : ''}</span>`)
   draw('Đang tải tác giả…')
   if (!profileCache.has(userId)) profileCache.set(userId, api(`/users/${encodeURIComponent(userId)}`, { auth: false }))
   profileCache.get(userId).then(
@@ -331,7 +334,7 @@ export function reviewsCard({ kind, id, userId, onChange }) {
     }
     render(card.querySelector('[data-title]'), `Đánh giá (${data.total})`)
     if (!data.items.length) {
-      return render(body, emptyState({ icon: MessageSquare, title: 'Chưa có đánh giá', description: 'Hãy chia sẻ trải nghiệm đầu tiên của bạn.' }))
+      return render(body, emptyState({ art: 'plate', title: 'Chưa có đánh giá', description: 'Hãy chia sẻ trải nghiệm đầu tiên của bạn.' }))
     }
     render(
       body,
@@ -339,7 +342,7 @@ export function reviewsCard({ kind, id, userId, onChange }) {
         (r, i) => h`<li class="space-y-3 py-4 first:pt-0">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span data-author="${i}"></span>
-            <span class="flex items-center gap-1 text-sm text-fg" aria-label="${r.score} trên 5 sao">${icon(Star, 'size-4 fill-current text-warning')}${r.score}/5</span>
+            <span class="flex items-center gap-1 text-sm text-fg" aria-label="${r.score} trên 5 sao">${icon(Star, 'size-4 fill-sun text-ink')}${r.score}/5</span>
           </div>
           ${r.comment && h`<p class="text-sm break-words whitespace-pre-wrap text-fg">${r.comment}</p>`}
           ${r.images.length > 0 && h`<ul class="flex flex-wrap gap-2">${r.images.map(

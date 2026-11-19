@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 	"golang.org/x/oauth2"
 	"gorm.io/gorm"
 )
@@ -28,11 +30,12 @@ type Handler struct {
 	mobileURL    string
 	secureCookie bool
 	flows        *mobileFlows
+	logins       *loginLimiter
 }
 
 func NewHandler(svc *Service, frontendURL, mobileURL string, secureCookie bool) *Handler {
 	return &Handler{svc: svc, frontendURL: frontendURL, mobileURL: mobileURL, secureCookie: secureCookie,
-		flows: &mobileFlows{m: map[string]mobileFlow{}}}
+		flows: &mobileFlows{m: map[string]mobileFlow{}}, logins: newLoginLimiter()}
 }
 
 func respondError(c *gin.Context, err error) {
@@ -45,7 +48,7 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
 	case errors.Is(err, ErrPasswordTooLong), errors.Is(err, ErrInvalidOTP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrOTPTooSoon):
+	case errors.Is(err, ErrOTPTooSoon), errors.Is(err, ErrTooManyRequests):
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
 	default:
 		log.Printf("auth: %v", err)
@@ -56,7 +59,7 @@ func respondError(c *gin.Context, err error) {
 func (h *Handler) SendRegisterOTP(c *gin.Context) {
 	var req SendOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.SendRegisterOTP(req.Email); err != nil {
@@ -69,7 +72,7 @@ func (h *Handler) SendRegisterOTP(c *gin.Context) {
 func (h *Handler) Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Register(&req)
@@ -83,21 +86,31 @@ func (h *Handler) Register(c *gin.Context) {
 func (h *Handler) Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
+		return
+	}
+	// RemoteIP: IP của kết nối, không đọc X-Forwarded-For (gin mặc định tin mọi proxy nên header đó giả được)
+	key := c.RemoteIP() + "|" + strings.ToLower(strings.TrimSpace(req.Email))
+	if h.logins.blocked(key) {
+		respondError(c, ErrTooManyRequests)
 		return
 	}
 	res, err := h.svc.Login(&req)
+	if errors.Is(err, ErrInvalidCredentials) {
+		h.logins.fail(key)
+	}
 	if err != nil {
 		respondError(c, err)
 		return
 	}
+	h.logins.reset(key)
 	c.JSON(http.StatusOK, res)
 }
 
 func (h *Handler) Refresh(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Refresh(req.RefreshToken)
@@ -111,7 +124,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 func (h *Handler) Logout(c *gin.Context) {
 	var req RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.Logout(req.RefreshToken); err != nil {

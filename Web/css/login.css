@@ -4,23 +4,17 @@
 @custom-variant short (@media (max-height: 800px));
 
 /*
- * Theo bản thiết kế auth_experience.html: thẻ kính mờ trên nền quầng sáng + hạt bụi, nhãn ô nhập nổi lên
- * thành thẻ nhỏ khi gõ, nút gradient gợn sóng khi bấm. Màu và font lấy từ style.css nên tự đổi theo sáng / tối.
+ * Trang đăng nhập phong cách SAN: logo chữ S + chữ graffiti SAN của app, nền họa tiết rau củ làm nhạt,
+ * thẻ giấy viền mực. Nhãn ô nhập nổi lên thành thẻ nhỏ khi gõ, nút vàng nghệ gợn sóng khi bấm.
  */
 @layer components {
-  /* quầng sáng nền, tô bằng màu chữ của phần tử (text-primary, text-warning) */
-  .glow {
-    @apply absolute size-[34rem] rounded-full opacity-30;
-    background: radial-gradient(closest-side, currentColor, transparent);
-    animation: glow-drift 10s ease-in-out infinite alternate;
+  /* pattern_herbs.webp (vàng đậm) lặp kín màn; trang HTML đặt độ mờ để thành nền nhạt */
+  .herbs {
+    background: url('/san/pattern_herbs.webp') 0 0 / 30rem repeat;
   }
 
   .auth-card {
-    @apply rounded-card bg-surface/75 shadow-float ring-1 ring-edge backdrop-blur-xl;
-  }
-
-  .auth-title {
-    @apply bg-linear-135 from-fg to-primary bg-clip-text text-transparent;
+    @apply rounded-card border-2 border-ink bg-paper shadow-float;
   }
 
   /* <div class="float-field"><input placeholder=" "><svg class="float-icon"><label>[nút]</div>: icon, nhãn phải đứng sau ô nhập */
@@ -28,40 +22,27 @@
     @apply relative;
   }
   .float-field input {
-    @apply h-13 w-full rounded-2xl border border-line-strong/70 bg-surface/80 pr-4 pl-11 text-sm text-fg transition-[border-color,background-color,box-shadow] duration-300 ease-soft hover:border-line-strong focus:border-primary focus:bg-surface focus:outline-none aria-invalid:border-danger/70;
-  }
-  .float-field input:focus {
-    box-shadow: 0 0 20px -4px color-mix(in oklab, var(--app-primary) 40%, transparent);
+    @apply h-13 w-full rounded-tile border-[1.5px] border-line-strong bg-paper pr-4 pl-11 text-[15px] text-fg transition-[border-color,box-shadow] duration-300 ease-soft hover:border-ink focus:border-ink focus:ring-4 focus:ring-turmeric/45 focus:outline-none aria-invalid:border-danger;
   }
   .float-icon {
     @apply pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted transition-colors duration-300;
   }
   .float-field input:focus ~ .float-icon {
-    @apply text-primary;
+    @apply text-ink;
   }
   .float-field label {
-    @apply pointer-events-none absolute top-1/2 left-11 -translate-y-1/2 rounded-md text-sm text-muted transition-all duration-300 ease-soft;
+    @apply pointer-events-none absolute top-1/2 left-11 -translate-y-1/2 rounded-md text-[15px] text-muted transition-all duration-300 ease-soft;
   }
   /* đang gõ hoặc đã có chữ (kể cả trình duyệt tự điền): nhãn nổi lên mép trên */
   .float-field input:is(:focus, :not(:placeholder-shown), :autofill, :-webkit-autofill) ~ label {
-    @apply top-0 left-4 bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-fg;
-    box-shadow: 0 2px 8px color-mix(in oklab, var(--app-primary) 35%, transparent);
+    @apply top-0 left-3 bg-moss px-2 py-0.5 text-[11px] font-semibold text-paper;
   }
   .float-field input[aria-invalid='true']:is(:focus, :not(:placeholder-shown)) ~ label {
-    @apply bg-danger-solid text-white;
+    @apply bg-danger-solid;
   }
 
   .auth-submit {
-    @apply relative h-13 w-full overflow-hidden rounded-2xl text-[15px] font-bold text-primary-fg transition-[translate,box-shadow] duration-300 ease-soft hover:-translate-y-0.5 active:translate-y-0;
-    background-image: linear-gradient(135deg, var(--app-primary-hover), var(--app-ring));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      0 10px 20px -6px color-mix(in oklab, var(--app-primary) 45%, transparent);
-  }
-  .auth-submit:hover {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      0 16px 26px -6px color-mix(in oklab, var(--app-primary) 50%, transparent);
+    @apply relative h-13 w-full overflow-hidden text-base font-bold;
   }
 
   /* gợn sóng từ chỗ bấm (js/login.js chèn span.ripple rồi tự xoá) */
@@ -72,22 +53,9 @@
   }
 }
 
-@keyframes glow-drift {
-  to {
-    translate: 60px 40px;
-    scale: 1.2;
-  }
-}
-
 @keyframes ripple {
   to {
     scale: 4;
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glow {
-    animation: none;
   }
 }

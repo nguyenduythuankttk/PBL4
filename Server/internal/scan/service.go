@@ -64,10 +64,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		return nil, err
 	}
 	byLabel := make(map[string]food.Food, len(foods))
-	names := make(map[uint]string, len(foods))
 	for _, f := range foods {
 		byLabel[f.Label] = f
-		names[f.FoodID] = f.Name
 	}
 
 	sc := &Scan{
@@ -78,6 +76,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Latitude:        in.Latitude,
 		Longitude:       in.Longitude,
 		FramesConfirmed: in.FramesConfirmed,
+		StartedAt:       in.StartedAt,
 	}
 	seen := make(map[uint]bool, len(foods))
 	var unknown []string // label AI trả về mà bảng foods chưa có
@@ -109,27 +108,39 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 	if err := s.repo.Create(sc); err != nil {
 		return nil, err
 	}
-	res := s.toResponse(sc, names)
+	return s.response(sc)
+}
+
+// response: 1 scan -> Response (tra món: 3 query)
+func (s *Service) response(sc *Scan) (*Response, error) {
+	foods, err := s.foodsOf([]Scan{*sc})
+	if err != nil {
+		return nil, err
+	}
+	res := s.toResponse(sc, foods)
 	return &res, nil
 }
 
-// foodNames lấy tên món cho mọi kết quả của các scan (1 query cho tất cả)
-func (s *Service) foodNames(scans []Scan) (map[uint]string, error) {
+// foodsOf lấy món (kèm bản dịch, dị ứng) cho mọi kết quả + món đã xác nhận của các scan: 3 query cho cả trang
+func (s *Service) foodsOf(scans []Scan) (map[uint]*food.Food, error) {
 	var ids []uint
 	for _, sc := range scans {
 		for _, r := range sc.ScanResults {
 			ids = append(ids, r.FoodID)
+		}
+		if sc.ConfirmedFoodID != nil {
+			ids = append(ids, *sc.ConfirmedFoodID)
 		}
 	}
 	foods, err := s.foods.FindByIDs(ids)
 	if err != nil {
 		return nil, err
 	}
-	names := make(map[uint]string, len(foods))
-	for _, f := range foods {
-		names[f.FoodID] = f.Name
+	byID := make(map[uint]*food.Food, len(foods))
+	for i := range foods {
+		byID[foods[i].FoodID] = &foods[i]
 	}
-	return names, nil
+	return byID, nil
 }
 
 // recognized: kết quả hạng 1 đạt ngưỡng. Tính lúc trả về (không lưu cột riêng) nên scan cũ cũng có giá trị,
@@ -144,17 +155,34 @@ func (s *Service) recognized(results []ScanResult) bool {
 	return false
 }
 
-func (svc *Service) toResponse(s *Scan, names map[uint]string) Response {
+func (svc *Service) toResponse(s *Scan, foods map[uint]*food.Food) Response {
 	results := make([]ResultItem, len(s.ScanResults))
 	for i, r := range s.ScanResults {
 		results[i] = ResultItem{
 			Rank:       r.Rank,
 			FoodID:     r.FoodID,
-			FoodName:   names[r.FoodID],
 			Confidence: r.Confidence,
+		}
+		if f := foods[r.FoodID]; f != nil {
+			results[i].FoodName = f.Name // giữ tên vi như trước; tên 3 thứ tiếng ở "food"
+		}
+	}
+	recognized := svc.recognized(s.ScanResults)
+	// food: món đã xác nhận; chưa xác nhận thì món hạng 1 khi nhận diện được; còn lại null
+	var brief *food.Brief
+	if s.ConfirmedFoodID != nil {
+		if f := foods[*s.ConfirmedFoodID]; f != nil {
+			brief = f.Brief()
+		}
+	} else if recognized {
+		for _, r := range s.ScanResults {
+			if f := foods[r.FoodID]; r.Rank == 1 && f != nil {
+				brief = f.Brief()
+			}
 		}
 	}
 	return Response{
+		Food:            brief,
 		ScanID:          s.ScanID,
 		UserID:          s.UserID,
 		DeviceID:        s.DeviceID,
@@ -165,7 +193,7 @@ func (svc *Service) toResponse(s *Scan, names map[uint]string) Response {
 		ConfirmedFoodID: s.ConfirmedFoodID,
 		ConfirmedAt:     s.ConfirmedAt,
 		CreatedAt:       s.CreatedAt,
-		Recognized:      svc.recognized(s.ScanResults),
+		Recognized:      recognized,
 		Threshold:       svc.minConfidence,
 		FramesConfirmed: s.FramesConfirmed,
 		Results:         results,
@@ -208,26 +236,22 @@ func (s *Service) Get(id uint, userID uuid.UUID) (*Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.foodNames([]Scan{*sc})
-	if err != nil {
-		return nil, err
-	}
-	res := s.toResponse(sc, names)
-	return &res, nil
+	return s.response(sc)
 }
 
-func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
+// List: userID = nil -> mọi scan (web admin)
+func (s *Service) List(userID *uuid.UUID, q ListQuery) (*ListResponse, error) {
 	scans, total, err := s.repo.List(userID, q.DeviceID, (q.Page-1)*q.Size, q.Size)
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.foodNames(scans)
+	foods, err := s.foodsOf(scans)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]Response, len(scans))
 	for i := range scans {
-		items[i] = s.toResponse(&scans[i], names)
+		items[i] = s.toResponse(&scans[i], foods)
 	}
 	return &ListResponse{Items: items, Total: total, Page: q.Page, Size: q.Size}, nil
 }

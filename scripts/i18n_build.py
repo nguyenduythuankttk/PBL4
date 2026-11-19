@@ -10,6 +10,7 @@ Một nguồn bản dịch (HOP-DONG-DA-NGON-NGU mục 5): đọc i18n/*.tsv, si
 ui.tsv: file | key | vi | en | ja | max_len | platforms | ghi_chu | ja_reviewed | android_attr
   - file: tên file strings*.xml của app (trống = không thuộc app). key "#" = dòng chú thích, "#!" = chú thích đầu file,
     key trống = dòng trống: giữ để strings.xml sinh ra giống hệt file viết tay trước đây.
+  - Số nhiều: 2 dòng "ten#one" (chỉ en) + "ten#other" -> app <plurals>, web {"one": …, "other": …}. Kiosk không dùng.
   - Trong ô, "\\n" = xuống dòng. Chữ để nguyên (không thoát kiểu Android): script tự thoát ' " & < khi sinh XML.
 Chỉ dùng thư viện chuẩn để CI chạy được ngay.
 """
@@ -30,6 +31,9 @@ KIOSK_H = "Firmware/esp32-cam/kiosk_strings.h"
 KIOSK_CHARS = "Firmware/esp32-cam/fonts/chars.txt"
 FOODS_JSON = "i18n/build/foods_import.json"
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]|%%|\{[a-z_]+\}")
+POSITIONAL = re.compile(r"%\d+\$")  # %1$s: app có, printf của firmware không có
+# Dạng số nhiều mỗi tiếng cần (quy tắc CLDR): tiếng Việt, tiếng Nhật không đổi theo số.
+PLURAL_FORMS = {"vi": ("other",), "en": ("one", "other"), "ja": ("other",)}
 REGIONS = {"", "bac", "trung", "nam"}
 VEGETARIAN = {"", "yes", "no", "depends"}
 
@@ -63,6 +67,28 @@ def text(r, lang):
     return r[lang] or r["vi"]
 
 
+def plural(r):
+    """'time_days#one' -> ('time_days', 'one'); chuỗi thường -> (key, None)."""
+    base, _, form = r["key"].partition("#")
+    return (base, form) if form else (r["key"], None)
+
+
+def plural_groups(rows):
+    groups = {}
+    for r in rows:
+        if is_text(r) and plural(r)[1]:
+            groups.setdefault(plural(r)[0], []).append(r)
+    return groups
+
+
+def plural_forms(group, lang):
+    """{dạng: chữ} của 1 tiếng, đúng thứ tự one, other. Thiếu bản dịch -> mọi dạng = dạng other tiếng Việt."""
+    forms = {plural(r)[1]: r[lang] for r in group if r[lang]}
+    if not forms:
+        forms = dict.fromkeys(PLURAL_FORMS[lang], next(r["vi"] for r in group if plural(r)[1] == "other"))
+    return {q: forms[q] for q in ("one", "other") if q in forms}
+
+
 def width(s):
     """Số ký tự cho max_len: chữ rộng (Nhật, Hán) tính 2."""
     return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in s)
@@ -85,11 +111,13 @@ def app_files(rows):
     for r in rows:
         if r["file"] and ("app" in r["platforms"].split(",") or not is_text(r)):
             files.setdefault(r["file"], []).append(r)
+    groups = plural_groups(rows)
     out = {}
     for fname, items in files.items():
         for lang in LANGS:
-            lines, header = [], None
+            lines, header, done = [], None, set()
             for r in items:
+                base, form = plural(r) if is_text(r) else (None, None)
                 if r["key"] == "#!":
                     header = r["vi"]
                 elif r["key"] == "":
@@ -98,7 +126,13 @@ def app_files(rows):
                     lines.append(f"    <!--{r['vi']}-->")
                 elif lang == "vi" or translatable(r):
                     attr = f" {r['android_attr']}" if r["android_attr"] else ""
-                    lines.append(f'    <string name="{r["key"]}"{attr}>{android_escape(text(r, lang))}</string>')
+                    if not form:
+                        lines.append(f'    <string name="{r["key"]}"{attr}>{android_escape(text(r, lang))}</string>')
+                    elif base not in done:  # cả nhóm số nhiều viết ở chỗ dòng đầu tiên của nhóm
+                        done.add(base)
+                        items_xml = "".join(f'\n        <item quantity="{q}">{android_escape(s)}</item>'
+                                            for q, s in plural_forms(groups[base], lang).items())
+                        lines.append(f'    <plurals name="{base}"{attr}>{items_xml}\n    </plurals>')
             folder = "values" if lang == "vi" else f"values-{lang}"
             top = f"<!--{header}-->\n" if header is not None and lang == "vi" else ""
             out[f"{APP_RES}/{folder}/{fname}"] = (
@@ -122,8 +156,14 @@ def render_body(lines):
 
 def web_files(rows):
     web = [r for r in rows if is_text(r) and "web" in r["platforms"].split(",")]
+    groups = plural_groups(web)
+
+    def entry(r, lang):  # số nhiều: {"one": …, "other": …}, chọn dạng bằng Intl.PluralRules
+        base, form = plural(r)
+        return (base, plural_forms(groups[base], lang)) if form else (r["key"], text(r, lang))
+
     return {
-        f"{WEB_DIR}/{lang}.json": json.dumps({"_generated": GEN, **{r["key"]: text(r, lang) for r in web}}, ensure_ascii=False, indent=2) + "\n"
+        f"{WEB_DIR}/{lang}.json": json.dumps({"_generated": GEN, **dict(entry(r, lang) for r in web)}, ensure_ascii=False, indent=2) + "\n"
         for lang in LANGS
     }
 
@@ -135,7 +175,8 @@ def c_str(s):
 
 
 def kiosk_files(rows, foods):
-    kiosk = [r for r in rows if is_text(r) and "kiosk" in r["platforms"].split(",")]
+    # số nhiều không vào kiosk (--check báo lỗi): câu kiosk viết tránh số ít / nhiều
+    kiosk = [r for r in rows if is_text(r) and "kiosk" in r["platforms"].split(",") and not plural(r)[1]]
     labels = sorted({f["label"] for f in foods})
     name = {(f["label"], f["lang"]): f["name"] for f in foods}
     food_name = lambda label, lang: name.get((label, lang)) or name[(label, "vi")]
@@ -180,6 +221,36 @@ def foods_files(foods, meta):
 
 # ---------------- kiểm tra ----------------
 
+def check_plural(base, group, errors, warnings):
+    """Số nhiều: vi, ja chỉ có other; en đủ one + other; ký hiệu giữ chỗ như dạng other tiếng Việt; không cho kiosk."""
+    where = f"ui.tsv:{group[0]['_line']} {base}#"
+    forms = {plural(r)[1]: r for r in group}
+    for q in set(forms) - {"one", "other"}:
+        errors.append(f"{where}{q}: dạng lạ (chỉ có one, other)")
+    other = forms.get("other")
+    if not other or not other["vi"]:
+        errors.append(f"{where}other: thiếu vi")
+        return
+    if len({(r["file"], r["platforms"], r["android_attr"]) for r in group}) > 1:
+        errors.append(f"{where}: các dạng phải cùng cột file, platforms, android_attr")
+    if "kiosk" in other["platforms"].split(","):
+        errors.append(f"{where}: kiosk không dùng số nhiều, viết câu tránh số ít / nhiều (vd \"5 s\")")
+    ref = sorted(PLACEHOLDER.findall(other["vi"]))
+    for lang in LANGS:
+        have = tuple(q for q in ("one", "other") if q in forms and forms[q][lang])
+        if have and have != PLURAL_FORMS[lang]:
+            errors.append(f"{where}: {lang} cần đúng dạng {' + '.join(PLURAL_FORMS[lang])}, đang có {' + '.join(have)}")
+        for q in have:
+            s, max_len = forms[q][lang], forms[q]["max_len"]
+            if sorted(PLACEHOLDER.findall(s)) != ref:
+                errors.append(f"{where}{q}: ký hiệu giữ chỗ {lang} {PLACEHOLDER.findall(s)} khác vi {ref}")
+            if max_len and width(s) > int(max_len):
+                errors.append(f"{where}{q}: {lang} dài {width(s)} > max_len {max_len}: {s!r}")
+    missing = [lang for lang in ("en", "ja") if not any(r[lang] for r in group)]
+    if translatable(other) and missing:
+        warnings.append(f"{where}: thiếu {', '.join(missing)} (đang lùi về vi)")
+
+
 def check(rows, foods, meta, outputs):
     errors, warnings = [], []
     seen = {}
@@ -191,6 +262,10 @@ def check(rows, foods, meta, outputs):
         if r["key"] in seen:
             errors.append(f"{where}: trùng key với dòng {seen[r['key']]}")
         seen[r["key"]] = r["_line"]
+        if "kiosk" in r["platforms"].split(",") and any(POSITIONAL.search(r[lang]) for lang in LANGS):
+            errors.append(f"{where}: chuỗi kiosk dùng %s, %d (printf của firmware), không dùng %1$s")
+        if plural(r)[1]:
+            continue  # số nhiều: kiểm cả nhóm ở check_plural
         if not r["vi"]:
             errors.append(f"{where}: thiếu vi")
             continue
@@ -203,6 +278,10 @@ def check(rows, foods, meta, outputs):
             missing = [lang for lang in ("en", "ja") if not r[lang]]
             if missing:
                 warnings.append(f"{where}: thiếu {', '.join(missing)} (đang lùi về vi)")
+    for base, group in plural_groups(rows).items():
+        if base in seen:
+            errors.append(f"ui.tsv:{seen[base]} {base}: vừa là chuỗi thường vừa là số nhiều {base}#…")
+        check_plural(base, group, errors, warnings)
     labels = {f["label"] for f in foods}
     for f in foods:
         if f["lang"] not in LANGS:
@@ -244,6 +323,9 @@ def check(rows, foods, meta, outputs):
 
 
 def main():
+    # Console Windows mặc định cp1252: in "CẢNH BÁO" sẽ văng UnicodeEncodeError và thoát 1 dù không có lỗi.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--targets", default="app,web,kiosk,foods")

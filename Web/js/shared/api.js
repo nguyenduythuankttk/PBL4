@@ -65,6 +65,15 @@ const KNOWN_ERRORS = {
   'images must be uploaded via /uploads': 'Ảnh phải được tải lên từ máy, không dùng link ngoài.',
   'suggestion not found': 'Đề nghị này đã được duyệt hoặc từ chối.',
   'internal server error': 'Máy chủ gặp lỗi, vui lòng thử lại sau.',
+  // N2 đa ngôn ngữ (HOP-DONG-DA-NGON-NGU mục 4.3)
+  'unsupported language': 'Ngôn ngữ không hỗ trợ (chỉ có vi, en, ja).',
+  'invalid allergen code': 'Mã dị ứng không hợp lệ.',
+  'translation name required': 'Bản dịch phải có tên món.',
+  'food has no image': 'Món mới chưa có ảnh: hãy thêm ảnh ở trang chi tiết món.',
+  'too many requests': 'Bạn thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.',
+  'malformed request': 'Dữ liệu gửi lên sai định dạng.',
+  // N9 thống kê
+  'from must not be after to': 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
   'only jpeg, png, webp are allowed': 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
   'cannot read image': 'Không đọc được ảnh hoặc ảnh lớn hơn 5MB.',
   'upload failed': 'Tải ảnh lên thất bại, vui lòng thử lại.',
@@ -130,7 +139,9 @@ function translateError(status, raw) {
 
 function toApiError(status, body) {
   const raw = typeof body?.error === 'string' ? body.error : typeof body === 'string' ? body : ''
-  return new ApiError(status, translateError(status, raw), raw)
+  const err = new ApiError(status, translateError(status, raw), raw)
+  err.body = body // trường đi kèm lỗi, vd /health 503 vẫn có trạng thái từng phần; nhập món sai: {index, label}
+  return err
 }
 
 /** Lấy thông điệp hiển thị được từ một lỗi bất kỳ */
@@ -206,7 +217,8 @@ function buildUrl(path, query, root) {
 }
 
 async function send(url, method, body, token) {
-  const headers = { Accept: 'application/json' }
+  // trang quản trị luôn đọc / sửa bản tiếng Việt của món: không để trình duyệt tự gửi tiếng của máy (N2 chọn tiếng theo header)
+  const headers = { Accept: 'application/json', 'Accept-Language': 'vi' }
   // FormData: để trình duyệt tự đặt Content-Type kèm boundary
   const form = body instanceof FormData
   if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
@@ -315,6 +327,13 @@ export async function api(path, { method = 'GET', body, query, auth = true, root
   const data = await parseBody(res)
   if (!res.ok) throw toApiError(res.status, data)
   return data
+}
+
+/** Tải file (vd zip xuất dữ liệu) bằng phiên admin, trả Blob; lỗi -> ApiError như api() */
+export async function apiBlob(path, { query } = {}) {
+  const res = await send(buildUrl(path, query, false), 'GET', undefined, await getAccessToken())
+  if (!res.ok) throw toApiError(res.status, await parseBody(res))
+  return res.blob()
 }
 
 /** Đăng nhập: chỉ giữ phiên nếu là tài khoản admin */

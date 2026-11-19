@@ -5,10 +5,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -37,7 +40,8 @@ func nullable(s *string) *string {
 	return &v
 }
 
-func isOpen(open, close clock.Clock, now time.Time) bool {
+// IsOpen: quán đang mở lúc now (giờ đóng < giờ mở = mở qua đêm). Gợi ý quán (N8) dùng chung.
+func IsOpen(open, close clock.Clock, now time.Time) bool {
 	cur := clock.Clock(now.Hour()*60 + now.Minute())
 	if open <= close {
 		return open <= cur && cur < close
@@ -60,7 +64,7 @@ func toResponse(st *Store) *Response {
 		Longitude:   st.Longitude,
 		OpenTime:    st.OpenTime,
 		CloseTime:   st.CloseTime,
-		IsOpen:      isOpen(st.OpenTime, st.CloseTime, time.Now()),
+		IsOpen:      IsOpen(st.OpenTime, st.CloseTime, time.Now()),
 		Rating:      st.Rating,
 		RatingCount: st.RatingCount,
 	}
@@ -136,6 +140,32 @@ func (svc *Service) ListStore(q ListQuery) (*ListResponse, error) {
 		Page:  q.Page,
 		Size:  q.Size,
 	}, nil
+}
+
+// Nearby: quán cách (latitude, longitude) không quá radius_m, gần trước, tối đa limit quán.
+// ponytail: tính khoảng cách trong Go trên mọi quán (đã lọc theo món nếu có); vài nghìn quán thì lọc trước bằng khung lat/lng trong SQL.
+func (svc *Service) Nearby(q NearbyQuery) ([]NearbyResponse, error) {
+	stores, err := svc.repo.Nearby(q.FoodID)
+	if err != nil {
+		return nil, err
+	}
+	type hit struct {
+		st *Store
+		d  float64 // sắp xếp theo số chưa làm tròn
+	}
+	hits := []hit{}
+	for i := range stores {
+		if d := geo.DistanceM(*q.Latitude, *q.Longitude, stores[i].Latitude, stores[i].Longitude); d <= q.RadiusM {
+			hits = append(hits, hit{&stores[i], d})
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].d < hits[j].d }) // cách bằng nhau: store_id nhỏ trước
+	hits = hits[:min(len(hits), q.Limit)]
+	items := make([]NearbyResponse, len(hits))
+	for i, h := range hits {
+		items[i] = NearbyResponse{Response: *toResponse(h.st), DistanceM: int(math.Round(h.d))}
+	}
+	return items, nil
 }
 
 func (svc *Service) UpdateStore(id uint, req *UpdateRequest) (*Response, error) {

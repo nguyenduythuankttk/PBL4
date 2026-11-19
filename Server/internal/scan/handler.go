@@ -6,6 +6,8 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -21,6 +23,22 @@ import (
 type Handler struct {
 	svc    *Service
 	images *upload.Uploader
+	// streak của khung gần nhất mỗi máy quét (device_id -> frameStreak): màn kiosk lớn vẽ chấm đếm khung (N7)
+	streaks sync.Map
+	// lúc máy quét bấm "Quét" của lượt đang chạy (Sessions gắn vào), để scan lưu started_at (N9)
+	deviceStarted func(deviceID uint) *time.Time
+}
+
+func (h *Handler) startedAt(deviceID uint) *time.Time {
+	if h.deviceStarted == nil {
+		return nil
+	}
+	return h.deviceStarted(deviceID)
+}
+
+type frameStreak struct {
+	n  int
+	at time.Time
 }
 
 func NewHandler(svc *Service, images *upload.Uploader) *Handler {
@@ -78,7 +96,7 @@ func (h *Handler) Upload(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
 	var form UploadForm
 	if err := c.ShouldBind(&form); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	data, ok := readFormImage(c, form.Image)
@@ -125,12 +143,12 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize+64<<10)
 	var form RecognitionForm
 	if err := c.ShouldBind(&form); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	preds, err := ParsePredictions(form.Predictions)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": ErrInvalidPredictions.Error()})
 		return
 	}
 	data, ok := readFormImage(c, form.Image)
@@ -147,6 +165,7 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 		Longitude:       form.Lng,
 		Predictions:     preds,
 		FramesConfirmed: &form.FramesConfirmed,
+		StartedAt:       h.startedAt(deviceID),
 	})
 }
 
@@ -184,6 +203,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		respondError(c, ErrAIUnavailable)
 		return
 	}
+	h.streaks.Store(deviceID, frameStreak{n: fr.Streak, at: time.Now()})
 	out := gin.H{"status": fr.Status, "streak": fr.Streak}
 	if len(fr.Top) > 0 {
 		out["label"], out["confidence"] = fr.Top[0].Label, fr.Top[0].Confidence
@@ -196,14 +216,14 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		frames := uint(fr.Streak)
 		res, err := h.svc.Create(c.Request.Context(), CreateInput{
 			UserID: userID, DeviceID: &deviceID, Source: ESP32, Image: data, ImageURL: url,
-			Predictions: fr.Result, FramesConfirmed: &frames,
+			Predictions: fr.Result, FramesConfirmed: &frames, StartedAt: h.startedAt(deviceID),
 		})
 		if err != nil {
 			h.images.Discard(c, []string{url})
 			log.Printf("scan: luu khung camera %d vua chot loi: %v", deviceID, err) // vd label chưa có trong bảng foods
-			out["error"] = err.Error()
+			out["error"] = "internal server error"
 		} else {
-			out["scan_id"] = res.ScanID
+			out["scan_id"], out["food"] = res.ScanID, res.Food // food: tên 3 thứ tiếng cho kiosk (N2)
 		}
 	}
 	c.JSON(http.StatusOK, out)
@@ -217,7 +237,7 @@ func (h *Handler) UploadFromDevice(c *gin.Context) {
 	}
 	var q DeviceQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, MaxImageSize))
@@ -249,10 +269,25 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
-	res, err := h.svc.List(userID, q)
+	res, err := h.svc.List(&userID, q)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
+// GET /admin/scans?page=&size=&device_id=  (web admin): mọi scan, mới nhất trước — trang "Trạng thái hệ thống"
+func (h *Handler) AdminList(c *gin.Context) {
+	var q ListQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	res, err := h.svc.List(nil, q)
 	if err != nil {
 		respondError(c, err)
 		return
@@ -290,7 +325,7 @@ func (h *Handler) Confirm(c *gin.Context) {
 	}
 	var req ConfirmRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Confirm(id, userID, &req)

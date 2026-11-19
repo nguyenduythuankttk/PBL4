@@ -15,7 +15,7 @@ func (h *Handler) AdminCreate(c *gin.Context) {
 	}
 	var req AdminCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Create(userID, &CreateRequest{Name: req.Name, Latitude: req.Latitude, Longitude: req.Longitude})
@@ -34,7 +34,7 @@ func (h *Handler) AdminList(c *gin.Context) {
 	}
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.ListAll(userID, &q)
@@ -75,7 +75,7 @@ func (h *Handler) AdminUpdate(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.UpdateByAdmin(id, userID, &req)
