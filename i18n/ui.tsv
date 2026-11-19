@@ -118,6 +118,9 @@ strings_detail.xml	detail_no_translation	Chưa có bản dịch	Not translated y
 strings_detail.xml	cd_save_food	Lưu món	Save dish	料理を保存		app		0	
 strings_detail.xml	cd_unsave_food	Bỏ lưu món	Unsave dish	保存を解除		app		0	
 strings_detail.xml	cd_ingredients	Thành phần: %1$s	Ingredients: %1$s	材料: %1$s		app		0	
+strings_detail.xml	detail_veg_yes	Món chay	Vegetarian	ベジタリアン		app	A7 Trang 6, foods.vegetarian. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_detail.xml	detail_veg_no	Không chay	Not vegetarian	ベジタリアン非対応		app	A7 Trang 6, foods.vegetarian. Claude chat duyệt EN 18/11; JA đổi: ベジタリアンではない (câu, dài) → 非対応 (nhãn ngắn, cùng bộ với 対応可). JA chờ người dùng duyệt.	0	
+strings_detail.xml	detail_veg_depends	Có thể làm chay	Vegetarian on request	ベジタリアン対応可		app	A7 Trang 6, foods.vegetarian. Claude chat duyệt EN 18/11; EN đổi: Can be made vegetarian → Vegetarian on request (ngắn, kiểu thực đơn). JA chờ người dùng duyệt.	0	
 strings_home.xml	#!	 Chuỗi Home (bản đồ). Bản gốc tiếng Việt. 							
 strings_home.xml	home_title	Bản đồ	Map	マップ		app		0	
 strings_home.xml	home_cart	Xe đẩy	Food cart	屋台		app		0	
@@ -184,6 +187,16 @@ strings_more.xml	profile_phone_cannot_clear	Chưa xoá được số điện tho
 strings_more.xml	post_deleted	Đã xoá bài.	Post deleted.	投稿を削除しました。		app		0	
 strings_more.xml	comment_deleted	Đã xoá bình luận.	Comment deleted.	コメントを削除しました。		app		0	
 strings_more.xml	post_edit	Sửa bài				app		0	
+strings_more.xml	#	 A4 menu ⋯ bài / bình luận của mình (mockup bump-man-g-2, Q5 17/11) 							
+strings_more.xml	common_edit	Sửa	Edit	編集		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	common_delete	Xoá	Delete	削除		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	post_delete_title	Xoá bài?	Delete post?	投稿を削除しますか？		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	post_delete_body	Bài và các bình luận sẽ bị xoá.	The post and its comments will be deleted.	投稿とコメントが削除されます。		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	comment_edit	Sửa bình luận	Edit comment	コメントを編集		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	comment_delete_title	Xoá bình luận?	Delete comment?	コメントを削除しますか？		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	comment_delete_body	Bình luận này sẽ bị xoá.	This comment will be deleted.	このコメントは削除されます。		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
+strings_more.xml	cd_post_more	Tuỳ chọn bài	Post options	投稿のメニュー		app	A4 menu ⋯. Claude chat duyệt EN 18/11; JA đổi: のオプション → のメニュー (tự nhiên hơn cho trình đọc màn hình). JA chờ người dùng duyệt.	0	
+strings_more.xml	cd_comment_more	Tuỳ chọn bình luận	Comment options	コメントのメニュー		app	A4 menu ⋯. Claude chat duyệt EN 18/11; JA đổi như trên. JA chờ người dùng duyệt.	0	
 strings_profile.xml	#!	 Chuỗi Trang 11 Hồ sơ và thời gian tương đối. Bản gốc tiếng Việt. 							
 strings_profile.xml	profile_title	Hồ sơ	Profile	プロフィール		app		0	
 strings_profile.xml	profile_tab_posts	Bài đã đăng	Posts	投稿		app		0	

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.data.CheckinItem
 import com.pbl4.food.v2.data.Comment
 import com.pbl4.food.v2.data.Device
 import com.pbl4.food.v2.data.ErrorMessages
@@ -83,6 +84,8 @@ data class ProfileLoad(
     val posts: List<Post> = emptyList(),
     val favoriteFoods: List<FoodBrief> = emptyList(),
     val favoriteStores: List<Store> = emptyList(),
+    /** GET /checkins: bưu thiếp + Dấu chân (A5) */
+    val checkins: List<CheckinItem> = emptyList(),
 )
 
 class ProfileViewModel : ViewModel() {
@@ -103,6 +106,7 @@ class ProfileViewModel : ViewModel() {
                     val favFoods = async { runCatching { AppGraph.favorites.foodIds() }.getOrDefault(emptyList()) }
                     val favStores = async { runCatching { AppGraph.favorites.storeIds() }.getOrDefault(emptyList()) }
                     val stores = async { runCatching { AppGraph.stores.list() }.getOrDefault(emptyList()) }
+                    val checkins = async { runCatching { AppGraph.checkins.list() }.getOrDefault(emptyList()) }
                     val m = me.await()
                     val posts = async { runCatching { AppGraph.posts.byUser(m.id) }.getOrDefault(emptyList()) }
                     val f = foods.await()
@@ -119,6 +123,7 @@ class ProfileViewModel : ViewModel() {
                             posts = posts.await(),
                             favoriteFoods = f.filter { food -> food.id in foodIds },
                             favoriteStores = stores.await().filter { st -> st.id in storeIds },
+                            checkins = checkins.await(),
                         )
                     }
                 }
