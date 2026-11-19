@@ -1,33 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): nối API, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="login_title">Đăng nhập</string>
+    <string name="login_title">ログイン</string>
     <string name="login_email">Email</string>
-    <string name="login_password">Mật khẩu</string>
-    <string name="login_button">Đăng nhập</string>
-    <string name="login_missing">Nhập email và mật khẩu nhé.</string>
-    <string name="login_server">Máy chủ: %1$s</string>
-    <string name="detail_title">Chi tiết</string>
-    <string name="common_retry">Thử lại</string>
-    <string name="scan_no_camera">Tài khoản chưa có camera nào. Đăng nhập bằng tài khoản chủ camera, hoặc thêm camera trên web quản trị.</string>
-    <string name="error_network">Không kết nối được máy chủ. Kiểm tra WiFi và địa chỉ máy chủ.</string>
-    <string name="error_invalid_login">Sai email hoặc mật khẩu</string>
-    <string name="error_session_expired">Phiên đăng nhập đã hết hạn, đăng nhập lại nhé.</string>
-    <string name="error_ai_unavailable">AI nhận diện đang tắt, thử lại sau nhé.</string>
-    <string name="error_food_not_found">Không tìm thấy món.</string>
-    <string name="error_not_found">Không tìm thấy dữ liệu.</string>
-    <string name="error_bad_request">Thông tin chưa hợp lệ, kiểm tra lại giúp mình.</string>
-    <string name="error_forbidden">Tài khoản không có quyền làm việc này.</string>
-    <string name="error_server">Máy chủ đang gặp lỗi. Thử lại sau nhé.</string>
-    <string name="error_email_in_use">Email này đã có tài khoản. Đăng nhập nhé.</string>
-    <string name="error_phone_in_use">Số điện thoại này đã có tài khoản khác dùng.</string>
-    <string name="error_upload_unavailable">Máy chủ chưa bật tải ảnh.</string>
-    <string name="error_otp_invalid">Mã xác thực sai hoặc đã hết hạn.</string>
-    <string name="error_otp_too_soon">Vừa gửi mã rồi, chờ 1 phút rồi gửi lại nhé.</string>
-    <string name="error_password_too_long">Mật khẩu quá dài.</string>
-    <string name="error_too_far">Bạn đang ở xa quán (cần đứng trong 100 m) nên chưa check-in được.</string>
-    <string name="error_qr_invalid">Mã QR của quán không đúng hoặc đã cũ.</string>
-    <string name="error_scan_session">Phiên quét đã hết, hãy quét lại.</string>
-    <string name="error_location_required">Chưa lấy được vị trí của bạn. Bật vị trí rồi thử lại.</string>
-    <string name="error_checkin_scan_missing">Chưa có lượt quét để check-in, hãy quét món lại.</string>
+    <string name="login_password">パスワード</string>
+    <string name="login_button">ログイン</string>
+    <string name="login_missing">メールアドレスとパスワードを入力してください。</string>
+    <!-- %1$s = địa chỉ máy chủ app đang gọi (API_URL lúc build) -->
+    <string name="login_server">サーバー: %1$s</string>
+    <string name="detail_title">詳細</string>
+    <string name="common_retry">再試行</string>
+    <string name="scan_no_camera">このアカウントにはカメラがありません。カメラの所有者のアカウントでログインするか、管理画面でカメラを追加してください。</string>
+
+    <!-- Lỗi API (data/ErrorMessages.kt so khớp nguyên chuỗi lỗi tiếng Anh của server) -->
+    <string name="error_network">サーバーに接続できません。Wi-Fiとサーバーのアドレスを確認してください。</string>
+    <string name="error_invalid_login">メールアドレスまたはパスワードが違います</string>
+    <string name="error_session_expired">ログインの有効期限が切れました。もう一度ログインしてください。</string>
+    <string name="error_ai_unavailable">料理認識が停止中です。しばらくしてからお試しください。</string>
+    <string name="error_food_not_found">料理が見つかりません。</string>
+    <string name="error_not_found">データが見つかりません。</string>
+    <string name="error_bad_request">入力内容が正しくありません。もう一度確認してください。</string>
+    <string name="error_forbidden">このアカウントにはこの操作の権限がありません。</string>
+    <string name="error_server">サーバーでエラーが発生しました。しばらくしてからお試しください。</string>
+    <string name="error_email_in_use">このメールアドレスは登録済みです。ログインしてください。</string>
+    <string name="error_phone_in_use">この電話番号は別のアカウントで使われています。</string>
+    <string name="error_upload_unavailable">サーバーで写真のアップロードが有効になっていません。</string>
+    <string name="error_otp_invalid">認証コードが違うか、期限が切れています。</string>
+    <string name="error_otp_too_soon">コードを送ったばかりです。1分待ってから再送してください。</string>
+    <string name="error_password_too_long">パスワードが長すぎます。</string>
+    <string name="error_too_far">お店から離れているためチェックインできません（100 m以内に近づいてください）。</string>
+    <string name="error_qr_invalid">お店のQRコードが正しくないか、古くなっています。</string>
+    <string name="error_scan_session">スキャンの時間が終わりました。もう一度スキャンしてください。</string>
+    <string name="error_location_required">現在地を取得できませんでした。位置情報をオンにして、もう一度お試しください。</string>
+    <string name="error_checkin_scan_missing">チェックインに使うスキャンがありません。もう一度料理をスキャンしてください。</string>
 </resources>

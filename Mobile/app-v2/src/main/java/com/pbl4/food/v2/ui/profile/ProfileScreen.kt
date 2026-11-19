@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -253,13 +254,13 @@ private fun StatsRow(state: ProfileUiState, height: Dp) {
     val c = BumpTheme.colors
     val w = BumpScale.w().dp
     Row(Modifier.fillMaxWidth().height(height)) {
-        Stat(state.triedCount, c.brick, stringResource(R.string.cd_stat_tried, state.triedCount)) {
+        Stat(state.triedCount, c.brick, pluralStringResource(R.plurals.cd_stat_tried, state.triedCount, state.triedCount)) {
             FoodSticker("", size = w * 0.13f, food = "pho")
         }
-        Stat(state.favoriteStores, c.turmeric, stringResource(R.string.cd_stat_stores, state.favoriteStores)) {
+        Stat(state.favoriteStores, c.turmeric, pluralStringResource(R.plurals.cd_stat_stores, state.favoriteStores, state.favoriteStores)) {
             androidx.compose.foundation.Image(painterResource(R.drawable.illus_cart), contentDescription = null, modifier = Modifier.size(w * 0.15f))
         }
-        Stat(state.postCount, c.paper, stringResource(R.string.cd_stat_posts, state.postCount)) {
+        Stat(state.postCount, c.paper, pluralStringResource(R.plurals.cd_stat_posts, state.postCount, state.postCount)) {
             ColorIcon(BumpIcons.Camera, w * 0.13f, fill = c.turmeric)
         }
     }

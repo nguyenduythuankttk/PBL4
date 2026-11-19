@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
@@ -400,7 +401,7 @@ fun PhoneScanScreen(
 @Composable
 private fun RoundDots(done: Int, total: Int, size: Dp, gap: Dp) {
     val c = BumpTheme.colors
-    val description = stringResource(R.string.cd_confirmed_frames, done, total)
+    val description = pluralStringResource(R.plurals.cd_confirmed_frames, total, done, total)
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(gap)) {
         repeat(total) { i ->
             Box(
@@ -422,7 +423,7 @@ private fun RoundDots(done: Int, total: Int, size: Dp, gap: Dp) {
 private fun Countdown(secondsLeft: Int?, total: Int, size: Dp) {
     val c = BumpTheme.colors
     val left = secondsLeft ?: total
-    val description = stringResource(R.string.phone_scan_left, left)
+    val description = pluralStringResource(R.plurals.phone_scan_left, left, left)
     val height = size * (192f / 168f)
     Box(Modifier.size(size, height).semantics { contentDescription = description }) {
         Image(painterResource(BumpIcons.StopwatchBlank), contentDescription = null, modifier = Modifier.fillMaxSize())
@@ -431,7 +432,7 @@ private fun Countdown(secondsLeft: Int?, total: Int, size: Dp) {
             contentAlignment = Alignment.Center,
         ) {
             // đo 15/11: chữ "5 s" mockup cao 0,047W -> cỡ 0,066W (chữ số hẹp cao ≈ 0,72 cỡ chữ)
-            Text(stringResource(R.string.phone_scan_seconds, left), style = scaled(BumpScale.sp(0.066f, 20f, 28f), FontWeight.Bold), color = c.ink, maxLines = 1)
+            Text(pluralStringResource(R.plurals.phone_scan_seconds, left, left), style = scaled(BumpScale.sp(0.066f, 20f, 28f), FontWeight.Bold), color = c.ink, maxLines = 1)
         }
     }
 }

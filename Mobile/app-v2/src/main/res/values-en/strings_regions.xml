@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 10, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$d, %2$d, %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="regions_title">Ba miền</string>
-    <string name="region_north">Bắc</string>
+    <string name="regions_title">Three regions</string>
+    <string name="region_north">North</string>
     <string name="region_central">Trung</string>
     <string name="region_south">Nam</string>
     <!-- Tiến độ đã thử trên tổng số món: "12/30" -->
     <string name="regions_progress">%1$d/%2$d</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_regions_progress">Đã thử %1$d trên %2$d món</string>
-    <string name="cd_dish_tried">%1$s, đã thử</string>
-    <string name="cd_dish_untried">%1$s, chưa thử</string>
+    <plurals name="cd_regions_progress">
+        <item quantity="one">Tried %1$d of %2$d dish</item>
+        <item quantity="other">Tried %1$d of %2$d dishes</item>
+    </plurals>
+    <string name="cd_dish_tried">%1$s, tried</string>
+    <string name="cd_dish_untried">%1$s, not tried yet</string>
 </resources>

@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 7, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %2$d, %%. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="unknown_title">Chưa rõ</string>
-    <string name="unknown_tip_closer">Lại gần</string>
-    <string name="unknown_tip_light">Thêm đèn</string>
-    <string name="unknown_tip_whole_plate">Cả đĩa</string>
-    <string name="unknown_rescan">Quét lại</string>
-    <string name="cd_fix_dish">Chọn đúng món</string>
-    <string name="cd_unknown_illustration">Chưa nhận ra món</string>
-    <string name="cd_confidence_bar">Độ tin cậy %1$d%%, cần ít nhất %2$d%%</string>
+    <string name="unknown_title">不明</string>
+    <string name="unknown_tip_closer">近づける</string>
+    <string name="unknown_tip_light">明るくする</string>
+    <string name="unknown_tip_whole_plate">お皿全体を</string>
+    <string name="unknown_rescan">もう一度スキャン</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_fix_dish">正しい料理を選ぶ</string>
+    <string name="cd_unknown_illustration">料理を認識できませんでした</string>
+    <string name="cd_confidence_bar">信頼度 %1$d%%、%2$d%%以上必要</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -148,7 +149,7 @@ fun ScanScreen(
                     ConfirmDots(
                         confirmed = state.confirmedFrames.coerceIn(0, state.totalFrames),
                         total = state.totalFrames,
-                        contentDescription = stringResource(R.string.cd_confirmed_frames, state.confirmedFrames, state.totalFrames),
+                        contentDescription = pluralStringResource(R.plurals.cd_confirmed_frames, state.totalFrames, state.confirmedFrames, state.totalFrames),
                         dotSize = dot,
                         gap = dot * 0.38f,
                         modifier = Modifier.padding(vertical = d.blockGap / 2),

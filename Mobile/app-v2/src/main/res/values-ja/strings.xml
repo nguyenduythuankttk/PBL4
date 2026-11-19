@@ -1,18 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): bản tạm, đang giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên tên chuỗi (name). -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="cd_back">Quay lại</string>
-    <string name="cd_menu">Mở menu</string>
-    <string name="cd_nav_home">Trang chủ</string>
-    <string name="cd_nav_explore">Khám phá</string>
-    <string name="cd_nav_chat">Trò chuyện</string>
-    <string name="cd_nav_notifications">Thông báo</string>
-    <string name="cd_nav_profile">Hồ sơ</string>
-    <string name="showcase_title">Bảng màu và chữ</string>
-    <string name="showcase_colors">Màu</string>
-    <string name="showcase_type">Chữ</string>
-    <string name="showcase_shapes">Bo góc</string>
-    <string name="showcase_shape_card">Thẻ</string>
-    <string name="showcase_shape_button">Nút</string>
-    <string name="showcase_shape_small">Ô nhỏ</string>
+
+    <!-- Tên ngôn ngữ: luôn viết bằng chính ngôn ngữ đó (spec 1.5 LanguageChips) -->
+
+    <!-- Mô tả cho trình đọc màn hình: icon không chữ (spec 1.6) -->
+    <string name="cd_back">戻る</string>
+    <string name="cd_menu">メニューを開く</string>
+    <string name="cd_nav_home">ホーム</string>
+    <string name="cd_nav_explore">探す</string>
+    <string name="cd_nav_chat">コミュニティ</string>
+    <string name="cd_nav_notifications">お知らせ</string>
+    <string name="cd_nav_profile">プロフィール</string>
+
+    <!-- Màn xem thử theme (tạm, chỉ để kiểm tra giai đoạn 1; thay bằng màn Gallery bản debug ở giai đoạn 2) -->
+    <string name="showcase_title">カラーと文字</string>
+    <string name="showcase_colors">カラー</string>
+    <string name="showcase_type">文字</string>
+    <string name="showcase_shapes">角丸</string>
+    <string name="showcase_shape_card">カード</string>
+    <string name="showcase_shape_button">ボタン</string>
+    <string name="showcase_shape_small">小さい枠</string>
+    <!-- Chuỗi thử font (spec 1.3), không dịch -->
 </resources>

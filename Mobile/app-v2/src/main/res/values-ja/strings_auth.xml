@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 13–19, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$d, %2$02d. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
     <string name="login_google">Google</string>
-    <string name="register_title">Đăng ký</string>
-    <string name="register_name">Tên</string>
-    <string name="register_button">Đăng ký</string>
-    <string name="register_name_short">Tên cần ít nhất 3 ký tự.</string>
-    <string name="register_email_invalid">Email chưa đúng định dạng.</string>
-    <string name="register_password_short">Mật khẩu cần ít nhất 6 ký tự.</string>
-    <string name="otp_title">Xác thực</string>
-    <string name="otp_confirm">Xác nhận</string>
+    <string name="register_title">新規登録</string>
+    <string name="register_name">名前</string>
+    <string name="register_button">登録</string>
+    <string name="register_name_short">名前は3文字以上にしてください。</string>
+    <string name="register_email_invalid">メールアドレスの形式が正しくありません。</string>
+    <string name="register_password_short">パスワードは6文字以上にしてください。</string>
+    <string name="otp_title">認証</string>
+    <string name="otp_confirm">確認</string>
     <!-- Đồng hồ chờ gửi lại mã: "0:45" -->
     <string name="otp_timer">%1$d:%2$02d</string>
-    <string name="otp_resend">Gửi lại mã</string>
-    <string name="otp_need_six">Nhập đủ 6 số nhé.</string>
+    <string name="otp_resend">コードを再送</string>
+    <string name="otp_need_six">6桁すべて入力してください。</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_otp_input">Ô nhập mã 6 số</string>
+    <string name="cd_otp_input">6桁のコード入力欄</string>
 </resources>

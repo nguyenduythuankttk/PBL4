@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 4, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$s, %1$d, %2$d, %%. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="scan_title">Nhận diện</string>
+    <string name="scan_title">認識</string>
+    <!-- Nhãn trên ảnh: %1$s = tên món, %2$d = phần trăm, vd "Bún bò Huế 87%" -->
     <string name="scan_label">%1$s %2$d%%</string>
-    <string name="cd_camera_view">Hình từ camera</string>
-    <string name="cd_confirmed_frames">Đã chốt %1$d/%2$d khung</string>
-    <string name="cd_camera_online">%1$s, đang kết nối</string>
-    <string name="cd_camera_offline">%1$s, mất kết nối</string>
-    <string name="cd_stop_scan">Dừng nhận diện</string>
-    <string name="cd_start_scan">Bắt đầu nhận diện</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_camera_view">カメラの映像</string>
+    <plurals name="cd_confirmed_frames">
+        <item quantity="other">%1$d/%2$dフレーム確定</item>
+    </plurals>
+    <string name="cd_camera_online">%1$s、接続中</string>
+    <string name="cd_camera_offline">%1$s、接続なし</string>
+    <string name="cd_stop_scan">認識を停止</string>
+    <string name="cd_start_scan">認識を開始</string>
 </resources>
