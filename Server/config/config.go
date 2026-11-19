@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"math"
 	"os"
@@ -191,7 +193,8 @@ func getPositiveIntENV(key string, defaultValue int) int{
 	return v
 }
 func Load() *Config{
-	if err := godotenv.Load(); err!=nil {
+	// Docker truyền biến qua môi trường, không có file .env: chỉ dừng khi file có mà đọc lỗi
+	if err := godotenv.Load(); err!=nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("Can't read .env")
 	}
 	return &Config{
