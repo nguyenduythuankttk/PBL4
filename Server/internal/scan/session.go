@@ -133,8 +133,9 @@ func (s *Sessions) Open(c *gin.Context) {
 		dec: decider{threshold: s.h.svc.minConfidence, confirmFrames: s.confirmFrames}}
 	id := uuid.NewString()
 	s.mu.Lock()
-	for k, v := range s.phone { // dọn phiên hết hạn mỗi lần mở phiên mới
-		if now.After(v.expiresAt) {
+	// dọn phiên hết hạn; mỗi người 1 phiên: phiên cũ của người này bị huỷ, khung gửi vào đó trả 404
+	for k, v := range s.phone {
+		if now.After(v.expiresAt) || v.userID == userID {
 			delete(s.phone, k)
 		}
 	}
@@ -237,6 +238,10 @@ func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []a
 // POST /devices/scan-start (X-Device-Key): máy quét bấm nút "Quét"
 func (s *Sessions) DeviceStart(c *gin.Context) {
 	id := device.CurrentDeviceID(c)
+	// lượt mới: AI đếm khung lại từ 0, quét lại cùng món vẫn chốt được. AI lỗi chỉ ghi log, khung gửi sau sẽ báo lỗi AI.
+	if err := s.h.svc.ai.ResetFrames(c.Request.Context(), id); err != nil {
+		log.Printf("scan: reset bo chot AI cua may quet %d loi: %v", id, err)
+	}
 	started := s.now().Truncate(time.Millisecond) // DB lưu tới mili giây: so created_at >= started không bị lệch
 	s.mu.Lock()
 	s.starts[id] = started
