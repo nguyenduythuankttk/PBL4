@@ -1,0 +1,10 @@
+# File sinh (scripts/i18n_build.py, Firmware/kiosk/cong-cu/tao_bang_mon.py) luôn ghi LF.
+# Ép LF cả trên Windows (core.autocrlf=true) để sinh lại không làm đổi toàn bộ dòng.
+Mobile/app-v2/src/main/res/values*/strings*.xml text eol=lf
+Web/js/shared/i18n/*.json text eol=lf
+Firmware/esp32-cam/kiosk_strings.h text eol=lf
+Firmware/esp32-cam/fonts/chars.txt text eol=lf
+Firmware/kiosk/kiosk_fw/chuoi.h text eol=lf
+Firmware/kiosk/kiosk_fw/mon.h text eol=lf
+i18n/build/foods_import.json text eol=lf
+i18n/*.tsv text eol=lf
