@@ -1,91 +1,91 @@
 label	lang	name	description	ingredients	reviewed
-banh_beo	vi	Bánh bèo	Bánh bột gạo hấp trong chén nhỏ, rắc tôm chấy, tóp mỡ và mỡ hành, chan nước mắm ngọt. Món ăn chơi quen thuộc của Huế và miền Trung.		1
-banh_beo	en				0
-banh_beo	ja				0
-banh_bot_loc	vi	Bánh bột lọc	Bánh bột năng dẻo trong, nhân tôm thịt rim, gói lá chuối hoặc để trần, ăn kèm nước mắm ớt. Đặc sản Huế.		1
-banh_bot_loc	en				0
-banh_bot_loc	ja				0
-banh_can	vi	Bánh căn	Bánh bột gạo đổ khuôn đất nung, nhân trứng cút, tôm hoặc mực; chấm nước mắm hay mắm nêm với xoài xanh. Đặc sản Phan Rang, Nha Trang.		1
-banh_can	en				0
-banh_can	ja				0
-banh_canh	vi	Bánh canh	Sợi bánh canh to, dai từ bột gạo và bột năng, nước dùng sệt với chả cá, cua hoặc giò heo.		1
-banh_canh	en				0
-banh_canh	ja				0
-banh_chung	vi	Bánh chưng	Bánh nếp vuông gói lá dong, nhân đậu xanh và thịt ba chỉ, luộc nhiều giờ. Món không thể thiếu ngày Tết của người miền Bắc.		1
-banh_chung	en				0
-banh_chung	ja				0
-banh_cuon	vi	Bánh cuốn	Bánh bột gạo tráng mỏng, cuốn nhân thịt băm và mộc nhĩ, rắc hành phi; ăn kèm chả lụa và nước chấm chua ngọt.		1
-banh_cuon	en				0
-banh_cuon	ja				0
-banh_duc	vi	Bánh đúc	Bánh từ bột gạo hoặc bột năng nấu đặc: bánh đúc nóng chan nước sốt, rắc thịt băm mộc nhĩ; hay bánh đúc lạc chấm tương.		1
-banh_duc	en				0
-banh_duc	ja				0
-banh_gio	vi	Bánh giò	Bánh bột gạo hình chóp gói lá chuối, nhân thịt băm, mộc nhĩ, có khi thêm trứng cút; ăn nóng với tương ớt.		1
-banh_gio	en				0
-banh_gio	ja				0
-banh_khot	vi	Bánh khọt	Bánh nhỏ đổ khuôn, giòn rụm màu vàng nghệ, trên mỗi chiếc có con tôm; cuốn rau sống chấm nước mắm chua ngọt. Đặc sản Vũng Tàu.		1
-banh_khot	en				0
-banh_khot	ja				0
-banh_mi	vi	Bánh mì	Ổ bánh mì giòn kẹp pa tê, chả, thịt, đồ chua, dưa leo, ngò và ớt. Món ăn đường phố nổi tiếng nhất của Việt Nam.		1
-banh_mi	en				0
-banh_mi	ja				0
-banh_pia	vi	Bánh pía	Bánh nhiều lớp vỏ mỏng, nhân đậu xanh, sầu riêng và lòng đỏ trứng muối. Đặc sản Sóc Trăng.		1
-banh_pia	en				0
-banh_pia	ja				0
-banh_tet	vi	Bánh tét	Bánh nếp hình trụ gói lá chuối, nhân đậu xanh và mỡ heo, cắt khoanh khi ăn. Món Tết quen thuộc của miền Trung và miền Nam.		1
-banh_tet	en				0
-banh_tet	ja				0
-banh_trang_nuong	vi	Bánh tráng nướng	Bánh tráng nướng trên than hồng với trứng, hành lá, tôm khô, xúc xích, phô mai… Món ăn vặt nổi tiếng của Đà Lạt.		1
-banh_trang_nuong	en				0
-banh_trang_nuong	ja				0
-banh_xeo	vi	Bánh xèo	Bánh bột gạo pha nghệ đổ chảo giòn, nhân tôm, thịt, giá; cuốn bánh tráng với rau sống, chấm nước mắm hoặc nước lèo đậu phộng.		1
-banh_xeo	en				0
-banh_xeo	ja				0
-bun_bo_hue	vi	Bún bò Huế	Bún sợi to trong nước dùng xương bò thơm sả và mắm ruốc, có bắp bò, giò heo, chả cua, huyết; cay nồng sa tế. Đặc sản cố đô Huế.		1
-bun_bo_hue	en				0
-bun_bo_hue	ja				0
-bun_dau_mam_tom	vi	Bún đậu mắm tôm	Mẹt bún lá ăn với đậu hũ rán giòn, thịt luộc, chả cốm, dồi, rau thơm và chén mắm tôm đánh chanh ớt. Món ăn quen thuộc của Hà Nội.		1
-bun_dau_mam_tom	en				0
-bun_dau_mam_tom	ja				0
-bun_mam	vi	Bún mắm	Bún chan nước dùng nấu từ mắm cá linh, cá sặc, có tôm, mực, thịt heo quay, cà tím; ăn với rất nhiều rau sống. Đặc sản miền Tây Nam Bộ.		1
-bun_mam	en				0
-bun_mam	ja				0
-bun_rieu	vi	Bún riêu	Bún trong nước dùng chua nhẹ từ cua đồng xay và cà chua, có riêu cua, đậu hũ chiên, huyết, chả; ăn kèm rau sống và mắm tôm.		1
-bun_rieu	en				0
-bun_rieu	ja				0
-bun_thit_nuong	vi	Bún thịt nướng	Bún tươi với thịt heo nướng than, chả giò, rau sống, đồ chua, đậu phộng, mỡ hành, chan nước mắm chua ngọt.		1
-bun_thit_nuong	en				0
-bun_thit_nuong	ja				0
-ca_kho_to	vi	Cá kho tộ	Cá lóc hoặc cá basa kho trong tộ đất với nước màu, nước mắm, tiêu, ớt đến khi sánh keo; ăn với cơm trắng.		1
-ca_kho_to	en				0
-ca_kho_to	ja				0
-canh_chua	vi	Canh chua	Canh chua me nấu cá với thơm, cà chua, bạc hà, giá, đậu bắp, rắc ngò om, ngò gai. Món canh đặc trưng miền Nam.		1
-canh_chua	en				0
-canh_chua	ja				0
-cao_lau	vi	Cao lầu	Sợi mì vàng dai đặc trưng của Hội An, ăn với thịt xá xíu, rau sống, tóp mỡ giòn và chút nước sốt đậm đà.		1
-cao_lau	en				0
-cao_lau	ja				0
-chao_long	vi	Cháo lòng	Cháo nấu bằng nước dùng xương, ăn với lòng heo, gan, tim, dồi, huyết; rắc hành, tiêu, ăn kèm quẩy.		1
-chao_long	en				0
-chao_long	ja				0
-com_tam	vi	Cơm tấm	Cơm gạo tấm với sườn nướng, bì, chả trứng, trứng ốp la, mỡ hành, đồ chua và nước mắm ngọt. Món ăn đặc trưng của Sài Gòn.		1
-com_tam	en				0
-com_tam	ja				0
-goi_cuon	vi	Gỏi cuốn	Bánh tráng cuốn tôm, thịt luộc, bún và rau sống, chấm tương đậu phộng hoặc nước mắm chua ngọt.		1
-goi_cuon	en				0
-goi_cuon	ja				0
-hu_tieu	vi	Hủ tiếu	Sợi hủ tiếu dai trong nước dùng xương heo ngọt thanh, có tôm, thịt băm, gan, trứng cút; ăn nước hoặc ăn khô. Món quen thuộc của Nam Bộ.		1
-hu_tieu	en				0
-hu_tieu	ja				0
-mi_quang	vi	Mì Quảng	Sợi mì gạo bản to với ít nước dùng đậm đà, có tôm, thịt, trứng cút hoặc gà, ếch; rắc đậu phộng, ăn cùng bánh tráng mè và rau sống. Đặc sản Quảng Nam – Đà Nẵng.		1
-mi_quang	en				0
-mi_quang	ja				0
-nem_chua	vi	Nem chua	Thịt heo lên men chua với thính và bì, gói lá chuối, ăn kèm tỏi, ớt, lá đinh lăng. Đặc sản Thanh Hoá.		1
-nem_chua	en				0
-nem_chua	ja				0
-pho	vi	Phở	Bánh phở mềm trong nước dùng xương bò hầm với quế, hồi, gừng nướng; thêm thịt bò tái, chín, nạm, ăn kèm hành và rau thơm. Món ăn biểu tượng của Việt Nam.		1
-pho	en				0
-pho	ja				0
-xoi_xeo	vi	Xôi xéo	Xôi nếp nhuộm nghệ, phủ đậu xanh thái mỏng, hành phi giòn và mỡ gà. Món sáng quen thuộc của người Hà Nội.		1
-xoi_xeo	en				0
-xoi_xeo	ja				0
+banh_beo	vi	Bánh bèo	Bánh bột gạo hấp trong chén nhỏ, rắc tôm chấy, tóp mỡ và mỡ hành, chan nước mắm ngọt. Món ăn chơi quen thuộc của Huế và miền Trung.	bột gạo; tôm chấy; tóp mỡ; mỡ hành; nước mắm	1
+banh_beo	en	Mini steamed rice cakes	Rice batter steamed in tiny saucers, topped with shrimp floss, crispy pork cracklings and scallion oil, served with sweet fish sauce. A favorite snack of Huế and central Vietnam.	rice flour; shrimp floss; pork cracklings; scallion oil; fish sauce	1
+banh_beo	ja	バインベオ	米粉の生地を小皿で蒸し、エビのそぼろ、豚の脂かす、ネギ油をのせ、甘めのヌクマムをかけて食べます。フエや中部の定番の軽食です。	米粉; エビのそぼろ; 豚の脂かす; ネギ油; ヌクマム	0
+banh_bot_loc	vi	Bánh bột lọc	Bánh bột năng dẻo trong, nhân tôm thịt rim, gói lá chuối hoặc để trần, ăn kèm nước mắm ớt. Đặc sản Huế.	bột năng; tôm; thịt heo; lá chuối; nước mắm; ớt	1
+banh_bot_loc	en	Tapioca shrimp dumplings	Chewy, translucent tapioca dumplings filled with braised shrimp and pork, wrapped in banana leaf or served bare with chili fish sauce. A Huế specialty.	tapioca starch; shrimp; pork; banana leaf; fish sauce; chili	1
+banh_bot_loc	ja	バインボットロック	もちもちで透き通ったタピオカ粉の皮に、甘辛く煮たエビと豚肉を包んだ料理。バナナの葉で包むものと包まないものがあり、唐辛子入りのヌクマムで食べます。フエの名物です。	タピオカ粉; エビ; 豚肉; バナナの葉; ヌクマム; 唐辛子	0
+banh_can	vi	Bánh căn	Bánh bột gạo đổ khuôn đất nung, nhân trứng cút, tôm hoặc mực; chấm nước mắm hay mắm nêm với xoài xanh. Đặc sản Phan Rang, Nha Trang.	bột gạo; trứng cút; tôm; mực; nước mắm; mắm nêm; xoài xanh	1
+banh_can	en	Mini rice pancakes	Small rice-flour cakes baked in clay molds with quail egg, shrimp or squid, dipped in fish sauce or fermented anchovy sauce with green mango. A specialty of Phan Rang and Nha Trang.	rice flour; quail egg; shrimp; squid; fish sauce; fermented anchovy sauce; green mango	1
+banh_can	ja	バインカン	米粉の生地を素焼きの型で焼き、ウズラの卵、エビやイカをのせた小ぶりのパンケーキ風の料理。ヌクマムやアンチョビの発酵だれに青マンゴーを添えて食べます。ファンラン、ニャチャンの名物です。	米粉; ウズラの卵; エビ; イカ; ヌクマム; アンチョビの発酵だれ; 青マンゴー	0
+banh_canh	vi	Bánh canh	Sợi bánh canh to, dai từ bột gạo và bột năng, nước dùng sệt với chả cá, cua hoặc giò heo.	sợi bánh canh; chả cá; cua; giò heo; nước mắm	1
+banh_canh	en	Thick noodle soup	Thick, chewy noodles made from rice and tapioca flour in a slightly thick broth with fish cake, crab or pork hock.	thick rice-tapioca noodles; fish cake; crab; pork hock; fish sauce	1
+banh_canh	ja	バインカイン	米粉とタピオカ粉で作る太くてもちもちした麺を、とろみのあるスープで食べます。具は魚のすり身、カニ、豚足など。	米粉とタピオカ粉の太麺; 魚のすり身; カニ; 豚足; ヌクマム	0
+banh_chung	vi	Bánh chưng	Bánh nếp vuông gói lá dong, nhân đậu xanh và thịt ba chỉ, luộc nhiều giờ. Món không thể thiếu ngày Tết của người miền Bắc.	gạo nếp; đậu xanh; thịt ba chỉ; lá dong; tiêu	1
+banh_chung	en	Square sticky rice cake	A square sticky rice cake wrapped in dong leaves, filled with mung bean and pork belly and boiled for many hours. An essential Lunar New Year dish in northern Vietnam.	glutinous rice; mung beans; pork belly; dong leaves; black pepper	1
+banh_chung	ja	バインチュン	もち米を四角くドンの葉で包み、緑豆と豚バラ肉を入れて長時間ゆでたちまき。北部の旧正月（テト）に欠かせない料理です。	もち米; 緑豆; 豚バラ肉; ドンの葉; こしょう	0
+banh_cuon	vi	Bánh cuốn	Bánh bột gạo tráng mỏng, cuốn nhân thịt băm và mộc nhĩ, rắc hành phi; ăn kèm chả lụa và nước chấm chua ngọt.	bột gạo; thịt heo băm; mộc nhĩ; hành phi; chả lụa; nước chấm	1
+banh_cuon	en	Steamed rice rolls	Thin steamed rice sheets rolled around minced pork and wood ear mushrooms, topped with fried shallots and served with Vietnamese pork sausage and sweet-and-sour dipping sauce.	rice flour; minced pork; wood ear mushrooms; fried shallots; pork sausage; fish sauce dip	1
+banh_cuon	ja	バインクオン	米粉の薄い蒸し皮で豚ひき肉とキクラゲを巻き、揚げエシャロットをのせた料理。ベトナムハムと甘酸っぱいつけだれを添えます。	米粉; 豚ひき肉; キクラゲ; 揚げエシャロット; ベトナムハム; ヌクマムのつけだれ	0
+banh_duc	vi	Bánh đúc	Bánh từ bột gạo hoặc bột năng nấu đặc: bánh đúc nóng chan nước sốt, rắc thịt băm mộc nhĩ; hay bánh đúc lạc chấm tương.	bột gạo; bột năng; thịt heo băm; mộc nhĩ; lạc; tương	1
+banh_duc	en	Soft rice flour cake	A soft cake of cooked rice or tapioca flour: served hot with savory sauce, minced pork and wood ear mushrooms, or as a peanut version dipped in fermented soybean sauce.	rice flour; tapioca starch; minced pork; wood ear mushrooms; peanuts; fermented soybean sauce	1
+banh_duc	ja	バインドゥック	米粉やタピオカ粉を煮固めた柔らかい餅。温かいものは豚ひき肉とキクラゲのたれをかけ、落花生入りのものは大豆の発酵だれをつけて食べます。	米粉; タピオカ粉; 豚ひき肉; キクラゲ; 落花生; 大豆の発酵だれ	0
+banh_gio	vi	Bánh giò	Bánh bột gạo hình chóp gói lá chuối, nhân thịt băm, mộc nhĩ, có khi thêm trứng cút; ăn nóng với tương ớt.	bột gạo; thịt heo băm; mộc nhĩ; hành khô; trứng cút; lá chuối	1
+banh_gio	en	Pyramid rice dumpling	A pyramid-shaped rice flour dumpling wrapped in banana leaf, filled with minced pork, wood ear mushrooms and sometimes quail egg; eaten hot with chili sauce.	rice flour; minced pork; wood ear mushrooms; shallots; quail egg; banana leaf	1
+banh_gio	ja	バインゾー	米粉の生地に豚ひき肉、キクラゲ、時にウズラの卵を入れ、バナナの葉で三角すい形に包んで蒸した料理。チリソースで温かいうちに食べます。	米粉; 豚ひき肉; キクラゲ; エシャロット; ウズラの卵; バナナの葉	0
+banh_khot	vi	Bánh khọt	Bánh nhỏ đổ khuôn, giòn rụm màu vàng nghệ, trên mỗi chiếc có con tôm; cuốn rau sống chấm nước mắm chua ngọt. Đặc sản Vũng Tàu.	bột gạo; nghệ; nước cốt dừa; tôm; rau sống; nước mắm	1
+banh_khot	en	Crispy mini pancakes	Small, crispy turmeric-yellow cakes cooked in a mold, each topped with a shrimp; wrapped in fresh herbs and dipped in sweet-and-sour fish sauce. A specialty of Vũng Tàu.	rice flour; turmeric; coconut milk; shrimp; fresh herbs; fish sauce	1
+banh_khot	ja	バインコット	ターメリックで黄色く色づけした生地を型で焼いた、カリッと小さな料理。一つずつエビがのり、香草で巻いて甘酸っぱいヌクマムにつけて食べます。ブンタウの名物です。	米粉; ターメリック; ココナッツミルク; エビ; 香草; ヌクマム	0
+banh_mi	vi	Bánh mì	Ổ bánh mì giòn kẹp pa tê, chả, thịt, đồ chua, dưa leo, ngò và ớt. Món ăn đường phố nổi tiếng nhất của Việt Nam.	bánh mì; pa tê; chả lụa; thịt; đồ chua; dưa leo; ngò; ớt	1
+banh_mi	en	Vietnamese sandwich	A crispy baguette filled with pâté, Vietnamese pork sausage, meat, pickled vegetables, cucumber, cilantro and chili. Vietnam's most famous street food.	baguette; pâté; pork sausage; meat; pickled vegetables; cucumber; cilantro; chili	1
+banh_mi	ja	バインミー	パリッとしたフランスパンに、レバーパテ、ベトナムハム、肉、なます、キュウリ、パクチー、唐辛子をはさんだサンドイッチ。ベトナムで最も有名な屋台料理です。	フランスパン; レバーパテ; ベトナムハム; 肉; なます; キュウリ; パクチー; 唐辛子	0
+banh_pia	vi	Bánh pía	Bánh nhiều lớp vỏ mỏng, nhân đậu xanh, sầu riêng và lòng đỏ trứng muối. Đặc sản Sóc Trăng.	bột mì; đậu xanh; sầu riêng; trứng muối; mỡ heo	1
+banh_pia	en	Flaky durian pastry	A flaky multi-layered pastry filled with mung bean, durian and salted egg yolk. A specialty of Sóc Trăng.	wheat flour; mung beans; durian; salted egg yolk; lard	1
+banh_pia	ja	バインピア	薄い皮が何層にも重なったパイ風の菓子で、緑豆、ドリアン、塩漬け卵の黄身が入っています。ソクチャンの名物です。	小麦粉; 緑豆; ドリアン; 塩漬け卵の黄身; ラード	0
+banh_tet	vi	Bánh tét	Bánh nếp hình trụ gói lá chuối, nhân đậu xanh và mỡ heo, cắt khoanh khi ăn. Món Tết quen thuộc của miền Trung và miền Nam.	gạo nếp; đậu xanh; mỡ heo; lá chuối	1
+banh_tet	en	Sticky rice log cake	A cylindrical sticky rice cake wrapped in banana leaves, filled with mung bean and pork fat, sliced into rounds to eat. A Lunar New Year staple in central and southern Vietnam.	glutinous rice; mung beans; pork fat; banana leaves	1
+banh_tet	ja	バインテット	もち米をバナナの葉で円筒形に包み、緑豆と豚の脂身を入れたちまき。輪切りにして食べます。中部・南部の旧正月の定番です。	もち米; 緑豆; 豚の脂身; バナナの葉	0
+banh_trang_nuong	vi	Bánh tráng nướng	Bánh tráng nướng trên than hồng với trứng, hành lá, tôm khô, xúc xích, phô mai… Món ăn vặt nổi tiếng của Đà Lạt.	bánh tráng; trứng; hành lá; tôm khô; xúc xích; phô mai	1
+banh_trang_nuong	en	Grilled rice paper	Rice paper grilled over charcoal with egg, scallions, dried shrimp, sausage, cheese and more. A famous snack from Đà Lạt.	rice paper; egg; scallions; dried shrimp; sausage; cheese	1
+banh_trang_nuong	ja	バインチャンヌオン	ライスペーパーに卵、青ネギ、干しエビ、ソーセージ、チーズなどをのせて炭火で焼いた料理。ダラットの有名な軽食です。	ライスペーパー; 卵; 青ネギ; 干しエビ; ソーセージ; チーズ	0
+banh_xeo	vi	Bánh xèo	Bánh bột gạo pha nghệ đổ chảo giòn, nhân tôm, thịt, giá; cuốn bánh tráng với rau sống, chấm nước mắm hoặc nước lèo đậu phộng.	bột gạo; nghệ; tôm; thịt heo; giá; bánh tráng; rau sống; nước mắm	1
+banh_xeo	en	Crispy sizzling pancake	A crispy turmeric rice-flour pancake filled with shrimp, pork and bean sprouts; rolled in rice paper with fresh herbs and dipped in fish sauce or peanut sauce.	rice flour; turmeric; shrimp; pork; bean sprouts; rice paper; fresh herbs; fish sauce	1
+banh_xeo	ja	バインセオ	ターメリック入りの米粉の生地をフライパンでパリッと焼き、エビ、豚肉、もやしを包んだ料理。ライスペーパーと香草で巻き、ヌクマムやピーナッツだれにつけて食べます。	米粉; ターメリック; エビ; 豚肉; もやし; ライスペーパー; 香草; ヌクマム	0
+bun_bo_hue	vi	Bún bò Huế	Bún sợi to trong nước dùng xương bò thơm sả và mắm ruốc, có bắp bò, giò heo, chả cua, huyết; cay nồng sa tế. Đặc sản cố đô Huế.	bún; xương bò; sả; mắm ruốc; bắp bò; giò heo; chả cua; huyết; sa tế	1
+bun_bo_hue	en	Hue beef noodle soup	Thick rice noodles in a beef-bone broth fragrant with lemongrass and fermented shrimp paste, with beef shank, pork hock, crab cake and blood cubes; spicy with chili sate. A specialty of the old capital Huế.	thick rice noodles; beef bones; lemongrass; fermented shrimp paste; beef shank; pork hock; crab cake; blood cubes; chili sate	1
+bun_bo_hue	ja	ブンボーフエ	太い米麺を、レモングラスとエビの発酵ペーストが香る牛骨スープで食べる料理。牛すね肉、豚足、カニのすり身、血豆腐がのり、サテでピリ辛です。古都フエの名物です。	太い米麺; 牛骨; レモングラス; エビの発酵ペースト; 牛すね肉; 豚足; カニのすり身; 血豆腐; サテ	0
+bun_dau_mam_tom	vi	Bún đậu mắm tôm	Mẹt bún lá ăn với đậu hũ rán giòn, thịt luộc, chả cốm, dồi, rau thơm và chén mắm tôm đánh chanh ớt. Món ăn quen thuộc của Hà Nội.	bún lá; đậu hũ; thịt luộc; chả cốm; dồi; rau thơm; mắm tôm	1
+bun_dau_mam_tom	en	Noodles with fried tofu	A tray of pressed rice noodles with crispy fried tofu, boiled pork, green rice sausage, blood sausage, fresh herbs and a bowl of fermented shrimp paste mixed with lime and chili. A Hanoi classic.	pressed rice noodles; fried tofu; boiled pork; green rice sausage; blood sausage; fresh herbs; fermented shrimp paste	1
+bun_dau_mam_tom	ja	ブンダウマムトム	板状の米麺に、カリッと揚げた豆腐、ゆで豚、青米入りのつくね、腸詰め、香草を盛り合わせ、ライムと唐辛子を混ぜたエビの発酵ペースト（マムトム）につけて食べます。ハノイの定番料理です。	板状の米麺; 揚げ豆腐; ゆで豚; 青米のつくね; 腸詰め; 香草; マムトム	0
+bun_mam	vi	Bún mắm	Bún chan nước dùng nấu từ mắm cá linh, cá sặc, có tôm, mực, thịt heo quay, cà tím; ăn với rất nhiều rau sống. Đặc sản miền Tây Nam Bộ.	bún; mắm cá linh; mắm cá sặc; tôm; mực; thịt heo quay; cà tím; rau sống	1
+bun_mam	en	Fermented fish noodle soup	Rice noodles in a broth made from fermented linh and snakeskin gourami fish, with shrimp, squid, roast pork and eggplant; eaten with plenty of fresh greens. A Mekong Delta specialty.	rice noodles; fermented fish; shrimp; squid; roast pork; eggplant; fresh greens	1
+bun_mam	ja	ブンマム	魚の発酵調味料（マム）で作る濃厚なスープに米麺を入れ、エビ、イカ、ローストポーク、ナスをのせた料理。たっぷりの生野菜と食べます。メコンデルタの名物です。	米麺; 魚の発酵調味料; エビ; イカ; ローストポーク; ナス; 生野菜	0
+bun_rieu	vi	Bún riêu	Bún trong nước dùng chua nhẹ từ cua đồng xay và cà chua, có riêu cua, đậu hũ chiên, huyết, chả; ăn kèm rau sống và mắm tôm.	bún; cua đồng; cà chua; đậu hũ chiên; huyết; chả; rau sống; mắm tôm	1
+bun_rieu	en	Crab noodle soup	Rice noodles in a lightly sour broth of ground freshwater crab and tomato, with crab curd, fried tofu, blood cubes and pork cake; served with fresh herbs and shrimp paste.	rice noodles; freshwater crab; tomato; fried tofu; blood cubes; pork cake; fresh herbs; fermented shrimp paste	1
+bun_rieu	ja	ブンリュウ	田ガニをすりつぶしたスープにトマトの酸味を効かせた米麺料理。カニのつみれ、揚げ豆腐、血豆腐、つくねがのり、香草とマムトムを添えます。	米麺; 田ガニ; トマト; 揚げ豆腐; 血豆腐; つくね; 香草; マムトム	0
+bun_thit_nuong	vi	Bún thịt nướng	Bún tươi với thịt heo nướng than, chả giò, rau sống, đồ chua, đậu phộng, mỡ hành, chan nước mắm chua ngọt.	bún; thịt heo nướng; chả giò; rau sống; đồ chua; đậu phộng; mỡ hành; nước mắm	1
+bun_thit_nuong	en	Grilled pork with noodles	Fresh rice noodles with charcoal-grilled pork, fried spring rolls, fresh herbs, pickles, peanuts and scallion oil, dressed with sweet-and-sour fish sauce.	rice noodles; grilled pork; fried spring rolls; fresh herbs; pickled vegetables; peanuts; scallion oil; fish sauce	1
+bun_thit_nuong	ja	ブンティットヌオン	米麺に炭火焼きの豚肉、揚げ春巻き、香草、なます、ピーナッツ、ネギ油をのせ、甘酸っぱいヌクマムをかけて混ぜて食べます。	米麺; 炭火焼き豚; 揚げ春巻き; 香草; なます; ピーナッツ; ネギ油; ヌクマム	0
+ca_kho_to	vi	Cá kho tộ	Cá lóc hoặc cá basa kho trong tộ đất với nước màu, nước mắm, tiêu, ớt đến khi sánh keo; ăn với cơm trắng.	cá lóc hoặc cá basa; nước màu; nước mắm; tiêu; ớt	1
+ca_kho_to	en	Caramelized clay pot fish	Snakehead or basa fish braised in a clay pot with caramel sauce, fish sauce, pepper and chili until thick and glossy; eaten with steamed rice.	snakehead or basa fish; caramel sauce; fish sauce; black pepper; chili	1
+ca_kho_to	ja	カーコートー	雷魚やバサを土鍋で、カラメル、ヌクマム、こしょう、唐辛子と一緒にとろりと煮詰めた料理。白いご飯と食べます。	雷魚またはバサ; カラメル; ヌクマム; こしょう; 唐辛子	0
+canh_chua	vi	Canh chua	Canh chua me nấu cá với thơm, cà chua, bạc hà, giá, đậu bắp, rắc ngò om, ngò gai. Món canh đặc trưng miền Nam.	me; cá; thơm; cà chua; bạc hà (dọc mùng); giá; đậu bắp; ngò om; ngò gai	1
+canh_chua	en	Sweet and sour soup	A tamarind sour soup with fish, pineapple, tomato, taro stem, bean sprouts and okra, finished with rice paddy herb and sawtooth coriander. A signature soup of southern Vietnam.	tamarind; fish; pineapple; tomato; taro stem; bean sprouts; okra; rice paddy herb; sawtooth coriander	1
+canh_chua	ja	カインチュア	タマリンドの酸味のスープに魚、パイナップル、トマト、ハスイモの茎、もやし、オクラを入れ、香草を散らした料理。南部を代表するスープです。	タマリンド; 魚; パイナップル; トマト; ハスイモの茎; もやし; オクラ; 香草	0
+cao_lau	vi	Cao lầu	Sợi mì vàng dai đặc trưng của Hội An, ăn với thịt xá xíu, rau sống, tóp mỡ giòn và chút nước sốt đậm đà.	sợi cao lầu; thịt xá xíu; rau sống; tóp mỡ; nước sốt	1
+cao_lau	en	Hoi An pork noodles	Hội An's signature chewy yellow noodles, served with char siu pork, fresh greens, crispy pork cracklings and a little rich sauce.	cao lầu noodles; char siu pork; fresh greens; pork cracklings; savory sauce	1
+cao_lau	ja	カオラウ	ホイアン名物の、黄色くコシのある麺。チャーシュー、生野菜、カリカリの豚の脂かすをのせ、少量の濃いたれで食べます。	カオラウ麺; チャーシュー; 生野菜; 豚の脂かす; たれ	0
+chao_long	vi	Cháo lòng	Cháo nấu bằng nước dùng xương, ăn với lòng heo, gan, tim, dồi, huyết; rắc hành, tiêu, ăn kèm quẩy.	gạo; nước dùng xương; lòng heo; gan; tim; dồi; huyết; quẩy	1
+chao_long	en	Pork offal porridge	Rice porridge cooked in bone broth, served with pork offal (intestine, liver, heart), blood sausage and blood cubes; topped with scallions and pepper, with fried dough sticks on the side.	rice; bone broth; pork intestine; liver; heart; blood sausage; blood cubes; fried dough sticks	1
+chao_long	ja	チャオロン	骨のスープで炊いたお粥に、豚のもつ（腸、レバー、ハツ）、腸詰め、血豆腐をのせ、ネギとこしょうを散らした料理。揚げパンを添えて食べます。	米; 骨のスープ; 豚の腸; レバー; ハツ; 腸詰め; 血豆腐; 揚げパン	0
+com_tam	vi	Cơm tấm	Cơm gạo tấm với sườn nướng, bì, chả trứng, trứng ốp la, mỡ hành, đồ chua và nước mắm ngọt. Món ăn đặc trưng của Sài Gòn.	cơm tấm; sườn nướng; bì; chả trứng; trứng ốp la; mỡ hành; đồ chua; nước mắm	1
+com_tam	en	Broken rice with pork	Broken rice with grilled pork chop, shredded pork skin, steamed egg meatloaf, fried egg, scallion oil, pickles and sweet fish sauce. A Saigon classic.	broken rice; grilled pork chop; shredded pork skin; egg meatloaf; fried egg; scallion oil; pickled vegetables; fish sauce	1
+com_tam	ja	コムタム	砕き米のご飯に、焼いた骨付き豚肉、豚皮の細切り、卵入りの蒸しミートローフ、目玉焼き、ネギ油、なますをのせ、甘いヌクマムをかけて食べます。サイゴンを代表する料理です。	砕き米; 焼き豚スペアリブ; 豚皮の細切り; 卵の蒸しミートローフ; 目玉焼き; ネギ油; なます; ヌクマム	0
+goi_cuon	vi	Gỏi cuốn	Bánh tráng cuốn tôm, thịt luộc, bún và rau sống, chấm tương đậu phộng hoặc nước mắm chua ngọt.	bánh tráng; tôm; thịt luộc; bún; rau sống; tương đậu phộng	1
+goi_cuon	en	Fresh spring rolls	Rice paper rolled with shrimp, boiled pork, rice noodles and fresh herbs, dipped in peanut hoisin sauce or sweet-and-sour fish sauce.	rice paper; shrimp; boiled pork; rice noodles; fresh herbs; peanut hoisin sauce	1
+goi_cuon	ja	生春巻き（ゴイクン）	ライスペーパーでエビ、ゆで豚、米麺、香草を巻いた料理。ピーナッツ入りの味噌だれ、または甘酸っぱいヌクマムにつけて食べます。	ライスペーパー; エビ; ゆで豚; 米麺; 香草; ピーナッツ味噌だれ	0
+hu_tieu	vi	Hủ tiếu	Sợi hủ tiếu dai trong nước dùng xương heo ngọt thanh, có tôm, thịt băm, gan, trứng cút; ăn nước hoặc ăn khô. Món quen thuộc của Nam Bộ.	sợi hủ tiếu; nước dùng xương heo; tôm; thịt heo băm; gan; trứng cút	1
+hu_tieu	en	Southern noodle soup	Chewy rice noodles in a clear, sweet pork-bone broth with shrimp, minced pork, liver and quail eggs; served as soup or dry. A Southern favorite.	rice noodles; pork-bone broth; shrimp; minced pork; liver; quail eggs	1
+hu_tieu	ja	フーティウ	コシのある米麺を、すっきり甘い豚骨スープで食べる料理。エビ、豚ひき肉、レバー、ウズラの卵がのり、汁ありと汁なしがあります。南部の定番です。	米麺; 豚骨スープ; エビ; 豚ひき肉; レバー; ウズラの卵	0
+mi_quang	vi	Mì Quảng	Sợi mì gạo bản to với ít nước dùng đậm đà, có tôm, thịt, trứng cút hoặc gà, ếch; rắc đậu phộng, ăn cùng bánh tráng mè và rau sống. Đặc sản Quảng Nam – Đà Nẵng.	mì Quảng; tôm; thịt heo; trứng cút; đậu phộng; bánh tráng mè; rau sống	1
+mi_quang	en	Quang-style noodles	Wide rice noodles with a small amount of rich broth, topped with shrimp, pork, quail egg, or chicken or frog; sprinkled with peanuts and eaten with sesame rice crackers and fresh greens. A specialty of Quảng Nam – Đà Nẵng.	wide rice noodles; shrimp; pork; quail egg; peanuts; sesame rice crackers; fresh greens	1
+mi_quang	ja	ミークアン	幅広の米麺に少なめの濃いスープをかけ、エビ、豚肉、ウズラの卵、または鶏肉やカエルをのせた料理。ピーナッツを散らし、ごま入りのせんべいと生野菜と一緒に食べます。クアンナム・ダナンの名物です。	幅広の米麺; エビ; 豚肉; ウズラの卵; ピーナッツ; ごませんべい; 生野菜	0
+nem_chua	vi	Nem chua	Thịt heo lên men chua với thính và bì, gói lá chuối, ăn kèm tỏi, ớt, lá đinh lăng. Đặc sản Thanh Hoá.	thịt heo; bì heo; thính; lá chuối; tỏi; ớt; lá đinh lăng	1
+nem_chua	en	Fermented pork roll	Pork fermented with toasted rice powder and pork skin until tangy, wrapped in banana leaf and eaten with garlic, chili and polyscias leaves. A specialty of Thanh Hóa.	pork; pork skin; toasted rice powder; banana leaf; garlic; chili; polyscias leaves	1
+nem_chua	ja	ネムチュア	豚肉を炒り米粉と豚皮で酸っぱく発酵させ、バナナの葉で包んだ料理。ニンニク、唐辛子、ディンランの葉と一緒に食べます。タインホアの名物です。	豚肉; 豚皮; 炒り米粉; バナナの葉; ニンニク; 唐辛子; ディンランの葉	0
+pho	vi	Phở	Bánh phở mềm trong nước dùng xương bò hầm với quế, hồi, gừng nướng; thêm thịt bò tái, chín, nạm, ăn kèm hành và rau thơm. Món ăn biểu tượng của Việt Nam.	bánh phở; xương bò; quế; hồi; gừng nướng; thịt bò; hành; rau thơm	1
+pho	en	Pho noodle soup	Soft rice noodles in a beef-bone broth simmered with cinnamon, star anise and charred ginger; topped with rare, well-done or brisket beef, scallions and herbs. Vietnam's iconic dish.	flat rice noodles; beef bones; cinnamon; star anise; charred ginger; beef; scallions; fresh herbs	1
+pho	ja	フォー	シナモン、八角、焼いたショウガで煮込んだ牛骨スープに柔らかい米麺を入れ、牛肉（レア、ウェルダン、バラ肉）、ネギ、香草をのせた料理。ベトナムを象徴する一品です。	平たい米麺; 牛骨; シナモン; 八角; 焼きショウガ; 牛肉; ネギ; 香草	0
+xoi_xeo	vi	Xôi xéo	Xôi nếp nhuộm nghệ, phủ đậu xanh thái mỏng, hành phi giòn và mỡ gà. Món sáng quen thuộc của người Hà Nội.	gạo nếp; nghệ; đậu xanh; hành phi; mỡ gà	1
+xoi_xeo	en	Turmeric sticky rice	Turmeric-tinted sticky rice topped with thinly sliced mung bean paste, crispy fried shallots and chicken fat. A favorite Hanoi breakfast.	glutinous rice; turmeric; mung beans; fried shallots; chicken fat	1
+xoi_xeo	ja	ソイセオ	ターメリックで色づけしたもち米に、薄く削った緑豆あん、カリカリの揚げエシャロット、鶏の脂をのせた料理。ハノイの定番の朝ごはんです。	もち米; ターメリック; 緑豆; 揚げエシャロット; 鶏の脂	0
