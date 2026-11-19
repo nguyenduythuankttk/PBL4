@@ -33,4 +33,6 @@
     <string name="error_scan_session">スキャンの時間が終わりました。もう一度スキャンしてください。</string>
     <string name="error_location_required">現在地を取得できませんでした。位置情報をオンにして、もう一度お試しください。</string>
     <string name="error_checkin_scan_missing">チェックインに使うスキャンがありません。もう一度料理をスキャンしてください。</string>
+    <string name="error_too_many_requests">操作が多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="error_malformed_request">送信データに誤りがあります。</string>
 </resources>
