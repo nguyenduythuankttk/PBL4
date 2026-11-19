@@ -72,6 +72,7 @@ const KNOWN_ERRORS = {
   'food has no image': 'Món mới chưa có ảnh: hãy thêm ảnh ở trang chi tiết món.',
   'too many requests': 'Bạn thao tác quá nhanh, thử lại sau ít phút.', // = ui.tsv error_too_many_requests
   'malformed request': 'Dữ liệu gửi lên bị lỗi.', // = ui.tsv error_malformed_request
+  'translation unavailable': 'Chưa dịch được lúc này, thử lại sau.', // C6-3, = ui.tsv error_translation_unavailable
   // N9 thống kê
   'from must not be after to': 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
   'only jpeg, png, webp are allowed': 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
