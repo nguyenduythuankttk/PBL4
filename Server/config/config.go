@@ -86,6 +86,8 @@ type Config struct{
 	R2 R2Config
 	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
+	// Dịch máy bài / bình luận / đánh giá (POST /translate, C6-3). Trống -> 503 "translation unavailable"
+	TranslationGoogleKey string
 	// Chờ AI tối đa bao lâu (AI_TIMEOUT_FRAMES, AI_TIMEOUT_PREDICT, dạng "5s"); hết giờ -> 502 "AI service unavailable"
 	AITimeoutFrames  time.Duration
 	AITimeoutPredict time.Duration
@@ -236,6 +238,7 @@ func Load() *Config{
 		AITimeoutFrames:  getDurationENV("AI_TIMEOUT_FRAMES", 5*time.Second),
 		AITimeoutPredict: getDurationENV("AI_TIMEOUT_PREDICT", 15*time.Second),
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
+		TranslationGoogleKey: getENV("TRANSLATION_GOOGLE_API_KEY", ""),
 		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),
 		Recommend: RecommendConfig{
