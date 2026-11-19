@@ -1,0 +1,48 @@
+# K-9 — ĐÈN CHIẾU KHAY (chỉ linh kiện + sơ đồ, CHƯA code) — 19/11/2026
+
+Mục đích: chiếu sáng đều vùng khay để ảnh camera ổn định (ảnh tối / bóng đổ làm AI đoán sai). Bật khi Đang quét, tắt khi xong.
+
+## Vấn đề trước
+- **Chân điều khiển:** phương án loa B dùng chân 3 → đèn khay dùng **GPIO 44** (RX của cổng USB-UART / COM6). Khi cắm cáp dữ liệu vào cổng COM6, chip USB-UART có thể kéo chân 44 → đèn bật / tắt lung tung [suy đoán]. Dùng COM7 thì không sao.
+- **Không cấp đèn từ chân GPIO trực tiếp** (tối đa ~20–40 mA, 3,3 V): phải qua MOSFET.
+- **Nguồn:** LED 5 V lấy từ đường 5 V của củ sạc 5 V 2 A (cùng nguồn loa). Tổng dòng (bo ~0,3 A + camera ~0,1 A + loa đỉnh ~0,6 A + đèn) phải < 2 A.
+
+## Linh kiện
+| # | Linh kiện | Số lượng | Ghi chú |
+|---|---|---|---|
+| 1 | MOSFET kênh N mức logic **AO3400** (SOT-23, cần đế hàn) hoặc **IRLZ44N** (TO-220, cắm breadboard được) | 1 | Phải là loại "logic level": mở hẳn ở 3,3 V. KHÔNG dùng IRF540 / IRFZ44N thường |
+| 2 | Điện trở 100 Ω (cổng) | 1 | Nối GPIO 44 → cổng MOSFET |
+| 3 | Điện trở 10 kΩ (kéo xuống) | 1 | Cổng MOSFET → GND: đèn tắt khi bo khởi động / chưa chạy firmware |
+| 4 | **Dải LED trắng 5 V** (loại USB, 2835/5050, ~10–15 cm, 6–9 bóng) | 1 | Chọn 5 V. Trắng trung tính 4000–5000 K (màu món ăn tự nhiên). Dòng ~60 mA / 3 bóng → 9 bóng ≈ 180 mA |
+| 5 | (Nếu dùng LED rời thay dải) LED trắng 5 mm + điện trở 100 Ω mỗi LED | 4–6 | 5 V − 3,0 V = 2 V / 100 Ω ≈ 20 mA mỗi LED |
+| 6 | Tụ 100 µF 10 V | 1 | Đặt sát dải LED, giữa 5V và GND, giảm sụt áp khi bật |
+| 7 | Dây Dupont, giấy nhám mờ / mica mờ | — | Mica mờ trước LED để ánh sáng đều, không lóa trên ảnh in |
+
+## Sơ đồ nối (MOSFET đóng ngắt phía GND)
+
+```
+ 5V (củ sạc) ──────┬──────────────[+ dải LED −]──────┐
+                   │                                  │
+                 [tụ 100 µF]                        Drain (D)
+                   │                                  │
+ GND ──────────────┴───────────┬──────────────── Source (S)   MOSFET AO3400 / IRLZ44N
+                               │                      │
+                             [10 kΩ]               Gate (G)
+                               │                      │
+                               └──────────┬───────────┘
+                                          │
+ GPIO 44 ───────────[100 Ω]───────────────┘
+```
+
+| Từ | Tới |
+|---|---|
+| Dải LED dây **+** (đỏ) | 5V |
+| Dải LED dây **−** (đen) | **Drain** MOSFET |
+| **Source** MOSFET | GND (chung GND bo ESP32) |
+| **Gate** MOSFET | điện trở 100 Ω → **GPIO 44**; và điện trở 10 kΩ → GND |
+| Tụ 100 µF | chân + vào 5V, chân − vào GND (đúng cực) |
+
+IRLZ44N nhìn mặt chữ, chân xuống: trái → phải = **G, D, S**. AO3400: tra ký hiệu trên đế hàn.
+
+## Khi code (sau này)
+`cau_hinh.h`: `DEN_KHAY_PIN 44` (mặc định -1). Bật `HIGH` trong `cam_bat()` trước khi chụp (cho cảm biến tự chỉnh sáng ~0,3 s), tắt trong `cam_tat()`. Có thể dùng PWM (LEDC, `ledcAttach(44, 5000, 8)`) để chỉnh độ sáng — kênh LEDC khác camera (camera dùng TIMER_1 / CHANNEL_1).

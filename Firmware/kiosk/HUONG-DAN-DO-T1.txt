@@ -1,0 +1,62 @@
+# HƯỚNG DẪN T1 — CAMERA OV5640 + ĐO GÓC NHÌN CHO VỎ KIOSK v2
+
+> Soạn 18/11/2026 (Claude Code máy A). Làm khi bạn **ngồi cạnh bo** (~1 giờ). Kết quả cần: **4 số** = bề ngang và bề cao vùng camera nhìn thấy trên mặt đế, ở **2 độ cao ống kính**. Claude chat dùng 4 số này để tính lỗ / vạch A4, A5 trên đế (D3).
+> Không cần WiFi: ảnh đi qua cáp USB (COM7) về laptop.
+
+## Vì sao đo như vậy (giải thích ngắn)
+Camera nhìn ra một hình chóp: càng đặt cao, vùng nhìn thấy trên mặt đế càng rộng. Đo vùng nhìn ở 2 độ cao là tính được góc nhìn (giống đo bóng đèn pin chiếu xuống sàn ở 2 độ cao). Cột kiosk v2 có 12 lỗ, độ cao ống kính **110 → 330 mm** → đề xuất đo ở **h = 150 mm** và **h = 300 mm** (2 điểm cách xa nhau cho kết quả chính xác hơn).
+
+## Chuẩn bị
+| Thứ | Ghi chú |
+|---|---|
+| Thước kẻ 30 cm **2 cây** (hoặc thước dây) | Vạch số to, dễ đọc trên ảnh |
+| Tờ giấy A4 trắng | Kiểm tra chéo (297 × 210 mm) |
+| Chồng sách / hộp để kê camera | Camera nhìn **thẳng xuống**, mặt ống kính song song mặt bàn |
+| Thước đo độ cao | Đo từ **mặt kính ống kính** xuống **mặt bàn** |
+| Băng dính | Giữ thước, giấy không xê dịch |
+
+## Các bước
+
+| # | Làm | Kiểm tra thành công | Lỗi hay gặp |
+|---|---|---|---|
+| 1 | **Rút USB.** Cắm cáp camera: kéo nhẹ nắp đen của khe lên, đút cáp vào **hết cỡ, thẳng, không lệch**, mặt có tiếp điểm kim loại hướng theo chiều in trên bo (thường úp xuống phía bo), ấn nắp đen xuống. | Kéo nhẹ cáp không tuột | Cáp lệch 1 bên, nắp chưa ấn hết |
+| 2 | Cắm USB vào cổng **COM7** (cổng USB gốc). Báo Claude Code: "đang ngồi cạnh bo, làm T1". Claude nạp `test\t1_camera` (`SK=../test/t1_camera CDC=cdc bash nap.sh COM7`). | Serial in `CAMERA OK: ma cam bien 0x5640 (OV5640)` | `0x106` = không cảm biến nào trả lời → rút USB, cắm lại cáp (bước 1). `SDA(4)=LOW (bị giữ xuống)` → cáp cắm ngược |
+| 3 | Chụp thử: `python -I chup_cam.py COM7 thu` (thư mục `cong-cu`). Mở `firmware-kiosk\t1\thu.jpg`. | Thấy hình, không sọc, màu đúng | Hình mờ ở gần: OV5640 bản lấy nét cố định nét từ ~30 cm trở ra; đo góc nhìn vẫn được nếu đọc được vạch thước |
+| 4 | Đặt camera nhìn thẳng xuống, đo **h = 150 mm** (mặt kính ống kính → mặt bàn). Dán 2 thước **chéo chữ thập** dưới tâm camera: 1 thước theo **chiều ngang ảnh**, 1 thước theo **chiều dọc ảnh**, vạch 0 ở ngoài mép ảnh. | Trong ảnh thấy cả 2 thước chạy **từ mép này sang mép kia** | Thước ngắn hơn vùng nhìn → nối 2 thước, hoặc thêm tờ A4 |
+| 5 | Chụp: `python -I chup_cam.py COM7 h150`. Đặt tờ A4 vào giữa, chụp thêm `python -I chup_cam.py COM7 h150-a4`. | 2 ảnh `t1\h150.jpg`, `t1\h150-a4.jpg` | Ảnh lật ngược / gương: không sao, ghi lại (lệnh `v`, `h` trong sketch để lật) |
+| 6 | Đọc số: trên ảnh `h150.jpg`, số vạch thước ở **mép trái** và **mép phải** ảnh → hiệu = **bề ngang W150**. Tương tự mép trên / dưới → **bề cao H150**. (Hoặc gửi ảnh cho Claude đọc.) | W150 > H150 (khung 4:3: W/H ≈ 1,33) | W/H khác xa 1,33 → camera nghiêng, đặt lại |
+| 7 | Lặp bước 4–6 ở **h = 300 mm** → `h300.jpg`, `h300-a4.jpg`, **W300**, **H300**. | W300 ≈ 2 × W150 (vùng nhìn tỉ lệ với độ cao) | Lệch nhiều (> 10%) → đo lại độ cao |
+| 8 | Ghi 4 số + 2 độ cao vào bảng dưới, báo Claude chat (D3). | | |
+
+## Bảng kết quả (điền)
+| Độ cao ống kính h (mm) | Bề ngang W (mm) | Bề cao H (mm) | Ảnh |
+|---|---|---|---|
+| 150 | | | `t1\h150.jpg` |
+| 300 | | | `t1\h300.jpg` |
+
+Góc nhìn ngang = 2 × atan(W / 2h), dọc = 2 × atan(H / 2h). Claude tính được từ 4 số.
+
+## Lưu ý
+- Đo ở khung **4:3** (XGA 1024 × 768, mặc định sketch). SVGA, VGA, UXGA cũng 4:3 → cùng góc nhìn [suy đoán theo driver esp32-camera, kiểm bằng lệnh `f` rồi chụp lại nếu cần]. Firmware thật nếu gửi khung 16:9 thì bề cao bị cắt bớt.
+- Kiểm 18/11 ~14:50 (trước khi bạn gắn lại phần cứng): **không thấy camera** (I2C chân 4/5: 0 thiết bị; `esp_camera_init` 0x106).
+- Sketch không dùng WiFi, không đụng màn / cảm ứng.
+
+## Cập nhật 19/11 13:1x — camera thật là **OV3660** (mã 0x3660, địa chỉ I2C 0x3C), chạy được
+
+- 4 lần trước không thấy là do cáp / chốt khe. Sơ đồ chân ESP32-S3-EYE đúng. VGA: 25,2 khung/giây trên bo, JPEG ~13,8 KB.
+- Ảnh ra **xoay nghiêng** so với cách đặt bo → khi lắp vào vỏ, chỉnh bằng lệnh `v` (lật dọc) / `h` (lật ngang) của sketch T1, ghi lại hướng đúng để đưa vào firmware.
+
+## Lấy nét bằng tay cho khoảng 11–33 cm
+
+Ống kính OV3660 là loại **vặn ren**: vặn ra (xa cảm biến) thì nét **gần** hơn; vặn vào thì nét **xa** hơn. Nhiều module có **chấm keo** giữ ống kính.
+
+| # | Làm | Kiểm |
+|---|---|---|
+| 1 | Đặt 1 tờ có **chữ in nhỏ** (hoặc ảnh món in) phẳng dưới camera, mặt ống kính cách tờ **22 cm** (giữa khoảng 11–33 cm). Đủ sáng, không bóng tay | — |
+| 2 | Chụp mốc: `python -I chup_cam.py COM7 net-0` | Ảnh `chup\t1\net-0.jpg` |
+| 3 | Giữ chặt **thân module** (không giữ cáp), dùng 2 ngón xoay **riêng ống kính** **ngược chiều kim đồng hồ** (nhìn thẳng vào mặt ống kính) **1/8 vòng**. Có keo: xoay dứt khoát nhẹ để tách keo, **không dùng kìm** | Ống kính xoay được, không lỏng lắc |
+| 4 | Chụp: `python -I chup_cam.py COM7 net-1`, rồi chấm: `python -I do_net.py ../chup/t1/net-*.jpg` | Điểm tăng = đúng chiều; giảm = xoay ngược lại |
+| 5 | Lặp bước 3–4 (net-2, net-3…) tới khi điểm **bắt đầu giảm**, rồi xoay lùi 1/8 vòng về ảnh điểm cao nhất | Chữ trong ảnh đọc rõ |
+| 6 | Kiểm 2 đầu: đặt tờ ở **11 cm** và **33 cm**, chụp `net-11`, `net-33` | Cả 2 vẫn đọc được chữ (ở 22 cm nét nhất là cân bằng) |
+
+**Không** xoay quá 1 vòng tổng; **không** vặn ống kính ra hẳn (bụi vào cảm biến). Xong có thể nhỏ 1 giọt keo / sơn móng tay ở ren để giữ.
