@@ -36,6 +36,17 @@ class ScreenMappingTest {
     }
 
     @Test
+    fun triedCountsConfirmedFoodEvenBelowThreshold() {
+        // Q10 18/11: dưới ngưỡng nhưng người dùng xác nhận Phở -> tính Phở; AI đoán Bún bò nhưng người dùng sửa thành Bánh xèo -> Bánh xèo
+        val scans = listOf(
+            Scan(3, 1, null, listOf(Candidate("x", 0.3f, 1)), false, 0.6f, 5, null, confirmedFoodId = 3),
+            Scan(2, 1, null, listOf(Candidate("x", 0.9f, 1)), true, 0.6f, 5, null, confirmedFoodId = 2),
+            scan(1, 1, recognized = false),
+        )
+        assertEquals(listOf("pho", "banh_xeo"), triedLabelsNewestFirst(scans, foods))
+    }
+
+    @Test
     fun regionsPutTriedFirstAndHighlightNewest() {
         val ui = buildRegions(FoodRegion.Central, foods, listOf("banh_xeo", "pho", "bun_bo_hue"))
         assertEquals(listOf("bun_bo_hue", "banh_xeo"), ui.dishes.take(2).map { it.label })

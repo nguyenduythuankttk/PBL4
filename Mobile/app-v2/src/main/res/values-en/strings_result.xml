@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 5, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$d, %1$s, %%. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="result_title">Kết quả</string>
-    <string name="result_details">Chi tiết</string>
+    <string name="result_title">Result</string>
+    <string name="result_details">Details</string>
+    <!-- %1$d = số phần trăm, vd 87 -> "87%" -->
     <string name="percent_value">%1$d%%</string>
-    <string name="cd_confidence">Độ tin cậy %1$d%%</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_confidence">Confidence %1$d%%</string>
     <string name="cd_candidate">%1$s, %2$d%%</string>
-    <string name="cd_recognized">Đã nhận diện được món</string>
-    <string name="cd_show_stores">Xem quán có món này</string>
+    <string name="cd_recognized">Dish recognized</string>
+    <string name="cd_show_stores">See stores with this dish</string>
     <!-- 4a báo sai món (spec 1.19, mockup bump-man-g-1) -->
-    <string name="result_wrong_dish">Không phải món này?</string>
-    <string name="wrong_dish_title">Có phải là món nào dưới đây?</string>
-    <string name="wrong_dish_optional">Không bắt buộc</string>
-    <string name="wrong_dish_none">Không có trong này</string>
-    <string name="wrong_dish_send">Gửi</string>
-    <string name="wrong_dish_thanks">Cảm ơn bạn đã báo!</string>
+    <string name="result_wrong_dish">Not this dish?</string>
+    <string name="wrong_dish_title">Is it one of these?</string>
+    <string name="wrong_dish_optional">Optional</string>
+    <string name="wrong_dish_none">None of these</string>
+    <string name="wrong_dish_send">Send</string>
+    <string name="wrong_dish_thanks">Thanks for letting us know!</string>
 </resources>

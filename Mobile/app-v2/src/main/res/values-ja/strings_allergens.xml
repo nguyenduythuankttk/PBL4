@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
+<resources>
+    <string name="allergen_peanut">落花生</string>
+    <string name="allergen_shellfish">甲殻類</string>
+    <string name="allergen_fish">魚</string>
+    <string name="allergen_egg">卵</string>
+    <string name="allergen_milk">乳</string>
+    <string name="allergen_gluten">小麦</string>
+    <string name="allergen_soy">大豆</string>
+    <string name="allergen_sesame">ごま</string>
+    <string name="allergen_fish_sauce">ヌクマム（魚醤）</string>
+</resources>

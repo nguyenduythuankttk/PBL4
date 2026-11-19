@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 9, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="store_directions">Chỉ đường</string>
+    <string name="store_directions">ルート案内</string>
     <!-- Giờ mở cửa: "6h – 22h" -->
-    <string name="store_hours">%1$s – %2$s</string>
-    <string name="store_no_rating">Chưa có đánh giá</string>
+    <string name="store_hours">%1$s〜%2$s</string>
+    <string name="store_no_rating">まだ評価がありません</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_favorite_store">Yêu thích quán</string>
-    <string name="cd_unfavorite_store">Bỏ yêu thích quán</string>
-    <string name="cd_collect_store">Sưu tầm thẻ quán</string>
-    <string name="cd_uncollect_store">Bỏ sưu tầm thẻ quán</string>
-    <string name="cd_store_photo">Ảnh quán %1$s</string>
-    <string name="cd_store_qr_placeholder">Mã QR của quán, chưa có</string>
-    <string name="store_sold_out">Tạm hết</string>
+    <string name="cd_favorite_store">お気に入りに追加</string>
+    <string name="cd_unfavorite_store">お気に入りから削除</string>
+    <string name="cd_collect_store">お店カードを集める</string>
+    <string name="cd_uncollect_store">お店カードを外す</string>
+    <string name="cd_store_photo">%1$sの写真</string>
+    <string name="cd_store_qr_placeholder">お店のQRコード（未発行）</string>
+    <string name="store_sold_out">品切れ</string>
 </resources>

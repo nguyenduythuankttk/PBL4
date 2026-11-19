@@ -36,6 +36,9 @@ object AppGraph {
     /** Check-in quán (HOP-DONG-API mục 4): dữ liệu giả khi build với -PfakeApi=true */
     lateinit var checkins: CheckinRepo
         private set
+    /** Gợi ý quán cho món vừa nhận diện (A11, API N8): dữ liệu giả khi build với -PfakeApi=true */
+    lateinit var recommendations: RecommendRepo
+        private set
 
     /** true = API phiên quét / check-in dùng dữ liệu giả. Mặc định false; -PfakeApi=true khi build. */
     val fakeApi: Boolean = BuildConfig.FAKE_API
@@ -48,7 +51,7 @@ object AppGraph {
         val http = HttpClient(apiUrl)
         auth = AuthRepository(http, TokenStore(context.applicationContext))
         scans = ScanRepository(auth)
-        foods = FoodRepository(http)
+        foods = FoodRepository(http, fakeI18n = fakeApi)
         devices = DeviceRepository(auth)
         stores = StoreRepository(http, auth)
         account = AccountRepository(auth)
@@ -60,5 +63,6 @@ object AppGraph {
         settings = AppSettings(context)
         scanSessions = if (fakeApi) FakeScanSessionRepo() else ApiScanSessionRepo(auth)
         checkins = if (fakeApi) FakeCheckinRepo() else ApiCheckinRepo(auth)
+        recommendations = if (fakeApi) FakeRecommendRepo() else ApiRecommendRepo(http)
     }
 }

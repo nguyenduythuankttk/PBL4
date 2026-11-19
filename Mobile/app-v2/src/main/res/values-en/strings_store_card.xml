@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 9, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="store_directions">Chỉ đường</string>
+    <string name="store_directions">Directions</string>
     <!-- Giờ mở cửa: "6h – 22h" -->
     <string name="store_hours">%1$s – %2$s</string>
-    <string name="store_no_rating">Chưa có đánh giá</string>
+    <string name="store_no_rating">No ratings yet</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_favorite_store">Yêu thích quán</string>
-    <string name="cd_unfavorite_store">Bỏ yêu thích quán</string>
-    <string name="cd_collect_store">Sưu tầm thẻ quán</string>
-    <string name="cd_uncollect_store">Bỏ sưu tầm thẻ quán</string>
-    <string name="cd_store_photo">Ảnh quán %1$s</string>
-    <string name="cd_store_qr_placeholder">Mã QR của quán, chưa có</string>
-    <string name="store_sold_out">Tạm hết</string>
+    <string name="cd_favorite_store">Add store to favorites</string>
+    <string name="cd_unfavorite_store">Remove store from favorites</string>
+    <string name="cd_collect_store">Collect store card</string>
+    <string name="cd_uncollect_store">Remove store card</string>
+    <string name="cd_store_photo">Photo of %1$s</string>
+    <string name="cd_store_qr_placeholder">Store QR code, not available yet</string>
+    <string name="store_sold_out">Sold out</string>
 </resources>

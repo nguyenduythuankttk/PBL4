@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <!-- Chuỗi các màn thêm theo bump-man-thieu-1..5 (Thông báo, Menu, Quên mật khẩu). Bản gốc tiếng Việt. -->
 <resources>
     <string name="notifications_title">Thông báo</string>
@@ -14,8 +15,12 @@
     <string name="forgot_body">Nhập email để nhận mã</string>
     <string name="forgot_back_login">Quay lại đăng nhập</string>
     <string name="phone_scan_title">Quét món</string>
-    <string name="phone_scan_left">Còn %1$d giây</string>
-    <string name="phone_scan_seconds">%1$d s</string>
+    <plurals name="phone_scan_left">
+        <item quantity="other">Còn %1$d giây</item>
+    </plurals>
+    <plurals name="phone_scan_seconds">
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <string name="phone_scan_hold">Giữ máy yên trên món ăn</string>
     <string name="phone_scan_stop">Dừng</string>
     <string name="phone_scan_again">Quét lại</string>

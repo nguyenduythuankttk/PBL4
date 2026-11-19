@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 6, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="detail_find_stores">Tìm quán</string>
-    <string name="detail_allergy">Dị ứng: %1$s</string>
+    <string name="detail_find_stores">Find stores</string>
+    <!-- %1$s = danh sách chất gây dị ứng đã nối bằng list_separator -->
+    <string name="detail_allergy">Allergens: %1$s</string>
+    <!-- Dấu nối danh sách: tiếng Việt / Anh ", ", tiếng Nhật "、". Dấu nháy để giữ khoảng trắng -->
     <string name="list_separator">", "</string>
-    <string name="detail_allergy_unknown">Chưa có thông tin dị ứng</string>
-    <string name="detail_no_translation">Chưa có bản dịch</string>
-    <string name="cd_save_food">Lưu món</string>
-    <string name="cd_unsave_food">Bỏ lưu món</string>
-    <string name="cd_ingredients">Thành phần: %1$s</string>
+    <!-- Nhãn ngắn trên nút chọn ngôn ngữ (spec 1.5), không dịch -->
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="detail_allergy_unknown">No allergen info yet</string>
+    <string name="detail_no_translation">Not translated yet</string>
+    <string name="cd_save_food">Save dish</string>
+    <string name="cd_unsave_food">Unsave dish</string>
+    <string name="cd_ingredients">Ingredients: %1$s</string>
+    <string name="detail_veg_yes">Vegetarian</string>
+    <string name="detail_veg_no">Not vegetarian</string>
+    <string name="detail_veg_depends">Vegetarian on request</string>
 </resources>

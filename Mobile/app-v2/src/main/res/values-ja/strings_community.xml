@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 12 Cộng đồng, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$s. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="community_title">Cộng đồng</string>
-    <string name="community_empty">Chưa có bài nào</string>
-    <string name="community_caption">Viết vài dòng</string>
-    <string name="community_post">Đăng</string>
-    <string name="community_comment_hint">Nhập bình luận</string>
-    <string name="community_posting">Đang đăng…</string>
+    <string name="community_title">コミュニティ</string>
+    <string name="community_empty">まだ投稿がありません</string>
+    <string name="community_caption">ひとこと書く</string>
+    <string name="community_post">投稿</string>
+    <string name="community_comment_hint">コメントを入力</string>
+    <string name="community_posting">投稿中…</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="reaction_love">Thích lắm</string>
-    <string name="reaction_chili">Đỉnh</string>
-    <string name="reaction_like">Thích</string>
-    <string name="cd_create_post">Đăng bài</string>
-    <string name="cd_send_comment">Gửi bình luận</string>
-    <string name="cd_post_photo">Ảnh của %1$s</string>
-    <string name="community_write_title">Viết bài</string>
-    <string name="community_write_hint">Viết cảm nhận…</string>
-    <string name="community_write_food">Món:</string>
-    <string name="community_write_store">Quán:</string>
-    <string name="community_write_first">Viết bài đầu tiên</string>
+    <string name="reaction_love">大好き</string>
+    <string name="reaction_chili">最高</string>
+    <string name="reaction_like">いいね</string>
+    <string name="cd_create_post">投稿する</string>
+    <string name="cd_send_comment">コメントを送信</string>
+    <string name="cd_post_photo">%1$sの写真</string>
+    <string name="community_write_title">投稿を書く</string>
+    <string name="community_write_hint">感想を書く…</string>
+    <string name="community_write_food">料理:</string>
+    <string name="community_write_store">お店:</string>
+    <string name="community_write_first">最初の投稿を書く</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -249,7 +250,7 @@ private fun HighlightRing(modifier: Modifier) {
 private fun TriedProgress(tried: Int, total: Int, modifier: Modifier) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.small
-    val description = stringResource(R.string.cd_regions_progress, tried, total)
+    val description = pluralStringResource(R.plurals.cd_regions_progress, total, tried, total)
     val fraction = if (total > 0) (tried.toFloat() / total).coerceIn(0f, 1f) else 0f
     Row(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description },

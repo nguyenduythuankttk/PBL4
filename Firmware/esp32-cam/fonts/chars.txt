@@ -1,3 +1,4 @@
 # FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py
 # Ký tự cần có trong phông con u8g2 (bdfconv), dòng dưới:
- !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÉÓàáãèéêìíòóôõúăĐđơưạảấầậắặếểịọỏốồỗộớởủứữỷごまクヌマム乳卵大小殻生甲花落豆醤類魚麦（）
+
+ !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÉÓàáãèéêìíòóôúăĐđơưạảấầậắặếểịọỏốỗộớởủứửữ…いうかがきくごさしせだてでにのへまもりるわをんアィイゥウエォオカキクコゴサスセソゾタダチッテトドヌネバピフブベボマミムャュラリルロンー一中乳信再卵大央定小巻度接料明春次殻理生甲続置花落設豆醤頼類魚麦（）：

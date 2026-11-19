@@ -24,7 +24,11 @@ data class Post(
 /** Bình luận (GET /posts/:id/comments). [userId] để biết bình luận của mình (nút ⋯ Sửa / Xoá, lượt G). */
 data class Comment(val id: String, val author: String, val avatarUrl: String?, val content: String, val userId: String = "")
 
-internal fun parseFoodBrief(o: JSONObject) = FoodBrief(o.getLong("food_id"), o.optString("name"), o.optString("label"))
+internal fun parseFoodBrief(o: JSONObject) = FoodBrief(o.getLong("food_id"), o.optString("name"), o.optString("label")).also {
+    // tên theo ngôn ngữ app + tên tiếng Việt (A7) -> bảng tra sticker
+    FoodNames.remember(it.name, it.label)
+    FoodNames.remember(o.stringOrNull("name_vi"), it.label)
+}
 
 internal fun parsePost(o: JSONObject): Post {
     val author = o.optJSONObject("author")

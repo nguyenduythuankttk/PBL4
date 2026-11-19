@@ -46,8 +46,26 @@ data class DeviceLatest(val status: String, val startedAt: String?, val scan: Sc
     }
 }
 
-/** Món ăn (GET /foods/:id). API hiện chưa có thành phần, dị ứng, bản dịch (Cần backend). */
-data class Food(val id: Long, val name: String, val description: String?, val imageUrls: List<String>)
+/**
+ * Món ăn (GET /foods/:id). Các trường sau [imageUrls] theo HOP-DONG-DA-NGON-NGU mục 4.2 (A7); server chưa có đa ngôn ngữ
+ * thì để mặc định: [lang] null = server cũ, nội dung luôn tiếng Việt.
+ * [name], [description], [ingredients] theo ngôn ngữ server đã dùng ([lang]); [allergens] là MÃ (peanut, fish_sauce...),
+ * app tự dịch; [vegetarian]: "yes" | "no" | "depends".
+ */
+data class Food(
+    val id: Long,
+    val name: String,
+    val description: String?,
+    val imageUrls: List<String>,
+    val label: String? = null,
+    val nameVi: String? = null,
+    val lang: String? = null,
+    val ingredients: List<String> = emptyList(),
+    val allergens: List<String> = emptyList(),
+    val vegetarian: String? = null,
+    val region: String? = null,
+    val availableLangs: List<String> = emptyList(),
+)
 
 /** Camera ESP32 (GET /devices). [lastSeenAtMillis] = lần heartbeat gần nhất (ESP gửi mỗi 60 giây). */
 data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?, val isOwner: Boolean = true) {
@@ -61,11 +79,24 @@ data class Device(val id: Long, val name: String, val lastSeenAtMillis: Long?, v
 
 internal fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else optString(key)
 
+private fun JSONArray?.strings(): List<String> =
+    if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotBlank() } }
+
+private fun JSONObject?.stringMap(): Map<String, String> =
+    if (this == null) emptyMap() else keys().asSequence().associateWith { optString(it) }.filterValues { it.isNotBlank() }
+
 internal fun parseScan(o: JSONObject): Scan {
+    // HOP-DONG-DA-NGON-NGU mục 4.2: món đã chốt kèm tên 3 thứ tiếng -> tên món hạng 1 theo ngôn ngữ app (server cũ: bỏ qua)
+    val food = o.optJSONObject("food")
+    val foodId = food?.optLong("food_id")?.takeIf { it > 0 }
+    val names = food?.optJSONObject("names").stringMap()
+    names.values.forEach { FoodNames.remember(it, food?.stringOrNull("label")) }
     val items = o.optJSONArray("results") ?: JSONArray()
     val results = (0 until items.length()).map { i ->
         val r = items.getJSONObject(i)
-        Candidate(name = r.optString("food_name"), confidence = r.optDouble("confidence", 0.0).toFloat(), foodId = r.optLong("food_id"))
+        val id = r.optLong("food_id")
+        val name = (if (id == foodId) pickName(names, AppLanguage.requestCode()) else null) ?: r.optString("food_name")
+        Candidate(name = name, confidence = r.optDouble("confidence", 0.0).toFloat(), foodId = id)
     }
     return Scan(
         id = o.getLong("scan_id"),
@@ -82,13 +113,23 @@ internal fun parseScan(o: JSONObject): Scan {
 }
 
 internal fun parseFood(o: JSONObject): Food {
-    val images = o.optJSONArray("images") ?: JSONArray()
-    return Food(
+    val food = Food(
         id = o.getLong("food_id"),
         name = o.optString("name"),
         description = o.stringOrNull("description")?.takeIf { it.isNotBlank() },
-        imageUrls = (0 until images.length()).mapNotNull { images.optString(it).takeIf { s -> s.isNotBlank() } },
+        imageUrls = o.optJSONArray("images").strings(),
+        label = o.stringOrNull("label")?.takeIf { it.isNotBlank() },
+        nameVi = o.stringOrNull("name_vi")?.takeIf { it.isNotBlank() },
+        lang = o.stringOrNull("lang")?.takeIf { it.isNotBlank() },
+        ingredients = o.optJSONArray("ingredients").strings(),
+        allergens = o.optJSONArray("allergens").strings(),
+        vegetarian = o.stringOrNull("vegetarian")?.takeIf { it.isNotBlank() },
+        region = o.stringOrNull("region")?.takeIf { it.isNotBlank() },
+        availableLangs = o.optJSONArray("available_langs").strings(),
     )
+    FoodNames.remember(food.name, food.label)
+    FoodNames.remember(food.nameVi, food.label)
+    return food
 }
 
 internal fun parseDevice(o: JSONObject) = Device(

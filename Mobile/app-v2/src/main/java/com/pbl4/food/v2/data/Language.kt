@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
+import java.util.Locale
 
 /**
  * Ngôn ngữ riêng của app (spec 1.10), KHÔNG thêm thư viện (người dùng chốt 13/11):
@@ -24,6 +25,13 @@ object AppLanguage {
         } ?: context.resources.configuration.locales.get(0)?.language
         return tag?.takeIf { it in supported } ?: "vi"
     }
+
+    /**
+     * Mã gửi server trong header `Accept-Language` (HOP-DONG-DA-NGON-NGU mục 4.1, 6): theo ngôn ngữ app, ngoài 3 thứ tiếng
+     * thì "vi". Đọc Locale mặc định của tiến trình: Android đặt nó theo ngôn ngữ riêng của app (LocaleManager) nên tầng
+     * gọi mạng không cần Context.
+     */
+    fun requestCode(): String = Locale.getDefault().language.let { if (it in supported) it else "vi" }
 
     /** Đổi ngôn ngữ. Trả false nếu máy không đổi được trong app (đã mở Cài đặt hệ thống thay vào đó). */
     fun set(context: Context, code: String): Boolean {
