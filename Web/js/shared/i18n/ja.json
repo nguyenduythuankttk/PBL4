@@ -1,5 +1,8 @@
 {
   "_generated": "FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py",
+  "error_too_many_requests": "操作が多すぎます。しばらくしてからもう一度お試しください。",
+  "error_malformed_request": "送信データに誤りがあります。",
+  "error_translation_unavailable": "現在翻訳できません。しばらくしてからもう一度お試しください。",
   "allergen_peanut": "落花生",
   "allergen_shellfish": "甲殻類",
   "allergen_fish": "魚",

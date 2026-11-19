@@ -1,5 +1,5 @@
 // Thẻ dùng chung cho trang chi tiết món và quán: yêu thích, ảnh, đánh giá
-import { ChevronLeft, Heart, Pencil, Plus, Star, Trash2, Upload } from 'lucide'
+import { ChevronLeft, Heart, Languages, Pencil, Plus, Star, Trash2, Upload } from 'lucide'
 import { IMAGE_TYPES, api, errorMessage, imageFilesError, imageForm, isApiError } from './api.js'
 import {
   COVER_BADGE,
@@ -344,7 +344,13 @@ export function reviewsCard({ kind, id, userId, onChange }) {
             <span data-author="${i}"></span>
             <span class="flex items-center gap-1 text-sm text-fg" aria-label="${r.score} trên 5 sao">${icon(Star, 'size-4 fill-sun text-ink')}${r.score}/5</span>
           </div>
-          ${r.comment && h`<p class="text-sm break-words whitespace-pre-wrap text-fg">${r.comment}</p>`}
+          ${r.comment && h`<div class="space-y-1">
+            <p class="text-sm break-words whitespace-pre-wrap text-fg" data-comment="${i}">${r.comment}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-muted" data-mt="${i}" hidden>Bản dịch máy</span>
+              <button type="button" class="${btn('ghost', 'sm')}" data-translate="${i}">${icon(Languages)}Dịch sang tiếng Anh</button>
+            </div>
+          </div>`}
           ${r.images.length > 0 && h`<ul class="flex flex-wrap gap-2">${r.images.map(
             (url, j) => h`<li><a href="${url}" target="_blank" rel="noreferrer noopener" class="block rounded-tile">${thumb(url, `Ảnh đánh giá ${j + 1}`, 'size-20 rounded-tile ring-1 ring-edge')}</a></li>`,
           )}</ul>`}
@@ -363,6 +369,34 @@ export function reviewsCard({ kind, id, userId, onChange }) {
       el.replaceWith(reviewAuthor(r.user_id, r.user_id === userId))
     })
     body.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(data.items[Number(b.dataset.edit)].review_id)))
+    // C6-3: dịch máy nội dung đánh giá sang tiếng Anh (POST /translate theo id); bấm lần nữa để xem bản gốc
+    body.querySelectorAll('[data-translate]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const i = Number(b.dataset.translate)
+        const r = data.items[i]
+        const text = body.querySelector(`[data-comment="${i}"]`)
+        const label = body.querySelector(`[data-mt="${i}"]`)
+        if (!label.hidden) {
+          text.textContent = r.comment
+          label.hidden = true
+          return render(b, h`${icon(Languages)}Dịch sang tiếng Anh`)
+        }
+        b.disabled = true
+        try {
+          const type = kind === 'stores' ? 'store_review' : 'food_review'
+          const res = await api('/translate', { method: 'POST', body: { lang: 'en', items: [{ type, id: r.review_id }] } })
+          const it = res.items[0]
+          if (!it?.machine_translated) return toast('Đánh giá này đã viết bằng tiếng Anh.', 'info')
+          text.textContent = it.text
+          label.hidden = false
+          render(b, h`${icon(Languages)}Xem bản gốc`)
+        } catch (err) {
+          toast(errorMessage(err), 'danger')
+        } finally {
+          b.disabled = false
+        }
+      }),
+    )
     body.querySelectorAll('[data-delete]').forEach((b) =>
       b.addEventListener('click', () =>
         confirmDialog({

@@ -1,0 +1,8 @@
+# File sinh (scripts/i18n_build.py) luôn ghi LF.
+# Ép LF cả trên Windows (core.autocrlf=true) để sinh lại không làm đổi toàn bộ dòng.
+Mobile/app-v2/src/main/res/values*/strings*.xml text eol=lf
+Web/js/shared/i18n/*.json text eol=lf
+Firmware/kiosk/kiosk_fw/chuoi.h text eol=lf
+Firmware/kiosk/kiosk_fw/mon.h text eol=lf
+i18n/build/foods_import.json text eol=lf
+i18n/*.tsv text eol=lf

@@ -1,5 +1,8 @@
 {
   "_generated": "FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py",
+  "error_too_many_requests": "Bạn thao tác quá nhanh, thử lại sau ít phút.",
+  "error_malformed_request": "Dữ liệu gửi lên bị lỗi.",
+  "error_translation_unavailable": "Chưa dịch được lúc này, thử lại sau.",
   "allergen_peanut": "Đậu phộng",
   "allergen_shellfish": "Tôm, cua, hải sản có vỏ",
   "allergen_fish": "Cá",

@@ -83,8 +83,6 @@ jobs:
   api-docs:
     name: Tài liệu API (openapi.yaml khớp route server)
     runs-on: ubuntu-latest
-    # chỉ cảnh báo tới khi N8 merge, sau đó bỏ dòng này để bật chặn
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -510,6 +510,17 @@ static void kq_nhip(lv_timer_t *) {
   }
 }
 
+// Sau khi quet (Ket qua, Cho co mon, Chua ro): luot (vuot) huong nao cung -> ve Cho (trang chu), het phien mon vua
+// quet; KHONG quet mon moi (nguoi dung 19/11: luot qua nut "Quet tiep" / sticker tung bi tinh la cham -> quet).
+// wait_release: lan nhac tay cua cu luot khong con thanh CLICKED tren nut ben duoi.
+static void luot_ve_cho(lv_event_t *) {
+  if (hienTai != M_KET_QUA && hienTai != M_CHO_CO_MON && hienTai != M_CHUA_RO) return;
+  lv_indev_wait_release(lv_indev_active());
+  Serial.println("LUOT -> ve Cho");
+  daCoMon = false;
+  gd_nhay(M_CHO);
+}
+
 static uint32_t msToiCho = 0;  // lan dau hien man Cho (ms tu luc chay) - lenh 'b'
 uint32_t gd_ms_toi_cho() { return msToiCho; }
 
@@ -566,6 +577,7 @@ void gd_khoi_tao() {
   tao_chua_ro();
   tao_mat_ket_noi();
   for (int i = 0; i < M_SO; i++) lv_obj_add_event_cb(man[i], da_hien, LV_EVENT_SCREEN_LOADED, (void *)(intptr_t)i);
+  for (ManId m : {M_KET_QUA, M_CHO_CO_MON, M_CHUA_RO}) lv_obj_add_event_cb(man[m], luot_ve_cho, LV_EVENT_GESTURE, nullptr);
   dqHen = lv_timer_create(dq_nhip, 100, nullptr);
   lv_timer_pause(dqHen);
   kqHen = lv_timer_create(kq_nhip, 500, nullptr);

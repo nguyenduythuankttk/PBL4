@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -85,6 +86,7 @@ type sessionEnv struct {
 	clock   time.Time
 	reply   atomic.Value // JSON predictions AI giả trả cho khung kế tiếp
 	aiCalls atomic.Int32
+	camSeen atomic.Int32 // số khung camera AI giả nhận từ lần reset cuối
 }
 
 func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
@@ -92,7 +94,17 @@ func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
 	env := &sessionEnv{t: t, clock: time.Date(2026, 11, 15, 10, 0, 0, 0, time.Local)}
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		env.aiCalls.Add(1)
-		fmt.Fprintf(w, `{"predictions":%s}`, env.reply.Load())
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/reset"):
+			env.camSeen.Store(0)
+			fmt.Fprint(w, `{"status":"reset"}`)
+		case strings.HasPrefix(r.URL.Path, "/frames/"):
+			// như decision.py khi món nằm yên dưới camera: chốt đúng 1 lần ở khung thứ 5, sau đó chỉ "confirmed"
+			n := env.camSeen.Add(1)
+			fmt.Fprintf(w, `{"status":"confirmed","streak":%d,"just_confirmed":%t,"top":%s,"result":%s}`, n, n == 5, phoHigh, phoHigh)
+		default:
+			fmt.Fprintf(w, `{"predictions":%s}`, env.reply.Load())
+		}
 	}))
 	t.Cleanup(ai.Close)
 	db := newTestDB(t)
@@ -212,6 +224,58 @@ func TestPhoneSessionConfirms(t *testing.T) {
 	env.s.h.svc.repo.db.Model(&Scan{}).Count(&n)
 	if n != 1 {
 		t.Fatalf("luu %d scan, want 1", n)
+	}
+}
+
+// Mỗi người 1 phiên: mở phiên mới thì phiên cũ của người đó bị huỷ (404); phiên của người khác vẫn chạy.
+func TestPhoneSessionNewCancelsOld(t *testing.T) {
+	env, _ := newSessionEnv(t)
+	me, other := uuid.New(), uuid.New()
+	old, others := env.open(me), env.open(other)
+	cur := env.open(me)
+	if code, got := env.frame(old, me, phoHigh); code != 404 || got["error"] != "scan session not found" {
+		t.Fatalf("phien cu: %d %v", code, got)
+	}
+	if code, got := env.frame(cur, me, phoHigh); code != 200 || got["streak"] != 1.0 {
+		t.Fatalf("phien moi: %d %v", code, got)
+	}
+	if code, got := env.frame(others, other, phoHigh); code != 200 || got["streak"] != 1.0 {
+		t.Fatalf("phien nguoi khac: %d %v", code, got)
+	}
+}
+
+// C6-1: kiosk tắt camera giữa 2 lượt nên AI không thấy món bị nhấc ra. scan-start phải xoá trạng thái chốt của máy ở AI,
+// không thì lượt 2 cùng món không bao giờ "vừa chốt" -> không có scan -> hết 8 giây kiosk hiện "Chưa rõ".
+func TestDeviceRescanSameFood(t *testing.T) {
+	env, devices := newSessionEnv(t)
+	env.s.now = time.Now // scan lưu created_at theo giờ thật
+	owner := uuid.New()
+	created, err := devices.Create(owner, &device.CreateRequest{Name: "Kiosk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev := created.DeviceID
+	env.r.POST("/devices/frames", env.s.h.UploadFrame)
+	jpeg := append([]byte{0xFF, 0xD8, 0xFF}, bytes.Repeat([]byte{0}, 32)...)
+	var ids []any
+	for luot := 1; luot <= 2; luot++ {
+		time.Sleep(5 * time.Millisecond) // scan lượt trước nằm hẳn trước lúc bấm "Quét" lượt này
+		if code, got := env.do("POST", "/devices/scan-start", uuid.Nil, dev, nil, ""); code != 200 || got["timeout_s"] != 8.0 {
+			t.Fatalf("luot %d scan-start: %d %v", luot, code, got)
+		}
+		var got map[string]any
+		for i := 0; i < 5; i++ {
+			_, got = env.do("POST", "/devices/frames", owner, dev, bytes.NewBuffer(jpeg), "image/jpeg")
+		}
+		_, latest := env.do("GET", "/devices/me/latest", uuid.Nil, dev, nil, "")
+		sc, _ := latest["scan"].(map[string]any)
+		if got["scan_id"] == nil || latest["status"] != "confirmed" || sc == nil || sc["scan_id"] != got["scan_id"] {
+			t.Fatalf("luot %d: khung thu 5 %v, me/latest %v", luot, got, latest)
+		}
+		ids = append(ids, got["scan_id"])
+	}
+	if ids[0] == ids[1] {
+		t.Fatalf("luot 2 khong tao scan moi: %v", ids)
 	}
 }
 

@@ -20,7 +20,6 @@ A. Còn lệch — HOP-DONG-API-DAY-DU.md
 | 1  | 3.3 | Seed tạo sẵn qr_token cho mọi quán; server khởi động thì sinh mã cho quán chưa có | Không sinh lúc khởi động. Mã sinh khi gọi GET (hoặc POST) /admin/stores/:id/qr-token; web admin in QR (N6, #40) gọi route này | NHỎ (N6 đã gỡ phần demo) | Sửa HĐ theo code |
 | 2  | 3.5 | PATCH /posts/:post_id, body chỉ {caption}, "" = xoá chú thích, KHÔNG sửa ảnh | PUT /posts/:post_id (PR #19), body như POST /posts: image_urls bắt buộc 1–10 + caption; thay cả ảnh | NHỎ (app-v2 đã gọi PUT) | Sửa HĐ theo code |
 | 3  | 3.1 | AI không trả lời -> 503 "AI service unavailable" | 502, cùng câu. Mọi route gọi AI: POST /scans, /devices/scans, /devices/frames, /scan-sessions/:id/frames (nay có thêm hạn chờ AI_TIMEOUT_*) | NHỎ (app so khớp câu, không so mã) | Sửa HĐ thành 502 |
-| 4  | 3.1 | Mỗi người 1 phiên quét: mở phiên mới thì phiên cũ bị huỷ | Phiên cũ không bị huỷ, tự hết sau 30 giây | NHỎ | Ghi lại vào HĐ |
 | 5  | 3.1 | fps = SCAN_FPS, timeout_s = SCAN_TIMEOUT_S từ cấu hình | Hằng số: fps 2, timeout 8 giây, phiên sống 30 giây. Chỉ confirm_frames đọc .env (CONFIRM_FRAMES) | NHỎ | Giữ |
 | 6  | 3.2 | Thiếu toạ độ -> 400 "location required" | Lỗi đọc dữ liệu chung: "Key: 'Latitude' Error:Field validation for 'Latitude' failed on the 'required' tag" (N5 bỏ tên struct Go) | NHỎ | Sửa HĐ (bỏ câu này) |
 | 7  | 3.2 | Thứ tự kiểm: quán có không -> thiếu trường -> mã -> khoảng cách | dữ liệu -> thiếu qr_token / scan_id -> quán có không -> mã -> khoảng cách | NHỎ | Sửa HĐ |
@@ -43,6 +42,7 @@ B. Đã gỡ trên main (bản 18/11 còn ghi)
 | 17 | 3 câu lỗi mới "unsupported language", "invalid allergen code", "translation name required" | N2 (#33) |
 | —  | Module user trả nguyên câu lỗi Go khi 500 | N5: nay "internal server error" |
 | —  | POST /devices/frames lưu lỗi trả chi tiết lỗi | N5: nay "internal server error" trong trường error |
+| 4  | Mở phiên quét điện thoại mới không huỷ phiên cũ | C6-1: POST /scan-sessions huỷ phiên cũ của cùng người, khung gửi vào phiên cũ trả 404 "scan session not found" |
 
 
 C. Mới trên main, HĐ chưa ghi (ghi để HĐ cập nhật)

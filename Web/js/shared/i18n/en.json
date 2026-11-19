@@ -1,5 +1,8 @@
 {
   "_generated": "FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py",
+  "error_too_many_requests": "Too many attempts. Please try again in a few minutes.",
+  "error_malformed_request": "The request data is invalid.",
+  "error_translation_unavailable": "Translation isn't available right now. Please try again later.",
   "allergen_peanut": "Peanuts",
   "allergen_shellfish": "Shellfish",
   "allergen_fish": "Fish",

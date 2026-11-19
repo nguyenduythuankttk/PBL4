@@ -9,6 +9,9 @@
                               "top": [khung này], "result": [trung bình các khung đã chốt, chỉ khi just_confirmed]}
                              confirming = đang gom khung (ESP gửi nhanh hơn). Go lưu scan với "result" đúng 1 lần,
                              lúc just_confirmed, không đoán lại.
+  POST /frames/<device_id>/reset   xoá trạng thái chốt của camera đó, trả {"status": "reset"}. Go gọi lúc máy quét
+                             bấm "Quét" (POST /devices/scan-start): kiosk tắt camera giữa 2 lượt nên không thấy
+                             món bị nhấc ra; không xoá thì quét lại cùng món không bao giờ just_confirmed.
 label = mã món (labels_map.to_dish_code), phải khớp cột foods.label trong database.
 
 Chạy:
@@ -34,6 +37,7 @@ from labels_map import to_dish_code
 TOPK = 5
 MAX_BODY = 6 << 20  # backend giới hạn ảnh 5 MB, chừa thêm cho header multipart
 FRAMES = "/frames/"
+RESET = "/reset"
 prep = clf = None  # model, nạp trong main()
 # ponytail: trạng thái chốt từng camera nằm trong RAM; khởi động lại server.py thì camera đếm lại từ đầu
 deciders: dict[str, DecisionMaker] = {}
@@ -92,6 +96,10 @@ class Handler(BaseHTTPRequestHandler):
         device = self.path[len(FRAMES):] if self.path.startswith(FRAMES) else ""
         if self.path != "/predict" and not device:
             return self._json(404, {"error": "not found"})
+        if device.endswith(RESET):  # Go gọi lúc máy quét bấm "Quét": lượt mới đếm khung từ 0
+            with deciders_lock:
+                deciders.pop(device[:-len(RESET)], None)
+            return self._json(200, {"status": "reset"})
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size <= MAX_BODY:
             return self._json(400 if size == 0 else 413, {"error": "image required (max 5MB)"})

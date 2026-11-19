@@ -71,6 +71,15 @@ class StoreRepository(private val http: HttpClient, private val auth: AuthReposi
         return (0 until items.length()).map { parseStore(items.getJSONObject(it)) }
     }
 
+    /**
+     * Quán quanh 1 điểm, gần trước (GET /stores/nearby không có food_id, cần đăng nhập, server #45): mọi quán cách
+     * không quá [radiusM] mét, tối đa [limit] quán. Mỗi phần tử có đủ field như GET /stores/:id.
+     */
+    suspend fun nearby(latitude: Double, longitude: Double, radiusM: Int = 5000, limit: Int = PAGE_SIZE): List<Store> {
+        val arr = auth.authed("GET", "/stores/nearby?latitude=$latitude&longitude=$longitude&radius_m=$radiusM&limit=$limit") as JSONArray
+        return (0 until arr.length()).map { parseStore(arr.getJSONObject(it)) }
+    }
+
     suspend fun get(id: Long): Store = parseStore(http.call("GET", "/stores/$id") as JSONObject)
 
     /** Tìm quán theo tên / địa chỉ (GET /stores?q=). */
