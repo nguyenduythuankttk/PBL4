@@ -13,6 +13,6 @@
     <!-- Đang tìm quán có món này (mở từ nút "Tìm quán" ở Trang 6) -->
     <string name="stores_for_food">%1$sがあるお店</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_store_rating">%1$s sao</string>
+    <string name="cd_store_rating">星%1$s</string>
     <string name="cd_map_stores">お店のマップ</string>
 </resources>

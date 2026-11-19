@@ -28,6 +28,6 @@
     <string name="settings_password_mismatch">新しいパスワードが一致しません。</string>
     <string name="settings_copy">コピー</string>
     <string name="settings_key_copied">キーをコピーしました。</string>
-    <string name="settings_stay">やめる</string>
+    <string name="settings_stay">このまま</string>
     <string name="settings_logout_body">もう一度ログインが必要になります。</string>
 </resources>

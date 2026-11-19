@@ -3,8 +3,8 @@
 <resources>
     <string name="regions_title">Three regions</string>
     <string name="region_north">North</string>
-    <string name="region_central">Trung</string>
-    <string name="region_south">Nam</string>
+    <string name="region_central">Central</string>
+    <string name="region_south">South</string>
     <!-- Tiến độ đã thử trên tổng số món: "12/30" -->
     <string name="regions_progress">%1$d/%2$d</string>
     <!-- Mô tả cho trình đọc màn hình -->

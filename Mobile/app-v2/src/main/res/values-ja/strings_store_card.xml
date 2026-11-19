@@ -3,7 +3,7 @@
 <resources>
     <string name="store_directions">ルート案内</string>
     <!-- Giờ mở cửa: "6h – 22h" -->
-    <string name="store_hours">%1$s – %2$s</string>
+    <string name="store_hours">%1$s〜%2$s</string>
     <string name="store_no_rating">まだ評価がありません</string>
     <!-- Mô tả cho trình đọc màn hình -->
     <string name="cd_favorite_store">お気に入りに追加</string>

@@ -29,7 +29,7 @@ strings.xml	showcase_sample_vi	Bún bò Huế · Đặc sản · ắ ẵ ặ ỗ
 strings.xml	showcase_sample_ja	ブンボーフエ				app		0	translatable="false"
 strings_app.xml	#!	 Chuỗi phần nối API: đăng nhập, trạng thái chung, lỗi. Bản gốc tiếng Việt. 							
 strings_app.xml	login_title	Đăng nhập	Log in	ログイン		app		0	
-strings_app.xml	login_email	Email				app		0	
+strings_app.xml	login_email	Email	Email	メール		app		0	
 strings_app.xml	login_password	Mật khẩu	Password	パスワード		app		0	
 strings_app.xml	login_button	Đăng nhập	Log in	ログイン		app		0	
 strings_app.xml	login_missing	Nhập email và mật khẩu nhé.	Please enter your email and password.	メールアドレスとパスワードを入力してください。		app		0	
@@ -61,7 +61,7 @@ strings_app.xml	error_scan_session	Phiên quét đã hết, hãy quét lại.	Th
 strings_app.xml	error_location_required	Chưa lấy được vị trí của bạn. Bật vị trí rồi thử lại.	Couldn't get your location. Turn on location and try again.	現在地を取得できませんでした。位置情報をオンにして、もう一度お試しください。		app		0	
 strings_app.xml	error_checkin_scan_missing	Chưa có lượt quét để check-in, hãy quét món lại.	No scan to check in with. Please scan the dish again.	チェックインに使うスキャンがありません。もう一度料理をスキャンしてください。		app		0	
 strings_auth.xml	#!	 Chuỗi Trang 13 Màn chào, 14 Đăng nhập, 18 Đăng ký, 19 Xác thực email. Bản gốc tiếng Việt. 							
-strings_auth.xml	login_google	Google				app		0	
+strings_auth.xml	login_google	Google	Google	Google		app	D1: tên riêng	0	
 strings_auth.xml	register_title	Đăng ký	Sign up	新規登録		app		0	
 strings_auth.xml	register_name	Tên	Name	名前		app		0	
 strings_auth.xml	register_button	Đăng ký	Sign up	登録		app		0	
@@ -71,7 +71,7 @@ strings_auth.xml	register_password_short	Mật khẩu cần ít nhất 6 ký t�
 strings_auth.xml	otp_title	Xác thực	Verify	認証		app		0	
 strings_auth.xml	otp_confirm	Xác nhận	Confirm	確認		app		0	
 strings_auth.xml	#	 Đồng hồ chờ gửi lại mã: "0:45" 							
-strings_auth.xml	otp_timer	%1$d:%2$02d				app		0	
+strings_auth.xml	otp_timer	%1$d:%2$02d	%1$d:%2$02d	%1$d:%2$02d		app	D1: đồng hồ, giữ nguyên	0	
 strings_auth.xml	otp_resend	Gửi lại mã	Resend code	コードを再送		app		0	
 strings_auth.xml	otp_need_six	Nhập đủ 6 số nhé.	Please enter all 6 digits.	6桁すべて入力してください。		app		0	
 strings_auth.xml	#	 Mô tả cho trình đọc màn hình 							
@@ -82,7 +82,7 @@ strings_common.xml	common_close	Đóng	Close	閉じる		app		0
 strings_common.xml	#	 Bấm nút của tính năng backend chưa có (Google, đổi mật khẩu…) 							
 strings_common.xml	common_not_supported	Tính năng này chưa có, nhóm đang làm.	This feature isn't available yet. The team is working on it.	この機能はまだ準備中です。		app		0	
 strings_common.xml	common_loading	Đang tải…	Loading…	読み込み中…		app		0	
-strings_common.xml	common_done	Xong				app		0	
+strings_common.xml	common_done	Xong	Done	完了		app		0	
 strings_community.xml	#!	 Chuỗi Trang 12 Cộng đồng. Bản gốc tiếng Việt. 							
 strings_community.xml	community_title	Cộng đồng	Community	コミュニティ		app		0	
 strings_community.xml	community_empty	Chưa có bài nào	No posts yet	まだ投稿がありません		app		0	
@@ -127,7 +127,7 @@ strings_home.xml	home_cart	Xe đẩy	Food cart	屋台		app		0
 strings_home.xml	home_store_card	Thẻ quán	Store card	お店カード		app		0	
 strings_home.xml	home_camera	Nhận diện món	Recognize a dish	料理を認識		app		0	
 strings_home.xml	#	 Điểm đánh giá 1 chữ số thập phân, dấu thập phân theo ngôn ngữ máy (vi: 4,9) 							
-strings_home.xml	rating_value	%1$.1f				app		0	
+strings_home.xml	rating_value	%1$.1f	%1$.1f	%1$.1f		app	D1: số, giữ nguyên	0	
 strings_home.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_home.xml	cd_search	Tìm món, tìm quán	Search dishes or stores	料理やお店を検索		app		0	
 strings_home.xml	cd_sheet_expand	Mở bảng xe đẩy và thẻ quán	Open the cart and store card panel	屋台とお店カードのパネルを開く		app		0	
@@ -150,8 +150,8 @@ strings_more.xml	forgot_back_login	Quay lại đăng nhập	Back to log in	ロ�
 strings_more.xml	phone_scan_title	Quét món	Scan a dish	料理をスキャン		app		0	
 strings_more.xml	phone_scan_left#one		%1$d second left			app		0	
 strings_more.xml	phone_scan_left#other	Còn %1$d giây	%1$d seconds left	残り%1$d秒		app		0	
-strings_more.xml	phone_scan_seconds#one					app		0	
-strings_more.xml	phone_scan_seconds#other	%1$d s				app		0	
+strings_more.xml	phone_scan_seconds#one		%1$d s			app	D1: EN số ít	0	
+strings_more.xml	phone_scan_seconds#other	%1$d s	%1$d s	%1$d秒		app		0	
 strings_more.xml	phone_scan_hold	Giữ máy yên trên món ăn	Hold the phone still over the dish	料理の上でスマホを動かさないでください		app		0	
 strings_more.xml	phone_scan_stop	Dừng	Stop	停止		app		0	
 strings_more.xml	phone_scan_again	Quét lại	Scan again	もう一度スキャン		app		0	
@@ -159,23 +159,23 @@ strings_more.xml	phone_scan_camera	Camera điện thoại	Phone camera	スマホ
 strings_more.xml	phone_scan_denied	Cần quyền camera để quét món bằng điện thoại. Bật quyền camera cho SAN trong Cài đặt.	Camera access is needed to scan dishes with your phone. Turn on camera access for SAN in Settings.	スマホで料理をスキャンするにはカメラの許可が必要です。設定でSANのカメラを許可してください。		app		0	
 strings_more.xml	phone_scan_open_settings	Mở Cài đặt	Open Settings	設定を開く		app		0	
 strings_more.xml	checkin_ask_one	Có phải bạn đang ở	Are you at	今いるお店は		app	dòng trên, tên quán ở dòng dưới; JA đảo thành "今いるお店は / <tên>?"	0	
-strings_more.xml	checkin_ask_store	%1$s?				app		0	
+strings_more.xml	checkin_ask_store	%1$s?	%1$s?	%1$sですか？		app		0	
 strings_more.xml	checkin_ask_many	Bạn đang ở quán nào?	Which store are you at?	どのお店にいますか？		app		0	
 strings_more.xml	checkin_yes	Đúng rồi	Yes	はい		app		0	
 strings_more.xml	checkin_no	Không phải	No	いいえ		app		0	
 strings_more.xml	checkin_none	Không phải quán nào	None of these	どれでもない		app		0	
 strings_more.xml	checkin_confirm	Xác nhận	Confirm	確定		app		0	
 strings_more.xml	checkin_distance	cách %1$d m	%1$d m away	%1$d m先		app		0	
-strings_more.xml	checkin_store_row	%1$s · %2$d m				app		0	
+strings_more.xml	checkin_store_row	%1$s · %2$d m	%1$s · %2$d m	%1$s · %2$d m		app		0	
 strings_more.xml	checkin_already	Bạn đã check-in quán này từ trước	You already checked in here before	このお店には以前チェックイン済みです		app		0	
 strings_more.xml	checkin_done	Đã check-in %1$s	Checked in at %1$s	%1$sにチェックインしました		app		0	
 strings_more.xml	checkin_visited	ĐÃ ĐẾN	VISITED	訪問済み		app	dấu mộc "ĐÃ ĐẾN" — EN dài hơn, cần xem trên máy	0	
-strings_more.xml	checkin_title	Check-in				app		0	
+strings_more.xml	checkin_title	Check-in	Check-in	チェックイン		app		0	
 strings_more.xml	too_far_title	Bạn đang ở xa quán	You're far from the store	お店から離れています		app		0	
 strings_more.xml	too_far_body	Hãy đến gần quán (trong 100 m) rồi quét lại mã QR.	Get closer to the store (within 100 m), then scan the QR code again.	お店に近づいて（100 m以内）、もう一度QRコードをスキャンしてください。		app		0	
 strings_more.xml	too_far_later	Để sau	Later	あとで		app		0	
-strings_more.xml	distance_m	%1$d m				app		0	
-strings_more.xml	distance_km	%1$s km				app		0	
+strings_more.xml	distance_m	%1$d m	%1$d m	%1$d m		app		0	
+strings_more.xml	distance_km	%1$s km	%1$s km	%1$s km		app		0	
 strings_more.xml	location_title	Cho SAN biết bạn đang ở đâu?	Let SAN know where you are?	現在地をSANに教えますか？		app		0	
 strings_more.xml	location_body	Để check-in quán và tô vệt hành trình trên bản đồ. SAN chỉ dùng vị trí khi bạn quét.	Used to check in at stores and draw your trail on the map. SAN only uses your location when you scan.	お店へのチェックインと、マップに足あとを描くために使います。位置情報はスキャンするときだけ使います。		app		0	
 strings_more.xml	location_allow	Cho phép	Allow	許可する		app		0	
@@ -186,7 +186,7 @@ strings_more.xml	profile_phone_invalid	Số điện thoại chưa hợp lệ, v�
 strings_more.xml	profile_phone_cannot_clear	Chưa xoá được số điện thoại, nhập số mới hoặc giữ số cũ.	The phone number can't be removed yet. Enter a new number or keep the old one.	電話番号はまだ削除できません。新しい番号を入力するか、今の番号のままにしてください。		app		0	
 strings_more.xml	post_deleted	Đã xoá bài.	Post deleted.	投稿を削除しました。		app		0	
 strings_more.xml	comment_deleted	Đã xoá bình luận.	Comment deleted.	コメントを削除しました。		app		0	
-strings_more.xml	post_edit	Sửa bài				app		0	
+strings_more.xml	post_edit	Sửa bài	Edit post	投稿を編集		app		0	
 strings_more.xml	#	 A4 menu ⋯ bài / bình luận của mình (mockup bump-man-g-2, Q5 17/11) 							
 strings_more.xml	common_edit	Sửa	Edit	編集		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
 strings_more.xml	common_delete	Xoá	Delete	削除		app	A4 menu ⋯. Claude chat duyệt EN 18/11. JA chờ người dùng duyệt.	0	
@@ -213,7 +213,7 @@ strings_profile.xml	profile_reposts_empty	Chưa đăng lại bài nào.	No repos
 strings_profile.xml	profile_postcards_empty	Check-in ở quán để nhận bưu thiếp.	Check in at stores to collect postcards.	お店でチェックインしてポストカードを集めよう。		app		0	
 strings_profile.xml	profile_scan_unknown	Chưa rõ món	Unknown dish	料理不明		app		0	
 strings_profile.xml	#	 Phần trăm trong vòng nhỏ: "87%" 							
-strings_profile.xml	profile_percent	%1$d%%				app		0	
+strings_profile.xml	profile_percent	%1$d%%	%1$d%%	%1$d%%		app		0	
 strings_profile.xml	time_just_now	Vừa xong	Just now	たった今		app		0	
 strings_profile.xml	time_minutes#one		%1$d min			app		0	
 strings_profile.xml	time_minutes#other	%1$d phút	%1$d min	%1$d分		app		0	
@@ -231,7 +231,7 @@ strings_profile.xml	cd_stat_posts#one		%1$d post			app		0
 strings_profile.xml	cd_stat_posts#other	%1$d bài đã đăng	%1$d posts	投稿 %1$d件		app		0	
 strings_profile.xml	#	 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) 							
 strings_profile.xml	profile_edit_title	Sửa hồ sơ	Edit profile	プロフィール編集		app		0	
-strings_profile.xml	profile_phone_hint	0901 234 567				app		0	
+strings_profile.xml	profile_phone_hint	0901 234 567	0901 234 567	0901 234 567		app	D1: số VN mẫu, giữ nguyên	0	
 strings_profile.xml	profile_delete	Xoá tài khoản	Delete account	アカウントを削除		app		0	
 strings_profile.xml	profile_delete_title	Xoá tài khoản?	Delete account?	アカウントを削除しますか？		app		0	
 strings_profile.xml	profile_delete_body	Bạn sẽ bị đăng xuất và không thể dùng lại tài khoản này.	You'll be logged out and can't use this account again.	ログアウトされ、このアカウントは二度と使えなくなります。		app		0	
@@ -241,10 +241,10 @@ strings_profile.xml	cd_change_avatar	Đổi ảnh đại diện	Change profile p
 strings_regions.xml	#!	 Chuỗi Trang 10 Ba miền. Bản gốc tiếng Việt. 							
 strings_regions.xml	regions_title	Ba miền	Three regions	3つの地方		app		0	
 strings_regions.xml	region_north	Bắc	North	北部		app		0	
-strings_regions.xml	region_central	Trung				app		0	
-strings_regions.xml	region_south	Nam				app		0	
+strings_regions.xml	region_central	Trung	Central	中部		app	D1: cùng kiểu region_north North / 北部	0	
+strings_regions.xml	region_south	Nam	South	南部		app		0	
 strings_regions.xml	#	 Tiến độ đã thử trên tổng số món: "12/30" 							
-strings_regions.xml	regions_progress	%1$d/%2$d				app		0	
+strings_regions.xml	regions_progress	%1$d/%2$d	%1$d/%2$d	%1$d/%2$d		app		0	
 strings_regions.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_regions.xml	cd_regions_progress#one		Tried %1$d of %2$d dish			app		0	
 strings_regions.xml	cd_regions_progress#other	Đã thử %1$d trên %2$d món	Tried %1$d of %2$d dishes	%2$d品中%1$d品を試した		app	số nhiều chọn theo %2$d (tổng số món)	0	
@@ -254,10 +254,10 @@ strings_result.xml	#!	 Chuỗi Trang 5 Kết quả nhận diện. Bản gốc ti
 strings_result.xml	result_title	Kết quả	Result	結果		app		0	
 strings_result.xml	result_details	Chi tiết	Details	詳細		app		0	
 strings_result.xml	#	 %1$d = số phần trăm, vd 87 -> "87%" 							
-strings_result.xml	percent_value	%1$d%%				app		0	
+strings_result.xml	percent_value	%1$d%%	%1$d%%	%1$d%%		app		0	
 strings_result.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_result.xml	cd_confidence	Độ tin cậy %1$d%%	Confidence %1$d%%	信頼度 %1$d%%		app		0	
-strings_result.xml	cd_candidate	%1$s, %2$d%%				app		0	
+strings_result.xml	cd_candidate	%1$s, %2$d%%	%1$s, %2$d%%	%1$s、%2$d%%		app	D1: đọc cho người khiếm thị	0	
 strings_result.xml	cd_recognized	Đã nhận diện được món	Dish recognized	料理を認識しました		app		0	
 strings_result.xml	cd_show_stores	Xem quán có món này	See stores with this dish	この料理があるお店を見る		app		0	
 strings_result.xml	#	 4a báo sai món (spec 1.19, mockup bump-man-g-1) 							
@@ -270,7 +270,7 @@ strings_result.xml	wrong_dish_thanks	Cảm ơn bạn đã báo!	Thanks for letti
 strings_scan.xml	#!	 Chuỗi Trang 4 Nhận diện. Bản gốc tiếng Việt. 							
 strings_scan.xml	scan_title	Nhận diện	Recognize	認識		app		0	
 strings_scan.xml	#	 Nhãn trên ảnh: %1$s = tên món, %2$d = phần trăm, vd "Bún bò Huế 87%" 							
-strings_scan.xml	scan_label	%1$s %2$d%%				app		0	
+strings_scan.xml	scan_label	%1$s %2$d%%	%1$s %2$d%%	%1$s %2$d%%		app		0	
 strings_scan.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_scan.xml	cd_camera_view	Hình từ camera	Camera view	カメラの映像		app		0	
 strings_scan.xml	cd_confirmed_frames#one		Locked %1$d/%2$d frame			app		0	
@@ -293,9 +293,9 @@ strings_search.xml	search_filter_foods	Hiện món	Show dishes	料理を表示		
 strings_search.xml	search_filter_stores	Hiện quán	Show stores	お店を表示		app		0	
 strings_search.xml	cd_scan_qr	Quét mã QR	Scan QR code	QRコードをスキャン		app		0	
 strings_search.xml	search_try	Thử:	Try:	例:		app		0	
-strings_search.xml	search_try_1	Phở				app	GIỮ tiếng Việt: chip này gõ vào ô tìm, server tìm theo tên tiếng Việt	0	
-strings_search.xml	search_try_2	Bún bò Huế				app	GIỮ tiếng Việt (như trên)	0	
-strings_search.xml	search_try_3	Bánh xèo				app	GIỮ tiếng Việt (như trên)	0	
+strings_search.xml	search_try_1	Phở	Phở	Phở		app	GIỮ tiếng Việt: chip này gõ vào ô tìm, server tìm theo tên tiếng Việt | D1: GIỮ tiếng Việt (server tìm theo tên VI)	0	
+strings_search.xml	search_try_2	Bún bò Huế	Bún bò Huế	Bún bò Huế		app	GIỮ tiếng Việt (như trên) | D1: GIỮ tiếng Việt	0	
+strings_search.xml	search_try_3	Bánh xèo	Bánh xèo	Bánh xèo		app	GIỮ tiếng Việt (như trên) | D1: GIỮ tiếng Việt	0	
 strings_search.xml	search_recent	Gần đây	Recent	最近		app		0	
 strings_search.xml	search_recent_clear	Xoá	Clear	消去		app		0	
 strings_settings.xml	#!	 Chuỗi Trang 15 Cài đặt. Bản gốc tiếng Việt. 							
@@ -326,12 +326,12 @@ strings_settings.xml	settings_password_repeat	Nhập lại mật khẩu mới	Re
 strings_settings.xml	settings_password_mismatch	Mật khẩu mới không khớp.	New passwords don't match.	新しいパスワードが一致しません。		app		0	
 strings_settings.xml	settings_copy	Sao chép	Copy	コピー		app		0	
 strings_settings.xml	settings_key_copied	Đã chép khóa.	Key copied.	キーをコピーしました。		app		0	
-strings_settings.xml	settings_stay	Ở lại	Stay	やめる		app	nút "Ở lại" trong hộp Đăng xuất? = không đăng xuất	0	
+strings_settings.xml	settings_stay	Ở lại	Stay	このまま		app	nút "Ở lại" trong hộp Đăng xuất? = không đăng xuất | D1: JA cũ やめる dễ hiểu thành 'thoát' — chờ người dùng chọn	0	
 strings_settings.xml	settings_logout_body	Bạn sẽ cần đăng nhập lại.	You'll need to log in again.	もう一度ログインが必要になります。		app		0	
 strings_store_card.xml	#!	 Chuỗi Trang 9 Thẻ quán. Bản gốc tiếng Việt. 							
 strings_store_card.xml	store_directions	Chỉ đường	Directions	ルート案内		app		0	
 strings_store_card.xml	#	 Giờ mở cửa: "6h – 22h" 							
-strings_store_card.xml	store_hours	%1$s – %2$s				app		0	
+strings_store_card.xml	store_hours	%1$s – %2$s	%1$s – %2$s	%1$s〜%2$s		app		0	
 strings_store_card.xml	store_no_rating	Chưa có đánh giá	No ratings yet	まだ評価がありません		app		0	
 strings_store_card.xml	#	 Mô tả cho trình đọc màn hình 							
 strings_store_card.xml	cd_favorite_store	Yêu thích quán	Add store to favorites	お気に入りに追加		app		0	
@@ -347,14 +347,14 @@ strings_stores.xml	stores_filter_nearest	Gần nhất	Nearest	近い順		app		0
 strings_stores.xml	stores_filter_rating	Đánh giá cao	Top rated	高評価		app		0	
 strings_stores.xml	stores_filter_open	Đang mở cửa	Open now	営業中		app		0	
 strings_stores.xml	#	 Khoảng cách: dưới 1 km làm tròn 10 m; từ 1 km thì 1 chữ số thập phân 							
-strings_stores.xml	stores_distance_m	%1$d m				app		0	
-strings_stores.xml	stores_distance_km	%1$.1f km				app		0	
+strings_stores.xml	stores_distance_m	%1$d m	%1$d m	%1$d m		app		0	
+strings_stores.xml	stores_distance_km	%1$.1f km	%1$.1f km	%1$.1f km		app		0	
 strings_stores.xml	stores_closed	Đóng cửa	Closed	営業時間外		app		0	
 strings_stores.xml	stores_empty	Chưa có quán nào	No stores yet	お店はまだありません		app		0	
 strings_stores.xml	#	 Đang tìm quán có món này (mở từ nút "Tìm quán" ở Trang 6) 							
 strings_stores.xml	stores_for_food	Quán có %1$s	Stores with %1$s	%1$sがあるお店		app		0	
 strings_stores.xml	#	 Mô tả cho trình đọc màn hình 							
-strings_stores.xml	cd_store_rating	%1$s sao				app		0	
+strings_stores.xml	cd_store_rating	%1$s sao	%1$s stars	星%1$s		app	D1: đọc cho người khiếm thị	0	
 strings_stores.xml	cd_map_stores	Bản đồ các quán	Map of stores	お店のマップ		app		0	
 strings_unknown.xml	#!	 Chuỗi Trang 7 Chưa rõ món. Bản gốc tiếng Việt. Nhãn mẹo và nút tối đa 2 từ (spec 1.6). 							
 strings_unknown.xml	unknown_title	Chưa rõ	Not sure	不明		app		0	
@@ -376,14 +376,15 @@ strings_allergens.xml	allergen_gluten	Lúa mì (gluten)	Wheat (gluten)	小麦	24
 strings_allergens.xml	allergen_soy	Đậu nành	Soy	大豆	24	app,web,kiosk		0	
 strings_allergens.xml	allergen_sesame	Mè	Sesame	ごま	24	app,web,kiosk		0	
 strings_allergens.xml	allergen_fish_sauce	Nước mắm	Fish sauce	ヌクマム（魚醤）	24	app,web,kiosk		0	
-	kiosk_scan_button	QUÉT MÓN			12	kiosk	nút lớn màn Chờ	0	
-	kiosk_place_dish	Đặt món vào giữa khay			32	kiosk	màn Đang quét	0	
-	kiosk_cancel	Huỷ			10	kiosk	nút màn Đang quét	0	
-	kiosk_scan_next	Quét tiếp			12	kiosk	nút màn Kết quả	0	
-	kiosk_confidence	Độ tin cậy %d%%			20	kiosk	dưới tên món, %d = phần trăm	0	
-	kiosk_unknown_title	Chưa rõ món			20	kiosk	màn Chưa rõ	0	
-	kiosk_unknown_body	Đặt lại món giữa khay rồi quét lại			36	kiosk	màn Chưa rõ, tối đa 2 dòng	0	
-	kiosk_rescan	Quét lại			12	kiosk	nút màn Chưa rõ	0	
-	kiosk_offline	Mất kết nối server			28	kiosk	màn Mất kết nối	0	
-	kiosk_error_code	Mã lỗi: %s			28	kiosk	chữ nhỏ màn Mất kết nối	0	
-	kiosk_setup	Nối WiFi %s để cài đặt			36	kiosk	màn Cài đặt, %s = PBL4-CAM-xxxx	0	
+	kiosk_scan_button	QUÉT\nMÓN	SCAN	スキャン	12	kiosk	nút lớn màn Chờ | D1: VI theo chuoi.h (2 dòng, nút 100×130)	0	
+	kiosk_place_dish	Đặt món vào giữa khay	Place the dish on the tray	料理を中央に置いてください	32	kiosk	màn Đang quét	0	
+	kiosk_cancel	Hủy	Cancel	キャンセル	10	kiosk	nút màn Đang quét | D1: VI theo chuoi.h (Hủy)	0	
+	kiosk_scan_next	Quét tiếp	Scan next	次の料理へ	12	kiosk	nút màn Kết quả | D1: JA 5 chữ như 再スキャン (vừa nút 160 px); kiểm ảnh	0	
+	kiosk_confidence	Độ tin cậy %d%%	Confidence %d%%	信頼度 %d%%	20	kiosk	dưới tên món, %d = phần trăm | D1: màn đã duyệt chưa dùng	0	
+	kiosk_unknown_title	Chưa nhận\nra món	Dish not\nrecognized	料理が\nわかりません	20	kiosk	màn Chưa rõ | D1: VI theo chuoi.h; JA rút cho vừa max 20	0	
+	kiosk_unknown_body	Đặt món giữa khay,\nđủ sáng	Center the dish,\nadd more light	料理を中央に置き\n明るくしてください	36	kiosk	màn Chưa rõ, tối đa 2 dòng | D1: gộp chuoi.h + ui.tsv cũ	0	
+	kiosk_rescan	Thử lại	Try again	もう一度	12	kiosk	nút màn Chưa rõ | D1: VI theo chuoi.h; JA thay 再試行	0	
+	kiosk_offline	Mất kết nối\nmáy chủ	Can't reach\nthe server	サーバーに\n接続できません	28	kiosk	màn Mất kết nối | D1: VI theo chuoi.h (máy chủ)	0	
+	kiosk_error_code	Mã lỗi: %s	Error code: %s	エラーコード：%s	28	kiosk	chữ nhỏ màn Mất kết nối | D1: màn đã duyệt chưa dùng	0	
+	kiosk_setup	Nối WiFi %s để cài đặt	Join Wi-Fi %s to set up	Wi-Fi %s に接続して設定	36	kiosk	màn Cài đặt, %s = PBL4-CAM-xxxx | D1: chưa dùng: không làm trang cài đặt (19/11)	0	
+	kiosk_retrying	Đang thử lại…	Retrying…	再接続中…	20	kiosk	màn Mất kết nối, dưới tiêu đề (chuoi.h S_DANG_THU_LAI)	0	

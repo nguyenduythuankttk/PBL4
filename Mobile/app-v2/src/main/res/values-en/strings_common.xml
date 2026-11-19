@@ -6,5 +6,5 @@
     <!-- Bấm nút của tính năng backend chưa có (Google, đổi mật khẩu…) -->
     <string name="common_not_supported">This feature isn\'t available yet. The team is working on it.</string>
     <string name="common_loading">Loading…</string>
-    <string name="common_done">Xong</string>
+    <string name="common_done">Done</string>
 </resources>

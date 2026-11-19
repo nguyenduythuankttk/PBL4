@@ -56,7 +56,7 @@
     <string name="profile_phone_cannot_clear">The phone number can\'t be removed yet. Enter a new number or keep the old one.</string>
     <string name="post_deleted">Post deleted.</string>
     <string name="comment_deleted">Comment deleted.</string>
-    <string name="post_edit">Sửa bài</string>
+    <string name="post_edit">Edit post</string>
     <!-- A4 menu ⋯ bài / bình luận của mình (mockup bump-man-g-2, Q5 17/11) -->
     <string name="common_edit">Edit</string>
     <string name="common_delete">Delete</string>

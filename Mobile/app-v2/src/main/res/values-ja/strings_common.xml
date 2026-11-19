@@ -6,5 +6,5 @@
     <!-- Bấm nút của tính năng backend chưa có (Google, đổi mật khẩu…) -->
     <string name="common_not_supported">この機能はまだ準備中です。</string>
     <string name="common_loading">読み込み中…</string>
-    <string name="common_done">Xong</string>
+    <string name="common_done">完了</string>
 </resources>

@@ -18,7 +18,7 @@
         <item quantity="other">残り%1$d秒</item>
     </plurals>
     <plurals name="phone_scan_seconds">
-        <item quantity="other">%1$d s</item>
+        <item quantity="other">%1$d秒</item>
     </plurals>
     <string name="phone_scan_hold">料理の上でスマホを動かさないでください</string>
     <string name="phone_scan_stop">停止</string>
@@ -27,7 +27,7 @@
     <string name="phone_scan_denied">スマホで料理をスキャンするにはカメラの許可が必要です。設定でSANのカメラを許可してください。</string>
     <string name="phone_scan_open_settings">設定を開く</string>
     <string name="checkin_ask_one">今いるお店は</string>
-    <string name="checkin_ask_store">%1$s?</string>
+    <string name="checkin_ask_store">%1$sですか？</string>
     <string name="checkin_ask_many">どのお店にいますか？</string>
     <string name="checkin_yes">はい</string>
     <string name="checkin_no">いいえ</string>
@@ -38,7 +38,7 @@
     <string name="checkin_already">このお店には以前チェックイン済みです</string>
     <string name="checkin_done">%1$sにチェックインしました</string>
     <string name="checkin_visited">訪問済み</string>
-    <string name="checkin_title">Check-in</string>
+    <string name="checkin_title">チェックイン</string>
     <string name="too_far_title">お店から離れています</string>
     <string name="too_far_body">お店に近づいて（100 m以内）、もう一度QRコードをスキャンしてください。</string>
     <string name="too_far_later">あとで</string>
@@ -54,7 +54,7 @@
     <string name="profile_phone_cannot_clear">電話番号はまだ削除できません。新しい番号を入力するか、今の番号のままにしてください。</string>
     <string name="post_deleted">投稿を削除しました。</string>
     <string name="comment_deleted">コメントを削除しました。</string>
-    <string name="post_edit">Sửa bài</string>
+    <string name="post_edit">投稿を編集</string>
     <!-- A4 menu ⋯ bài / bình luận của mình (mockup bump-man-g-2, Q5 17/11) -->
     <string name="common_edit">編集</string>
     <string name="common_delete">削除</string>
