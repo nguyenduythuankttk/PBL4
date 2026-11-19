@@ -44,6 +44,7 @@ import com.pbl4.food.v2.data.AppLanguage
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
 import com.pbl4.food.v2.ui.detail.FoodDetailUiState
 import com.pbl4.food.v2.ui.detail.allergenNames
+import com.pbl4.food.v2.ui.detail.vegetarianName
 import com.pbl4.food.v2.ui.home.HomeScreen
 import com.pbl4.food.v2.ui.home.PreviewHome
 import com.pbl4.food.v2.ui.result.ResultScreen
@@ -332,6 +333,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
                 // dị ứng là mã, app dịch theo ngôn ngữ đang xem; rỗng -> dải "Chưa có thông tin dị ứng"
                 allergens = remember(food.allergens, lang) { allergenNames(context, food.allergens, lang.code) },
                 isSaved = state.isSaved,
+                vegetarian = remember(food.vegetarian, lang) { vegetarianName(context, food.vegetarian, lang.code) },
                 requestedLang = lang,
                 stickerKey = food.label ?: food.nameVi ?: food.name,
             ),

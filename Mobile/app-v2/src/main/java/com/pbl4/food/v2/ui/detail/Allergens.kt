@@ -30,7 +30,27 @@ fun allergenRes(code: String): Int? = when (code) {
  */
 fun allergenNames(context: Context, codes: List<String>, lang: String): List<String> {
     if (codes.isEmpty()) return emptyList()
-    val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(lang)) }
-    val res = context.createConfigurationContext(config).resources
+    val res = resourcesFor(context, lang)
     return codes.map { code -> allergenRes(code)?.let(res::getString) ?: code }
 }
+
+/**
+ * Trường `vegetarian` của món (HOP-DONG-DA-NGON-NGU mục 2: "yes" | "no" | "depends", Q8 18/11) -> chuỗi `detail_veg_*`.
+ * null / mã lạ -> null: Trang 6 không hiện dòng chay (không đoán, khác dị ứng vì không có rủi ro sức khoẻ khi thiếu).
+ */
+@StringRes
+fun vegetarianRes(code: String?): Int? = when (code) {
+    "yes" -> R.string.detail_veg_yes
+    "no" -> R.string.detail_veg_no
+    "depends" -> R.string.detail_veg_depends
+    else -> null
+}
+
+/** Chữ chay / không chay theo ngôn ngữ NỘI DUNG [lang] đang xem ở Trang 6, như [allergenNames]. */
+fun vegetarianName(context: Context, code: String?, lang: String): String? =
+    vegetarianRes(code)?.let { resourcesFor(context, lang).getString(it) }
+
+private fun resourcesFor(context: Context, lang: String) =
+    context.createConfigurationContext(
+        Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(lang)) },
+    ).resources

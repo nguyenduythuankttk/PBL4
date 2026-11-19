@@ -5,6 +5,7 @@ import com.pbl4.food.v2.ui.components.ContentLang
 import com.pbl4.food.v2.ui.components.foodKeyOf
 import com.pbl4.food.v2.ui.components.foodStickerRes
 import com.pbl4.food.v2.ui.detail.allergenRes
+import com.pbl4.food.v2.ui.detail.vegetarianRes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -63,6 +64,15 @@ class I18nAppTest {
         assertNull(allergenRes("durian")) // mã lạ: Trang 6 hiện nguyên mã
         listOf("peanut", "shellfish", "fish", "egg", "milk", "gluten", "soy", "sesame", "fish_sauce")
             .forEach { assertTrue(it, allergenRes(it) != null) }
+    }
+
+    @Test
+    fun vegetarianCodesMapToStrings() {
+        assertEquals(R.string.detail_veg_yes, vegetarianRes("yes"))
+        assertEquals(R.string.detail_veg_no, vegetarianRes("no"))
+        assertEquals(R.string.detail_veg_depends, vegetarianRes("depends"))
+        assertNull(vegetarianRes(null)) // server chưa có thông tin chay: Trang 6 không hiện dòng chay
+        assertNull(vegetarianRes("vegan")) // mã lạ cũng không hiện
     }
 
     @Test

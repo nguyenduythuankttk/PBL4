@@ -78,6 +78,8 @@ data class FoodDetailUiState(
     /** Tên chất gây dị ứng đã theo ngôn ngữ. Rỗng = chưa có thông tin: dải vẫn hiện "Chưa có thông tin dị ứng" (spec 1.15). */
     val allergens: List<String>,
     val isSaved: Boolean,
+    /** Chữ chay / không chay đã theo ngôn ngữ (Q8). null = server chưa có thông tin: không hiện dòng này. */
+    val vegetarian: String? = null,
     /** Ngôn ngữ người dùng chọn. Khác [lang] (ngôn ngữ API trả về) = món chưa có bản dịch, API trả tiếng Việt. */
     val requestedLang: ContentLang = lang,
     val stickerKey: String = name,
@@ -187,6 +189,8 @@ fun FoodDetailScreen(
                             description()
                         }
                         if (state.ingredients.isNotEmpty()) Ingredients(state.ingredients, gap)
+                        // Q8: 1 dòng chữ, kiểu chữ có sẵn (chưa có mockup riêng cho chay), ngay trên dải dị ứng
+                        state.vegetarian?.let { Text(it, style = BumpTheme.typography.heading, color = c.moss, modifier = gap) }
                         // Không ẩn dải khi chưa có thông tin dị ứng (spec 1.15): dải hiện "Chưa có thông tin dị ứng"
                         AllergyBanner(state.allergens, gap)
                         BumpButton(
@@ -308,6 +312,7 @@ internal val PreviewDetailVi = FoodDetailUiState(
     ingredients = listOf("bún", "thịt bò", "sả", "ớt", "mắm ruốc"),
     allergens = listOf("mắm ruốc", "hải sản"),
     isSaved = false,
+    vegetarian = "Không chay",
 )
 
 // TODO(dịch): bản EN / JA của nội dung món là dữ liệu giả để xem bố cục; nội dung thật do admin nhập.
