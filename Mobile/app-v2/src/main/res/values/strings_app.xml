@@ -36,4 +36,5 @@
     <string name="error_checkin_scan_missing">Chưa có lượt quét để check-in, hãy quét món lại.</string>
     <string name="error_too_many_requests">Bạn thao tác quá nhanh, thử lại sau ít phút.</string>
     <string name="error_malformed_request">Dữ liệu gửi lên bị lỗi.</string>
+    <string name="error_translation_unavailable">Chưa dịch được lúc này, thử lại sau.</string>
 </resources>

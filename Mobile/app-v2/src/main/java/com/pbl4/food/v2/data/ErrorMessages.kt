@@ -37,6 +37,10 @@ object ErrorMessages {
         "location required" to R.string.error_location_required,
         "qr_token required" to R.string.error_qr_invalid,
         "scan_id required" to R.string.error_checkin_scan_missing,
+        // N5 (giới hạn, lỗi đọc dữ liệu) + C6-3 (dịch máy bài / bình luận / đánh giá)
+        "too many requests" to R.string.error_too_many_requests,
+        "malformed request" to R.string.error_malformed_request,
+        "translation unavailable" to R.string.error_translation_unavailable,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */
