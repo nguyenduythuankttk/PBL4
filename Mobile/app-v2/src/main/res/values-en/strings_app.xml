@@ -33,4 +33,6 @@
     <string name="error_scan_session">The scan session has ended. Please scan again.</string>
     <string name="error_location_required">Couldn\'t get your location. Turn on location and try again.</string>
     <string name="error_checkin_scan_missing">No scan to check in with. Please scan the dish again.</string>
+    <string name="error_too_many_requests">Too many attempts. Please try again in a few minutes.</string>
+    <string name="error_malformed_request">The request data is invalid.</string>
 </resources>

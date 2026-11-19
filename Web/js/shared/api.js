@@ -70,8 +70,8 @@ const KNOWN_ERRORS = {
   'invalid allergen code': 'Mã dị ứng không hợp lệ.',
   'translation name required': 'Bản dịch phải có tên món.',
   'food has no image': 'Món mới chưa có ảnh: hãy thêm ảnh ở trang chi tiết món.',
-  'too many requests': 'Bạn thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.',
-  'malformed request': 'Dữ liệu gửi lên sai định dạng.',
+  'too many requests': 'Bạn thao tác quá nhanh, thử lại sau ít phút.', // = ui.tsv error_too_many_requests
+  'malformed request': 'Dữ liệu gửi lên bị lỗi.', // = ui.tsv error_malformed_request
   // N9 thống kê
   'from must not be after to': 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
   'only jpeg, png, webp are allowed': 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
