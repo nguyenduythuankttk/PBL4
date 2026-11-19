@@ -1,38 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 11 Hồ sơ và thời gian tương đối, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. Giữ nguyên %1$d, %%. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="profile_title">Hồ sơ</string>
-    <string name="profile_tab_posts">Bài đã đăng</string>
-    <string name="profile_tab_book">Sách khám phá</string>
-    <string name="profile_tab_scans">Lịch sử quét</string>
-    <string name="profile_tab_footprints">Dấu chân</string>
-    <string name="profile_tab_saved">Đã lưu</string>
-    <string name="profile_tab_reposts">Đăng lại</string>
-    <string name="profile_posts_empty">Chưa đăng bài nào.</string>
-    <string name="profile_scans_empty">Chưa quét món nào.</string>
-    <string name="profile_saved_empty">Chưa lưu món hay quán nào.</string>
-    <string name="profile_footprints_empty">Check-in ở quán, dấu chân sẽ hiện ở đây.</string>
-    <string name="profile_reposts_empty">Chưa đăng lại bài nào.</string>
-    <string name="profile_postcards_empty">Check-in ở quán để nhận bưu thiếp.</string>
-    <string name="profile_scan_unknown">Chưa rõ món</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_tab_posts">Posts</string>
+    <string name="profile_tab_book">Discovery book</string>
+    <string name="profile_tab_scans">Scan history</string>
+    <string name="profile_tab_footprints">Footprints</string>
+    <string name="profile_tab_saved">Saved</string>
+    <string name="profile_tab_reposts">Reposts</string>
+    <string name="profile_posts_empty">No posts yet.</string>
+    <string name="profile_scans_empty">No dishes scanned yet.</string>
+    <string name="profile_saved_empty">No saved dishes or stores yet.</string>
+    <string name="profile_footprints_empty">Check in at stores and your footprints will show up here.</string>
+    <string name="profile_reposts_empty">No reposts yet.</string>
+    <string name="profile_postcards_empty">Check in at stores to collect postcards.</string>
+    <string name="profile_scan_unknown">Unknown dish</string>
     <!-- Phần trăm trong vòng nhỏ: "87%" -->
     <string name="profile_percent">%1$d%%</string>
-    <string name="time_just_now">Vừa xong</string>
-    <string name="time_minutes">%1$d phút</string>
-    <string name="time_hours">%1$d giờ</string>
-    <string name="time_yesterday">Hôm qua</string>
-    <string name="time_days">%1$d ngày</string>
+    <string name="time_just_now">Just now</string>
+    <plurals name="time_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="time_hours">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <string name="time_yesterday">Yesterday</string>
+    <plurals name="time_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_stat_tried">Đã thử %1$d món</string>
-    <string name="cd_stat_stores">%1$d quán yêu thích</string>
-    <string name="cd_stat_posts">%1$d bài đã đăng</string>
+    <plurals name="cd_stat_tried">
+        <item quantity="one">Tried %1$d dish</item>
+        <item quantity="other">Tried %1$d dishes</item>
+    </plurals>
+    <plurals name="cd_stat_stores">
+        <item quantity="one">%1$d favorite store</item>
+        <item quantity="other">%1$d favorite stores</item>
+    </plurals>
+    <plurals name="cd_stat_posts">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
+    </plurals>
     <!-- 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) -->
-    <string name="profile_edit_title">Sửa hồ sơ</string>
+    <string name="profile_edit_title">Edit profile</string>
     <string name="profile_phone_hint">0901 234 567</string>
-    <string name="profile_delete">Xoá tài khoản</string>
-    <string name="profile_delete_title">Xoá tài khoản?</string>
-    <string name="profile_delete_body">Bạn sẽ bị đăng xuất và không thể dùng lại tài khoản này.</string>
-    <string name="profile_delete_confirm">Xoá</string>
-    <string name="account_deleted">Đã xoá tài khoản.</string>
-    <string name="cd_change_avatar">Đổi ảnh đại diện</string>
+    <string name="profile_delete">Delete account</string>
+    <string name="profile_delete_title">Delete account?</string>
+    <string name="profile_delete_body">You\'ll be logged out and can\'t use this account again.</string>
+    <string name="profile_delete_confirm">Delete</string>
+    <string name="account_deleted">Account deleted.</string>
+    <string name="cd_change_avatar">Change profile photo</string>
 </resources>

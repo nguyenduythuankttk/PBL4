@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <!-- Tiếng Việt: bản gốc, chính xác nhất. values-en / values-ja là bản dịch.
      Thêm chuỗi mới: thêm đủ ở cả 3 file (bản EN/JA tạm giống VI, ghi TODO(dịch)). -->
 <resources>

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Home, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). Giữ nguyên %1$.1f. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="home_title">Bản đồ</string>
-    <string name="home_cart">Xe đẩy</string>
-    <string name="home_store_card">Thẻ quán</string>
-    <string name="home_camera">Nhận diện món</string>
+    <string name="home_title">マップ</string>
+    <string name="home_cart">屋台</string>
+    <string name="home_store_card">お店カード</string>
+    <string name="home_camera">料理を認識</string>
+    <!-- Điểm đánh giá 1 chữ số thập phân, dấu thập phân theo ngôn ngữ máy (vi: 4,9) -->
     <string name="rating_value">%1$.1f</string>
-    <string name="cd_search">Tìm món, tìm quán</string>
-    <string name="cd_sheet_expand">Mở bảng xe đẩy và thẻ quán</string>
-    <string name="cd_sheet_collapse">Thu bảng xe đẩy và thẻ quán</string>
-    <string name="cd_my_location">Vị trí của tôi</string>
-    <string name="cd_map_placeholder">Bản đồ quán quanh đây</string>
+    <!-- Mô tả cho trình đọc màn hình -->
+    <string name="cd_search">料理やお店を検索</string>
+    <string name="cd_sheet_expand">屋台とお店カードのパネルを開く</string>
+    <string name="cd_sheet_collapse">屋台とお店カードのパネルを閉じる</string>
+    <string name="cd_my_location">現在地</string>
+    <string name="cd_map_placeholder">近くのお店のマップ</string>
 </resources>

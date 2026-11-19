@@ -1,31 +1,31 @@
 label	region	vegetarian	allergens	do_chac	ghi_chu
-banh_beo	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_bot_loc	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_can	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_canh	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_chung	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_cuon	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_duc	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_gio	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_khot	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_mi	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_pia	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_tet	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_trang_nuong	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-banh_xeo	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-bun_bo_hue	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-bun_dau_mam_tom	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-bun_mam	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-bun_rieu	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-bun_thit_nuong	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-ca_kho_to	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-canh_chua	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-cao_lau	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-chao_long	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-com_tam	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-goi_cuon	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-hu_tieu	nam				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-mi_quang	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-nem_chua	trung				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-pho	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
-xoi_xeo	bac				miền lấy từ app (FoodRegions.kt); chay, dị ứng chờ Claude chat
+banh_beo	trung	no	shellfish;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+banh_bot_loc	trung	no	shellfish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+banh_can	trung	depends	egg;shellfish;fish;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — depends: bản chỉ có trứng; nước chấm vẫn có cá. Mực ghi vào shellfish (bảng mã không có nhóm thân mềm)
+banh_canh	trung	no	fish;shellfish;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — nước mắm: nước dùng thường nêm, mô tả VI không ghi
+banh_chung	bac	no	fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — fish_sauce: nhiều nhà ướp thịt bằng nước mắm (thận trọng). Gạo nếp không có gluten
+banh_cuon	bac	no	fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+banh_duc	bac	depends	peanut;soy;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — depends: bánh đúc lạc chấm tương là món chay; bánh đúc nóng có thịt + nước mắm
+banh_gio	bac	no	egg;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — fish_sauce: nhân thịt thường nêm nước mắm
+banh_khot	nam	no	shellfish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — nước cốt dừa: bột thường pha, mô tả VI không ghi
+banh_mi	nam	no	gluten;egg;milk;soy;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — egg/milk: mayonnaise, bơ; soy: xì dầu / Maggi rưới thêm; tuỳ quán
+banh_pia	nam	depends	gluten;egg	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — depends: có loại bánh pía chay (dầu thực vật, không trứng muối); loại thường có mỡ heo
+banh_tet	nam	no	fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — fish_sauce: có nơi ướp mỡ / thịt bằng nước mắm (thận trọng); bánh tét chay có nhưng không phổ biến ở quán
+banh_trang_nuong	trung	depends	egg;shellfish;milk	thấp	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — Nhân rất tuỳ quán (mayonnaise, tương ớt, pate…). depends: bỏ tôm khô, xúc xích
+banh_xeo	trung	no	shellfish;peanut;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — peanut: nước lèo đậu phộng (miền Trung)
+bun_bo_hue	trung	no	shellfish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — mắm ruốc, chả cua → shellfish
+bun_dau_mam_tom	bac	no	shellfish;soy;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+bun_mam	nam	no	fish;shellfish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+bun_rieu	bac	no	shellfish;soy;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+bun_thit_nuong	nam	no	peanut;egg;shellfish;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — egg, shellfish: nhân chả giò thường có trứng, tôm (thận trọng)
+ca_kho_to	nam	no	fish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+canh_chua	nam	no	fish;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — Có bản canh chua tôm → shellfish nếu quán dùng tôm
+cao_lau	trung	no	soy;fish_sauce	thấp	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — soy: xá xíu, nước sốt có xì dầu; một số quán thêm bánh giòn bằng bột mì (gluten) — chưa kiểm chứng
+chao_long	bac	no	gluten;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — gluten: quẩy
+com_tam	nam	no	egg;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+goi_cuon	nam	depends	shellfish;peanut;soy;gluten;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — soy, gluten: tương đen (hoisin) thường có đậu nành + bột mì. depends: gỏi cuốn chay (đậu hũ) phổ biến
+hu_tieu	nam	no	shellfish;egg;soy;fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — soy: sốt hủ tiếu khô thường có xì dầu / dầu hào
+mi_quang	trung	no	peanut;sesame;shellfish;egg;fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11
+nem_chua	trung	no	fish_sauce	vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — Thịt KHÔNG nấu chín (lên men sống) — đề xuất thêm vào mô tả VI để du khách biết. fish_sauce: nhiều nơi ướp nước mắm
+pho	bac	no	fish_sauce	cao	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — Tương đen (hoisin) trên bàn có soy + gluten, không tính vào món
+xoi_xeo	bac	depends		vừa	miền lấy từ app (FoodRegions.kt); chay + dị ứng: Claude chat 19/11 — depends: bỏ mỡ gà, hành phi chiên dầu thực vật. Không có mã dị ứng thường gặp

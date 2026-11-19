@@ -26,7 +26,20 @@ data class CheckinRequest(
 /** [firstTime] = lần đầu check-in quán này (201) -> app chạy khoảnh khắc đóng dấu; false (200) -> không tô thêm vệt. */
 data class CheckinResult(val checkinId: Long, val storeId: Long, val firstTime: Boolean, val createdAt: String)
 
-data class CheckinItem(val storeId: Long, val storeName: String, val latitude: Double, val longitude: Double, val method: String, val createdAt: String)
+/**
+ * 1 quán đã check-in (GET /checkins). [scanId], [foodLabel]: lượt quét và mã món của check-in bằng quét, null khi check-in
+ * bằng QR hoặc server chưa trả (đã nhờ máy B thêm 17/11 cho bưu thiếp Trang 11; chưa có thì app ghép tạm, xem checkinFoodLabel).
+ */
+data class CheckinItem(
+    val storeId: Long,
+    val storeName: String,
+    val latitude: Double,
+    val longitude: Double,
+    val method: String,
+    val createdAt: String,
+    val scanId: Long? = null,
+    val foodLabel: String? = null,
+)
 
 data class NearbyStoreHit(val storeId: Long, val name: String, val distanceM: Int)
 
@@ -42,6 +55,8 @@ internal fun parseCheckinResult(o: JSONObject) = CheckinResult(o.getLong("checki
 
 internal fun parseCheckinItem(o: JSONObject) = CheckinItem(
     o.getLong("store_id"), o.optString("store_name"), o.optDouble("latitude"), o.optDouble("longitude"), o.optString("method"), o.optString("created_at"),
+    scanId = if (o.isNull("scan_id")) null else o.optLong("scan_id").takeIf { it > 0 }, // isNull cũng đúng khi thiếu trường
+    foodLabel = if (o.isNull("food_label")) null else o.optString("food_label").takeIf { it.isNotBlank() },
 )
 
 internal fun parseNearbyHit(o: JSONObject) = NearbyStoreHit(o.getLong("store_id"), o.optString("name"), o.optInt("distance_m"))

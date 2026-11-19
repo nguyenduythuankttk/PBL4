@@ -36,8 +36,15 @@ class ScanRepository(private val auth: AuthRepository) {
 }
 
 /** Món ăn: GET /foods/:id công khai, không cần đăng nhập. */
-class FoodRepository(private val http: HttpClient) {
-    suspend fun get(id: Long): Food = parseFood(http.call("GET", "/foods/$id") as JSONObject)
+class FoodRepository(private val http: HttpClient, private val fakeI18n: Boolean = false) {
+    /**
+     * [lang] = ngôn ngữ NỘI DUNG chọn ở hàng VI / EN / JA của Trang 6 (`?lang=` thắng header, HOP-DONG-DA-NGON-NGU 4.1);
+     * null = theo ngôn ngữ app (header Accept-Language). [fakeI18n] (-PfakeApi=true): đè bản dịch giả [FakeFoodI18n].
+     */
+    suspend fun get(id: Long, lang: String? = null): Food {
+        val food = parseFood(http.call("GET", "/foods/$id" + (lang?.let { "?lang=$it" } ?: "")) as JSONObject)
+        return if (fakeI18n) FakeFoodI18n.apply(food, lang ?: AppLanguage.requestCode()) else food
+    }
 }
 
 /** Camera của tài khoản (chủ + đã tham gia qua QR). */

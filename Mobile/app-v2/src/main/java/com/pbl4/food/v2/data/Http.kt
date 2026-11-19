@@ -28,6 +28,7 @@ class HttpClient(private val baseUrl: String) {
                 conn.connectTimeout = 8_000
                 conn.readTimeout = 15_000
                 conn.setRequestProperty("Accept", "application/json")
+                conn.setRequestProperty("Accept-Language", AppLanguage.requestCode()) // món, kết quả quét theo ngôn ngữ app (A7)
                 if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
                 if (body != null) {
                     conn.doOutput = true

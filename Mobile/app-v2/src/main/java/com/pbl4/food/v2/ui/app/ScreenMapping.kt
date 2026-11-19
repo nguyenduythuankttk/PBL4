@@ -1,26 +1,37 @@
 package com.pbl4.food.v2.ui.app
 
+import com.pbl4.food.v2.data.CheckinItem
+import com.pbl4.food.v2.data.CheckinMethod
 import com.pbl4.food.v2.data.FoodBrief
 import com.pbl4.food.v2.data.FoodRegion
 import com.pbl4.food.v2.data.FoodRegions
 import com.pbl4.food.v2.data.Post
 import com.pbl4.food.v2.data.Scan
+import com.pbl4.food.v2.data.parseServerTime
 import com.pbl4.food.v2.ui.community.FeedPost
 import com.pbl4.food.v2.ui.profile.BookDish
+import com.pbl4.food.v2.ui.profile.Footprint
+import com.pbl4.food.v2.ui.profile.Postcard
 import com.pbl4.food.v2.ui.profile.ScanItem
 import com.pbl4.food.v2.ui.regions.RegionDish
 import com.pbl4.food.v2.ui.regions.RegionsUiState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Mã món "đã thử", mới nhất trước: món hạng 1 của các scan recognized (người dùng chốt 13/11).
+ * Thêm 18/11 (Q10): lượt quét người dùng đã XÁC NHẬN món (POST /scans/:id/confirm, "Báo sai món" / chọn món ở Trang 7)
+ * cũng tính, và món xác nhận thắng món AI đoán: người dùng đã khẳng định mình ăn món đó.
  * HẠN CHẾ (ghi báo cáo): tính MỌI scan tài khoản xem được, kể cả lượt quét của khách khác ở camera kiosk mình sở hữu.
  * Scan chỉ có food_id nên cần [foods] để đổi sang mã món. [scans] phải xếp mới nhất trước (như GET /scans).
  */
 fun triedLabelsNewestFirst(scans: List<Scan>, foods: List<FoodBrief>): List<String> {
     val labelOf = foods.associate { it.id to it.label }
     return scans.asSequence()
-        .filter { it.recognized }
-        .mapNotNull { s -> s.results.firstOrNull()?.foodId?.let { labelOf[it] } }
+        .mapNotNull { s -> s.confirmedFoodId ?: s.results.firstOrNull()?.foodId?.takeIf { s.recognized } }
+        .mapNotNull { labelOf[it] }
         .distinct()
         .toList()
 }
@@ -53,6 +64,54 @@ fun buildBook(foods: List<FoodBrief>, triedNewestFirst: List<String>): List<Book
         .sortedByDescending { it in tried }
         .map { l -> BookDish(l, byLabel[l]?.name ?: fallbackName(l), byLabel[l]?.id, l in tried) }
 }
+
+/** Check-in bằng quét cách lượt quét tối đa bao lâu thì ghép được với lượt quét đó (ghép tạm A5, khi server chưa trả món). */
+const val CHECKIN_SCAN_WINDOW_MS = 10 * 60_000L
+
+/**
+ * Mã món dán trong tem bưu thiếp của 1 lần check-in (Q1 17/11). Check-in bằng QR -> null (tem hiện tranh quán).
+ * Check-in bằng quét, theo thứ tự:
+ * 1. server trả `food_label` -> dùng luôn;
+ * 2. server trả `scan_id` -> món của lượt quét đó trong [scans];
+ * 3. server chưa trả 2 trường trên (17/11) -> ghép tạm: lượt quét có món, gần nhất TRƯỚC giờ check-in, cách không quá
+ *    [CHECKIN_SCAN_WINDOW_MS]. App chỉ check-in bằng quét ngay sau khi quét xong (PhoneScanViewModel.answer) nên ghép được;
+ *    lượt quét cũ hơn 300 lượt gần nhất (giới hạn GET /scans của app) thì mất sticker.
+ * Món của lượt quét: món người dùng đã xác nhận, không có thì món hạng 1 (cùng món app dùng để tìm quán gần).
+ */
+fun checkinFoodLabel(item: CheckinItem, scans: List<Scan>, foods: List<FoodBrief>): String? {
+    if (item.method != CheckinMethod.Scan.api) return null
+    item.foodLabel?.let { return it }
+    val labelOf = foods.associate { it.id to it.label }
+    fun Scan.label(): String? = (confirmedFoodId ?: results.firstOrNull()?.foodId)?.let { labelOf[it] }
+    item.scanId?.let { id -> return scans.firstOrNull { it.id == id }?.label() }
+    val at = parseServerTime(item.createdAt) ?: return null
+    return scans
+        .filter { (it.recognized || it.confirmedFoodId != null) && it.createdAtMillis != null }
+        .filter { at - it.createdAtMillis!! in 0..CHECKIN_SCAN_WINDOW_MS }
+        .maxByOrNull { it.createdAtMillis!! }
+        ?.label()
+}
+
+/** Ngày theo giờ máy, chữ số Latin ("17/11/2026"); giờ server sai định dạng -> "". */
+private fun dayText(createdAt: String, pattern: String, zone: TimeZone): String =
+    parseServerTime(createdAt)?.let { SimpleDateFormat(pattern, Locale.US).apply { timeZone = zone }.format(Date(it)) }.orEmpty()
+
+/** GET /checkins xếp cũ trước; Trang 11 cần mới trước. */
+private fun List<CheckinItem>.newestFirst(): List<CheckinItem> =
+    reversed().sortedByDescending { parseServerTime(it.createdAt) ?: Long.MIN_VALUE }
+
+/**
+ * Bưu thiếp Trang 11 tab Sách khám phá (Q1 17/11): 1 tấm / quán đã check-in, mới nhất trước; chữ viết tay = tên quán +
+ * ngày đến "17/11/2026"; tem = sticker món ([checkinFoodLabel]) hoặc tranh quán khi check-in bằng QR.
+ */
+fun buildPostcards(checkins: List<CheckinItem>, scans: List<Scan>, foods: List<FoodBrief>, zone: TimeZone = TimeZone.getDefault()): List<Postcard> =
+    checkins.newestFirst().map { c ->
+        Postcard(c.storeName, dayText(c.createdAt, "dd/MM/yyyy", zone), checkinFoodLabel(c, scans, foods), c.storeId.toInt())
+    }
+
+/** Trang 11 tab Dấu chân: 1 mốc / quán đã check-in (server chỉ giữ lần đầu), mới nhất trên cùng, ngày "17/11". */
+fun buildFootprints(checkins: List<CheckinItem>, zone: TimeZone = TimeZone.getDefault()): List<Footprint> =
+    checkins.newestFirst().map { c -> Footprint(c.storeId, c.storeName, dayText(c.createdAt, "dd/MM", zone), c.storeId.toInt()) }
 
 fun Scan.toItem(): ScanItem {
     val top = results.firstOrNull()

@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 16 Tìm kiếm, Trang 17 Quét mã, bản tạm giống tiếng Việt. Cần dịch sang tiếng Anh. -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="search_title">Tìm kiếm</string>
-    <string name="search_group_foods">MÓN</string>
-    <string name="search_group_stores">QUÁN</string>
-    <string name="search_none">Không tìm thấy món hay quán</string>
-    <string name="qr_title">Quét mã</string>
-    <string name="qr_scan">Quét</string>
-    <string name="qr_unknown">Mã này không phải của SAN.</string>
-    <string name="qr_scanner_missing">Máy chưa có trình quét của Google Play, thử cập nhật Google Play Services.</string>
+    <string name="search_title">Search</string>
+    <string name="search_group_foods">DISHES</string>
+    <string name="search_group_stores">STORES</string>
+    <string name="search_none">No dishes or stores found</string>
+    <string name="qr_title">Scan code</string>
+    <string name="qr_scan">Scan</string>
+    <string name="qr_unknown">This code isn\'t from SAN.</string>
+    <string name="qr_scanner_missing">This phone doesn\'t have the Google Play scanner. Try updating Google Play services.</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="search_filter_foods">Hiện món</string>
-    <string name="search_filter_stores">Hiện quán</string>
-    <string name="cd_scan_qr">Quét mã QR</string>
-    <string name="search_try">Thử:</string>
+    <string name="search_filter_foods">Show dishes</string>
+    <string name="search_filter_stores">Show stores</string>
+    <string name="cd_scan_qr">Scan QR code</string>
+    <string name="search_try">Try:</string>
     <string name="search_try_1">Phở</string>
     <string name="search_try_2">Bún bò Huế</string>
     <string name="search_try_3">Bánh xèo</string>
-    <string name="search_recent">Gần đây</string>
-    <string name="search_recent_clear">Xoá</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_recent_clear">Clear</string>
 </resources>

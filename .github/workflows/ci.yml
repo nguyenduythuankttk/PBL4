@@ -80,6 +80,21 @@ jobs:
       - run: python scripts/test_i18n_draft.py
       - run: python scripts/i18n_build.py --check
 
+  api-docs:
+    name: Tài liệu API (openapi.yaml khớp route server)
+    runs-on: ubuntu-latest
+    # chỉ cảnh báo tới khi N8 merge, sau đó bỏ dòng này để bật chặn
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # đỏ khi: route trong Server/routes/ chưa có trong docs/openapi.yaml (hoặc ngược lại), YAML hỏng, $ref sai.
+      # Thêm route thì thêm vào docs/openapi.yaml; xem danh sách route code đọc được: python scripts/kiem_openapi.py --list
+      - run: pip install pyyaml
+      - run: python scripts/kiem_openapi.py
+
   ai:
     name: AI service (test không cần model)
     runs-on: ubuntu-latest

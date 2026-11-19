@@ -90,6 +90,27 @@ func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error
 	return out.Predictions, nil
 }
 
+// ResetFrames xoá trạng thái chốt của camera deviceID ở AI: POST {baseURL}/frames/{deviceID}/reset.
+// Gọi lúc máy quét bấm "Quét": kiosk tắt camera giữa 2 lượt nên AI không thấy món bị nhấc ra,
+// không xoá thì quét lại cùng món không bao giờ just_confirmed (C6-1).
+func (c *Client) ResetFrames(ctx context.Context, deviceID uint) error {
+	ctx, cancel := context.WithTimeout(ctx, c.FrameTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/frames/%d/reset", c.baseURL, deviceID), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("aiclient: reset status %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Frame gửi 1 khung JPEG của camera deviceID sang AI: POST {baseURL}/frames/{deviceID}, body là ảnh thô.
 // AI giữ logic chốt nhiều khung riêng cho từng camera (AI/ai-service/decision.py); Go không đoán lại.
 func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameResult, error) {

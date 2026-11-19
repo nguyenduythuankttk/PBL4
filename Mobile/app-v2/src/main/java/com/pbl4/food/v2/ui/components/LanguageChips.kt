@@ -27,7 +27,12 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 enum class ContentLang(val code: String, val shortLabel: Int, val fullName: Int) {
     VI("vi", R.string.lang_short_vi, R.string.lang_vi),
     EN("en", R.string.lang_short_en, R.string.lang_en),
-    JA("ja", R.string.lang_short_ja, R.string.lang_ja),
+    JA("ja", R.string.lang_short_ja, R.string.lang_ja);
+
+    companion object {
+        /** Mã server trả ("en"...) -> ngôn ngữ; mã lạ / null (server cũ) = tiếng Việt, giống luật lùi của server. */
+        fun of(code: String?): ContentLang = entries.firstOrNull { it.code == code } ?: VI
+    }
 }
 
 /**

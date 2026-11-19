@@ -2,420 +2,1562 @@
   {
     "label": "banh_beo",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh bèo",
         "description": "Bánh bột gạo hấp trong chén nhỏ, rắc tôm chấy, tóp mỡ và mỡ hành, chan nước mắm ngọt. Món ăn chơi quen thuộc của Huế và miền Trung.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "tôm chấy",
+          "tóp mỡ",
+          "mỡ hành",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Mini steamed rice cakes",
+        "description": "Rice batter steamed in tiny saucers, topped with shrimp floss, crispy pork cracklings and scallion oil, served with sweet fish sauce. A favorite snack of Huế and central Vietnam.",
+        "ingredients": [
+          "rice flour",
+          "shrimp floss",
+          "pork cracklings",
+          "scallion oil",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインベオ",
+        "description": "米粉の生地を小皿で蒸し、エビのそぼろ、豚の脂かす、ネギ油をのせ、甘めのヌクマムをかけて食べます。フエや中部の定番の軽食です。",
+        "ingredients": [
+          "米粉",
+          "エビのそぼろ",
+          "豚の脂かす",
+          "ネギ油",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_bot_loc",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh bột lọc",
         "description": "Bánh bột năng dẻo trong, nhân tôm thịt rim, gói lá chuối hoặc để trần, ăn kèm nước mắm ớt. Đặc sản Huế.",
-        "ingredients": [],
+        "ingredients": [
+          "bột năng",
+          "tôm",
+          "thịt heo",
+          "lá chuối",
+          "nước mắm",
+          "ớt"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Tapioca shrimp dumplings",
+        "description": "Chewy, translucent tapioca dumplings filled with braised shrimp and pork, wrapped in banana leaf or served bare with chili fish sauce. A Huế specialty.",
+        "ingredients": [
+          "tapioca starch",
+          "shrimp",
+          "pork",
+          "banana leaf",
+          "fish sauce",
+          "chili"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインボットロック",
+        "description": "もちもちで透き通ったタピオカ粉の皮に、甘辛く煮たエビと豚肉を包んだ料理。バナナの葉で包むものと包まないものがあり、唐辛子入りのヌクマムで食べます。フエの名物です。",
+        "ingredients": [
+          "タピオカ粉",
+          "エビ",
+          "豚肉",
+          "バナナの葉",
+          "ヌクマム",
+          "唐辛子"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_can",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "depends",
+    "allergens": [
+      "egg",
+      "shellfish",
+      "fish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh căn",
         "description": "Bánh bột gạo đổ khuôn đất nung, nhân trứng cút, tôm hoặc mực; chấm nước mắm hay mắm nêm với xoài xanh. Đặc sản Phan Rang, Nha Trang.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "trứng cút",
+          "tôm",
+          "mực",
+          "nước mắm",
+          "mắm nêm",
+          "xoài xanh"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Mini rice pancakes",
+        "description": "Small rice-flour cakes baked in clay molds with quail egg, shrimp or squid, dipped in fish sauce or fermented anchovy sauce with green mango. A specialty of Phan Rang and Nha Trang.",
+        "ingredients": [
+          "rice flour",
+          "quail egg",
+          "shrimp",
+          "squid",
+          "fish sauce",
+          "fermented anchovy sauce",
+          "green mango"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインカン",
+        "description": "米粉の生地を素焼きの型で焼き、ウズラの卵、エビやイカをのせた小ぶりのパンケーキ風の料理。ヌクマムやアンチョビの発酵だれに青マンゴーを添えて食べます。ファンラン、ニャチャンの名物です。",
+        "ingredients": [
+          "米粉",
+          "ウズラの卵",
+          "エビ",
+          "イカ",
+          "ヌクマム",
+          "アンチョビの発酵だれ",
+          "青マンゴー"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_canh",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish",
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh canh",
         "description": "Sợi bánh canh to, dai từ bột gạo và bột năng, nước dùng sệt với chả cá, cua hoặc giò heo.",
-        "ingredients": [],
+        "ingredients": [
+          "sợi bánh canh",
+          "chả cá",
+          "cua",
+          "giò heo",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Thick noodle soup",
+        "description": "Thick, chewy noodles made from rice and tapioca flour in a slightly thick broth with fish cake, crab or pork hock.",
+        "ingredients": [
+          "thick rice-tapioca noodles",
+          "fish cake",
+          "crab",
+          "pork hock",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインカイン",
+        "description": "米粉とタピオカ粉で作る太くてもちもちした麺を、とろみのあるスープで食べます。具は魚のすり身、カニ、豚足など。",
+        "ingredients": [
+          "米粉とタピオカ粉の太麺",
+          "魚のすり身",
+          "カニ",
+          "豚足",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_chung",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh chưng",
         "description": "Bánh nếp vuông gói lá dong, nhân đậu xanh và thịt ba chỉ, luộc nhiều giờ. Món không thể thiếu ngày Tết của người miền Bắc.",
-        "ingredients": [],
+        "ingredients": [
+          "gạo nếp",
+          "đậu xanh",
+          "thịt ba chỉ",
+          "lá dong",
+          "tiêu"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Square sticky rice cake",
+        "description": "A square sticky rice cake wrapped in dong leaves, filled with mung bean and pork belly and boiled for many hours. An essential Lunar New Year dish in northern Vietnam.",
+        "ingredients": [
+          "glutinous rice",
+          "mung beans",
+          "pork belly",
+          "dong leaves",
+          "black pepper"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインチュン",
+        "description": "もち米を四角くドンの葉で包み、緑豆と豚バラ肉を入れて長時間ゆでたちまき。北部の旧正月（テト）に欠かせない料理です。",
+        "ingredients": [
+          "もち米",
+          "緑豆",
+          "豚バラ肉",
+          "ドンの葉",
+          "こしょう"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_cuon",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh cuốn",
         "description": "Bánh bột gạo tráng mỏng, cuốn nhân thịt băm và mộc nhĩ, rắc hành phi; ăn kèm chả lụa và nước chấm chua ngọt.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "thịt heo băm",
+          "mộc nhĩ",
+          "hành phi",
+          "chả lụa",
+          "nước chấm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Steamed rice rolls",
+        "description": "Thin steamed rice sheets rolled around minced pork and wood ear mushrooms, topped with fried shallots and served with Vietnamese pork sausage and sweet-and-sour dipping sauce.",
+        "ingredients": [
+          "rice flour",
+          "minced pork",
+          "wood ear mushrooms",
+          "fried shallots",
+          "pork sausage",
+          "fish sauce dip"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインクオン",
+        "description": "米粉の薄い蒸し皮で豚ひき肉とキクラゲを巻き、揚げエシャロットをのせた料理。ベトナムハムと甘酸っぱいつけだれを添えます。",
+        "ingredients": [
+          "米粉",
+          "豚ひき肉",
+          "キクラゲ",
+          "揚げエシャロット",
+          "ベトナムハム",
+          "ヌクマムのつけだれ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_duc",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "depends",
+    "allergens": [
+      "peanut",
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh đúc",
         "description": "Bánh từ bột gạo hoặc bột năng nấu đặc: bánh đúc nóng chan nước sốt, rắc thịt băm mộc nhĩ; hay bánh đúc lạc chấm tương.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "bột năng",
+          "thịt heo băm",
+          "mộc nhĩ",
+          "lạc",
+          "tương"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Soft rice flour cake",
+        "description": "A soft cake of cooked rice or tapioca flour: served hot with savory sauce, minced pork and wood ear mushrooms, or as a peanut version dipped in fermented soybean sauce.",
+        "ingredients": [
+          "rice flour",
+          "tapioca starch",
+          "minced pork",
+          "wood ear mushrooms",
+          "peanuts",
+          "fermented soybean sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインドゥック",
+        "description": "米粉やタピオカ粉を煮固めた柔らかい餅。温かいものは豚ひき肉とキクラゲのたれをかけ、落花生入りのものは大豆の発酵だれをつけて食べます。",
+        "ingredients": [
+          "米粉",
+          "タピオカ粉",
+          "豚ひき肉",
+          "キクラゲ",
+          "落花生",
+          "大豆の発酵だれ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_gio",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "egg",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh giò",
         "description": "Bánh bột gạo hình chóp gói lá chuối, nhân thịt băm, mộc nhĩ, có khi thêm trứng cút; ăn nóng với tương ớt.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "thịt heo băm",
+          "mộc nhĩ",
+          "hành khô",
+          "trứng cút",
+          "lá chuối"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Pyramid rice dumpling",
+        "description": "A pyramid-shaped rice flour dumpling wrapped in banana leaf, filled with minced pork, wood ear mushrooms and sometimes quail egg; eaten hot with chili sauce.",
+        "ingredients": [
+          "rice flour",
+          "minced pork",
+          "wood ear mushrooms",
+          "shallots",
+          "quail egg",
+          "banana leaf"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインゾー",
+        "description": "米粉の生地に豚ひき肉、キクラゲ、時にウズラの卵を入れ、バナナの葉で三角すい形に包んで蒸した料理。チリソースで温かいうちに食べます。",
+        "ingredients": [
+          "米粉",
+          "豚ひき肉",
+          "キクラゲ",
+          "エシャロット",
+          "ウズラの卵",
+          "バナナの葉"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_khot",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh khọt",
         "description": "Bánh nhỏ đổ khuôn, giòn rụm màu vàng nghệ, trên mỗi chiếc có con tôm; cuốn rau sống chấm nước mắm chua ngọt. Đặc sản Vũng Tàu.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "nghệ",
+          "nước cốt dừa",
+          "tôm",
+          "rau sống",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Crispy mini pancakes",
+        "description": "Small, crispy turmeric-yellow cakes cooked in a mold, each topped with a shrimp; wrapped in fresh herbs and dipped in sweet-and-sour fish sauce. A specialty of Vũng Tàu.",
+        "ingredients": [
+          "rice flour",
+          "turmeric",
+          "coconut milk",
+          "shrimp",
+          "fresh herbs",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインコット",
+        "description": "ターメリックで黄色く色づけした生地を型で焼いた、カリッと小さな料理。一つずつエビがのり、香草で巻いて甘酸っぱいヌクマムにつけて食べます。ブンタウの名物です。",
+        "ingredients": [
+          "米粉",
+          "ターメリック",
+          "ココナッツミルク",
+          "エビ",
+          "香草",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_mi",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "gluten",
+      "egg",
+      "milk",
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh mì",
         "description": "Ổ bánh mì giòn kẹp pa tê, chả, thịt, đồ chua, dưa leo, ngò và ớt. Món ăn đường phố nổi tiếng nhất của Việt Nam.",
-        "ingredients": [],
+        "ingredients": [
+          "bánh mì",
+          "pa tê",
+          "chả lụa",
+          "thịt",
+          "đồ chua",
+          "dưa leo",
+          "ngò",
+          "ớt"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Vietnamese sandwich",
+        "description": "A crispy baguette filled with pâté, Vietnamese pork sausage, meat, pickled vegetables, cucumber, cilantro and chili. Vietnam's most famous street food.",
+        "ingredients": [
+          "baguette",
+          "pâté",
+          "pork sausage",
+          "meat",
+          "pickled vegetables",
+          "cucumber",
+          "cilantro",
+          "chili"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインミー",
+        "description": "パリッとしたフランスパンに、レバーパテ、ベトナムハム、肉、なます、キュウリ、パクチー、唐辛子をはさんだサンドイッチ。ベトナムで最も有名な屋台料理です。",
+        "ingredients": [
+          "フランスパン",
+          "レバーパテ",
+          "ベトナムハム",
+          "肉",
+          "なます",
+          "キュウリ",
+          "パクチー",
+          "唐辛子"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_pia",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "depends",
+    "allergens": [
+      "gluten",
+      "egg"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh pía",
         "description": "Bánh nhiều lớp vỏ mỏng, nhân đậu xanh, sầu riêng và lòng đỏ trứng muối. Đặc sản Sóc Trăng.",
-        "ingredients": [],
+        "ingredients": [
+          "bột mì",
+          "đậu xanh",
+          "sầu riêng",
+          "trứng muối",
+          "mỡ heo"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Flaky durian pastry",
+        "description": "A flaky multi-layered pastry filled with mung bean, durian and salted egg yolk. A specialty of Sóc Trăng.",
+        "ingredients": [
+          "wheat flour",
+          "mung beans",
+          "durian",
+          "salted egg yolk",
+          "lard"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインピア",
+        "description": "薄い皮が何層にも重なったパイ風の菓子で、緑豆、ドリアン、塩漬け卵の黄身が入っています。ソクチャンの名物です。",
+        "ingredients": [
+          "小麦粉",
+          "緑豆",
+          "ドリアン",
+          "塩漬け卵の黄身",
+          "ラード"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_tet",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh tét",
         "description": "Bánh nếp hình trụ gói lá chuối, nhân đậu xanh và mỡ heo, cắt khoanh khi ăn. Món Tết quen thuộc của miền Trung và miền Nam.",
-        "ingredients": [],
+        "ingredients": [
+          "gạo nếp",
+          "đậu xanh",
+          "mỡ heo",
+          "lá chuối"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Sticky rice log cake",
+        "description": "A cylindrical sticky rice cake wrapped in banana leaves, filled with mung bean and pork fat, sliced into rounds to eat. A Lunar New Year staple in central and southern Vietnam.",
+        "ingredients": [
+          "glutinous rice",
+          "mung beans",
+          "pork fat",
+          "banana leaves"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインテット",
+        "description": "もち米をバナナの葉で円筒形に包み、緑豆と豚の脂身を入れたちまき。輪切りにして食べます。中部・南部の旧正月の定番です。",
+        "ingredients": [
+          "もち米",
+          "緑豆",
+          "豚の脂身",
+          "バナナの葉"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_trang_nuong",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "depends",
+    "allergens": [
+      "egg",
+      "shellfish",
+      "milk"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh tráng nướng",
         "description": "Bánh tráng nướng trên than hồng với trứng, hành lá, tôm khô, xúc xích, phô mai… Món ăn vặt nổi tiếng của Đà Lạt.",
-        "ingredients": [],
+        "ingredients": [
+          "bánh tráng",
+          "trứng",
+          "hành lá",
+          "tôm khô",
+          "xúc xích",
+          "phô mai"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Grilled rice paper",
+        "description": "Rice paper grilled over charcoal with egg, scallions, dried shrimp, sausage, cheese and more. A famous snack from Đà Lạt.",
+        "ingredients": [
+          "rice paper",
+          "egg",
+          "scallions",
+          "dried shrimp",
+          "sausage",
+          "cheese"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインチャンヌオン",
+        "description": "ライスペーパーに卵、青ネギ、干しエビ、ソーセージ、チーズなどをのせて炭火で焼いた料理。ダラットの有名な軽食です。",
+        "ingredients": [
+          "ライスペーパー",
+          "卵",
+          "青ネギ",
+          "干しエビ",
+          "ソーセージ",
+          "チーズ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "banh_xeo",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "peanut",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bánh xèo",
         "description": "Bánh bột gạo pha nghệ đổ chảo giòn, nhân tôm, thịt, giá; cuốn bánh tráng với rau sống, chấm nước mắm hoặc nước lèo đậu phộng.",
-        "ingredients": [],
+        "ingredients": [
+          "bột gạo",
+          "nghệ",
+          "tôm",
+          "thịt heo",
+          "giá",
+          "bánh tráng",
+          "rau sống",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Crispy sizzling pancake",
+        "description": "A crispy turmeric rice-flour pancake filled with shrimp, pork and bean sprouts; rolled in rice paper with fresh herbs and dipped in fish sauce or peanut sauce.",
+        "ingredients": [
+          "rice flour",
+          "turmeric",
+          "shrimp",
+          "pork",
+          "bean sprouts",
+          "rice paper",
+          "fresh herbs",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "バインセオ",
+        "description": "ターメリック入りの米粉の生地をフライパンでパリッと焼き、エビ、豚肉、もやしを包んだ料理。ライスペーパーと香草で巻き、ヌクマムやピーナッツだれにつけて食べます。",
+        "ingredients": [
+          "米粉",
+          "ターメリック",
+          "エビ",
+          "豚肉",
+          "もやし",
+          "ライスペーパー",
+          "香草",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "bun_bo_hue",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bún bò Huế",
         "description": "Bún sợi to trong nước dùng xương bò thơm sả và mắm ruốc, có bắp bò, giò heo, chả cua, huyết; cay nồng sa tế. Đặc sản cố đô Huế.",
-        "ingredients": [],
+        "ingredients": [
+          "bún",
+          "xương bò",
+          "sả",
+          "mắm ruốc",
+          "bắp bò",
+          "giò heo",
+          "chả cua",
+          "huyết",
+          "sa tế"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Hue beef noodle soup",
+        "description": "Thick rice noodles in a beef-bone broth fragrant with lemongrass and fermented shrimp paste, with beef shank, pork hock, crab cake and blood cubes; spicy with chili sate. A specialty of the old capital Huế.",
+        "ingredients": [
+          "thick rice noodles",
+          "beef bones",
+          "lemongrass",
+          "fermented shrimp paste",
+          "beef shank",
+          "pork hock",
+          "crab cake",
+          "blood cubes",
+          "chili sate"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ブンボーフエ",
+        "description": "太い米麺を、レモングラスとエビの発酵ペーストが香る牛骨スープで食べる料理。牛すね肉、豚足、カニのすり身、血豆腐がのり、サテでピリ辛です。古都フエの名物です。",
+        "ingredients": [
+          "太い米麺",
+          "牛骨",
+          "レモングラス",
+          "エビの発酵ペースト",
+          "牛すね肉",
+          "豚足",
+          "カニのすり身",
+          "血豆腐",
+          "サテ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "bun_dau_mam_tom",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bún đậu mắm tôm",
         "description": "Mẹt bún lá ăn với đậu hũ rán giòn, thịt luộc, chả cốm, dồi, rau thơm và chén mắm tôm đánh chanh ớt. Món ăn quen thuộc của Hà Nội.",
-        "ingredients": [],
+        "ingredients": [
+          "bún lá",
+          "đậu hũ",
+          "thịt luộc",
+          "chả cốm",
+          "dồi",
+          "rau thơm",
+          "mắm tôm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Noodles with fried tofu",
+        "description": "A tray of pressed rice noodles with crispy fried tofu, boiled pork, green rice sausage, blood sausage, fresh herbs and a bowl of fermented shrimp paste mixed with lime and chili. A Hanoi classic.",
+        "ingredients": [
+          "pressed rice noodles",
+          "fried tofu",
+          "boiled pork",
+          "green rice sausage",
+          "blood sausage",
+          "fresh herbs",
+          "fermented shrimp paste"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ブンダウマムトム",
+        "description": "板状の米麺に、カリッと揚げた豆腐、ゆで豚、青米入りのつくね、腸詰め、香草を盛り合わせ、ライムと唐辛子を混ぜたエビの発酵ペースト（マムトム）につけて食べます。ハノイの定番料理です。",
+        "ingredients": [
+          "板状の米麺",
+          "揚げ豆腐",
+          "ゆで豚",
+          "青米のつくね",
+          "腸詰め",
+          "香草",
+          "マムトム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "bun_mam",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish",
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bún mắm",
         "description": "Bún chan nước dùng nấu từ mắm cá linh, cá sặc, có tôm, mực, thịt heo quay, cà tím; ăn với rất nhiều rau sống. Đặc sản miền Tây Nam Bộ.",
-        "ingredients": [],
+        "ingredients": [
+          "bún",
+          "mắm cá linh",
+          "mắm cá sặc",
+          "tôm",
+          "mực",
+          "thịt heo quay",
+          "cà tím",
+          "rau sống"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Fermented fish noodle soup",
+        "description": "Rice noodles in a broth made from fermented linh and snakeskin gourami fish, with shrimp, squid, roast pork and eggplant; eaten with plenty of fresh greens. A Mekong Delta specialty.",
+        "ingredients": [
+          "rice noodles",
+          "fermented fish",
+          "shrimp",
+          "squid",
+          "roast pork",
+          "eggplant",
+          "fresh greens"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ブンマム",
+        "description": "魚の発酵調味料（マム）で作る濃厚なスープに米麺を入れ、エビ、イカ、ローストポーク、ナスをのせた料理。たっぷりの生野菜と食べます。メコンデルタの名物です。",
+        "ingredients": [
+          "米麺",
+          "魚の発酵調味料",
+          "エビ",
+          "イカ",
+          "ローストポーク",
+          "ナス",
+          "生野菜"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "bun_rieu",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bún riêu",
         "description": "Bún trong nước dùng chua nhẹ từ cua đồng xay và cà chua, có riêu cua, đậu hũ chiên, huyết, chả; ăn kèm rau sống và mắm tôm.",
-        "ingredients": [],
+        "ingredients": [
+          "bún",
+          "cua đồng",
+          "cà chua",
+          "đậu hũ chiên",
+          "huyết",
+          "chả",
+          "rau sống",
+          "mắm tôm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Crab noodle soup",
+        "description": "Rice noodles in a lightly sour broth of ground freshwater crab and tomato, with crab curd, fried tofu, blood cubes and pork cake; served with fresh herbs and shrimp paste.",
+        "ingredients": [
+          "rice noodles",
+          "freshwater crab",
+          "tomato",
+          "fried tofu",
+          "blood cubes",
+          "pork cake",
+          "fresh herbs",
+          "fermented shrimp paste"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ブンリュウ",
+        "description": "田ガニをすりつぶしたスープにトマトの酸味を効かせた米麺料理。カニのつみれ、揚げ豆腐、血豆腐、つくねがのり、香草とマムトムを添えます。",
+        "ingredients": [
+          "米麺",
+          "田ガニ",
+          "トマト",
+          "揚げ豆腐",
+          "血豆腐",
+          "つくね",
+          "香草",
+          "マムトム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "bun_thit_nuong",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "peanut",
+      "egg",
+      "shellfish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Bún thịt nướng",
         "description": "Bún tươi với thịt heo nướng than, chả giò, rau sống, đồ chua, đậu phộng, mỡ hành, chan nước mắm chua ngọt.",
-        "ingredients": [],
+        "ingredients": [
+          "bún",
+          "thịt heo nướng",
+          "chả giò",
+          "rau sống",
+          "đồ chua",
+          "đậu phộng",
+          "mỡ hành",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Grilled pork with noodles",
+        "description": "Fresh rice noodles with charcoal-grilled pork, fried spring rolls, fresh herbs, pickles, peanuts and scallion oil, dressed with sweet-and-sour fish sauce.",
+        "ingredients": [
+          "rice noodles",
+          "grilled pork",
+          "fried spring rolls",
+          "fresh herbs",
+          "pickled vegetables",
+          "peanuts",
+          "scallion oil",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ブンティットヌオン",
+        "description": "米麺に炭火焼きの豚肉、揚げ春巻き、香草、なます、ピーナッツ、ネギ油をのせ、甘酸っぱいヌクマムをかけて混ぜて食べます。",
+        "ingredients": [
+          "米麺",
+          "炭火焼き豚",
+          "揚げ春巻き",
+          "香草",
+          "なます",
+          "ピーナッツ",
+          "ネギ油",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "ca_kho_to",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Cá kho tộ",
         "description": "Cá lóc hoặc cá basa kho trong tộ đất với nước màu, nước mắm, tiêu, ớt đến khi sánh keo; ăn với cơm trắng.",
-        "ingredients": [],
+        "ingredients": [
+          "cá lóc hoặc cá basa",
+          "nước màu",
+          "nước mắm",
+          "tiêu",
+          "ớt"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Caramelized clay pot fish",
+        "description": "Snakehead or basa fish braised in a clay pot with caramel sauce, fish sauce, pepper and chili until thick and glossy; eaten with steamed rice.",
+        "ingredients": [
+          "snakehead or basa fish",
+          "caramel sauce",
+          "fish sauce",
+          "black pepper",
+          "chili"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "カーコートー",
+        "description": "雷魚やバサを土鍋で、カラメル、ヌクマム、こしょう、唐辛子と一緒にとろりと煮詰めた料理。白いご飯と食べます。",
+        "ingredients": [
+          "雷魚またはバサ",
+          "カラメル",
+          "ヌクマム",
+          "こしょう",
+          "唐辛子"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "canh_chua",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Canh chua",
         "description": "Canh chua me nấu cá với thơm, cà chua, bạc hà, giá, đậu bắp, rắc ngò om, ngò gai. Món canh đặc trưng miền Nam.",
-        "ingredients": [],
+        "ingredients": [
+          "me",
+          "cá",
+          "thơm",
+          "cà chua",
+          "bạc hà (dọc mùng)",
+          "giá",
+          "đậu bắp",
+          "ngò om",
+          "ngò gai"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Sweet and sour soup",
+        "description": "A tamarind sour soup with fish, pineapple, tomato, taro stem, bean sprouts and okra, finished with rice paddy herb and sawtooth coriander. A signature soup of southern Vietnam.",
+        "ingredients": [
+          "tamarind",
+          "fish",
+          "pineapple",
+          "tomato",
+          "taro stem",
+          "bean sprouts",
+          "okra",
+          "rice paddy herb",
+          "sawtooth coriander"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "カインチュア",
+        "description": "タマリンドの酸味のスープに魚、パイナップル、トマト、ハスイモの茎、もやし、オクラを入れ、香草を散らした料理。南部を代表するスープです。",
+        "ingredients": [
+          "タマリンド",
+          "魚",
+          "パイナップル",
+          "トマト",
+          "ハスイモの茎",
+          "もやし",
+          "オクラ",
+          "香草"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "cao_lau",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Cao lầu",
         "description": "Sợi mì vàng dai đặc trưng của Hội An, ăn với thịt xá xíu, rau sống, tóp mỡ giòn và chút nước sốt đậm đà.",
-        "ingredients": [],
+        "ingredients": [
+          "sợi cao lầu",
+          "thịt xá xíu",
+          "rau sống",
+          "tóp mỡ",
+          "nước sốt"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Hoi An pork noodles",
+        "description": "Hội An's signature chewy yellow noodles, served with char siu pork, fresh greens, crispy pork cracklings and a little rich sauce.",
+        "ingredients": [
+          "cao lầu noodles",
+          "char siu pork",
+          "fresh greens",
+          "pork cracklings",
+          "savory sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "カオラウ",
+        "description": "ホイアン名物の、黄色くコシのある麺。チャーシュー、生野菜、カリカリの豚の脂かすをのせ、少量の濃いたれで食べます。",
+        "ingredients": [
+          "カオラウ麺",
+          "チャーシュー",
+          "生野菜",
+          "豚の脂かす",
+          "たれ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "chao_long",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "gluten",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Cháo lòng",
         "description": "Cháo nấu bằng nước dùng xương, ăn với lòng heo, gan, tim, dồi, huyết; rắc hành, tiêu, ăn kèm quẩy.",
-        "ingredients": [],
+        "ingredients": [
+          "gạo",
+          "nước dùng xương",
+          "lòng heo",
+          "gan",
+          "tim",
+          "dồi",
+          "huyết",
+          "quẩy"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Pork offal porridge",
+        "description": "Rice porridge cooked in bone broth, served with pork offal (intestine, liver, heart), blood sausage and blood cubes; topped with scallions and pepper, with fried dough sticks on the side.",
+        "ingredients": [
+          "rice",
+          "bone broth",
+          "pork intestine",
+          "liver",
+          "heart",
+          "blood sausage",
+          "blood cubes",
+          "fried dough sticks"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "チャオロン",
+        "description": "骨のスープで炊いたお粥に、豚のもつ（腸、レバー、ハツ）、腸詰め、血豆腐をのせ、ネギとこしょうを散らした料理。揚げパンを添えて食べます。",
+        "ingredients": [
+          "米",
+          "骨のスープ",
+          "豚の腸",
+          "レバー",
+          "ハツ",
+          "腸詰め",
+          "血豆腐",
+          "揚げパン"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "com_tam",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "egg",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Cơm tấm",
         "description": "Cơm gạo tấm với sườn nướng, bì, chả trứng, trứng ốp la, mỡ hành, đồ chua và nước mắm ngọt. Món ăn đặc trưng của Sài Gòn.",
-        "ingredients": [],
+        "ingredients": [
+          "cơm tấm",
+          "sườn nướng",
+          "bì",
+          "chả trứng",
+          "trứng ốp la",
+          "mỡ hành",
+          "đồ chua",
+          "nước mắm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Broken rice with pork",
+        "description": "Broken rice with grilled pork chop, shredded pork skin, steamed egg meatloaf, fried egg, scallion oil, pickles and sweet fish sauce. A Saigon classic.",
+        "ingredients": [
+          "broken rice",
+          "grilled pork chop",
+          "shredded pork skin",
+          "egg meatloaf",
+          "fried egg",
+          "scallion oil",
+          "pickled vegetables",
+          "fish sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "コムタム",
+        "description": "砕き米のご飯に、焼いた骨付き豚肉、豚皮の細切り、卵入りの蒸しミートローフ、目玉焼き、ネギ油、なますをのせ、甘いヌクマムをかけて食べます。サイゴンを代表する料理です。",
+        "ingredients": [
+          "砕き米",
+          "焼き豚スペアリブ",
+          "豚皮の細切り",
+          "卵の蒸しミートローフ",
+          "目玉焼き",
+          "ネギ油",
+          "なます",
+          "ヌクマム"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "goi_cuon",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "depends",
+    "allergens": [
+      "shellfish",
+      "peanut",
+      "soy",
+      "gluten",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Gỏi cuốn",
         "description": "Bánh tráng cuốn tôm, thịt luộc, bún và rau sống, chấm tương đậu phộng hoặc nước mắm chua ngọt.",
-        "ingredients": [],
+        "ingredients": [
+          "bánh tráng",
+          "tôm",
+          "thịt luộc",
+          "bún",
+          "rau sống",
+          "tương đậu phộng"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Fresh spring rolls",
+        "description": "Rice paper rolled with shrimp, boiled pork, rice noodles and fresh herbs, dipped in peanut hoisin sauce or sweet-and-sour fish sauce.",
+        "ingredients": [
+          "rice paper",
+          "shrimp",
+          "boiled pork",
+          "rice noodles",
+          "fresh herbs",
+          "peanut hoisin sauce"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "生春巻き（ゴイクン）",
+        "description": "ライスペーパーでエビ、ゆで豚、米麺、香草を巻いた料理。ピーナッツ入りの味噌だれ、または甘酸っぱいヌクマムにつけて食べます。",
+        "ingredients": [
+          "ライスペーパー",
+          "エビ",
+          "ゆで豚",
+          "米麺",
+          "香草",
+          "ピーナッツ味噌だれ"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "hu_tieu",
     "region": "nam",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "shellfish",
+      "egg",
+      "soy",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Hủ tiếu",
         "description": "Sợi hủ tiếu dai trong nước dùng xương heo ngọt thanh, có tôm, thịt băm, gan, trứng cút; ăn nước hoặc ăn khô. Món quen thuộc của Nam Bộ.",
-        "ingredients": [],
+        "ingredients": [
+          "sợi hủ tiếu",
+          "nước dùng xương heo",
+          "tôm",
+          "thịt heo băm",
+          "gan",
+          "trứng cút"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Southern noodle soup",
+        "description": "Chewy rice noodles in a clear, sweet pork-bone broth with shrimp, minced pork, liver and quail eggs; served as soup or dry. A Southern favorite.",
+        "ingredients": [
+          "rice noodles",
+          "pork-bone broth",
+          "shrimp",
+          "minced pork",
+          "liver",
+          "quail eggs"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "フーティウ",
+        "description": "コシのある米麺を、すっきり甘い豚骨スープで食べる料理。エビ、豚ひき肉、レバー、ウズラの卵がのり、汁ありと汁なしがあります。南部の定番です。",
+        "ingredients": [
+          "米麺",
+          "豚骨スープ",
+          "エビ",
+          "豚ひき肉",
+          "レバー",
+          "ウズラの卵"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "mi_quang",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "peanut",
+      "sesame",
+      "shellfish",
+      "egg",
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Mì Quảng",
         "description": "Sợi mì gạo bản to với ít nước dùng đậm đà, có tôm, thịt, trứng cút hoặc gà, ếch; rắc đậu phộng, ăn cùng bánh tráng mè và rau sống. Đặc sản Quảng Nam – Đà Nẵng.",
-        "ingredients": [],
+        "ingredients": [
+          "mì Quảng",
+          "tôm",
+          "thịt heo",
+          "trứng cút",
+          "đậu phộng",
+          "bánh tráng mè",
+          "rau sống"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Quang-style noodles",
+        "description": "Wide rice noodles with a small amount of rich broth, topped with shrimp, pork, quail egg, or chicken or frog; sprinkled with peanuts and eaten with sesame rice crackers and fresh greens. A specialty of Quảng Nam – Đà Nẵng.",
+        "ingredients": [
+          "wide rice noodles",
+          "shrimp",
+          "pork",
+          "quail egg",
+          "peanuts",
+          "sesame rice crackers",
+          "fresh greens"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ミークアン",
+        "description": "幅広の米麺に少なめの濃いスープをかけ、エビ、豚肉、ウズラの卵、または鶏肉やカエルをのせた料理。ピーナッツを散らし、ごま入りのせんべいと生野菜と一緒に食べます。クアンナム・ダナンの名物です。",
+        "ingredients": [
+          "幅広の米麺",
+          "エビ",
+          "豚肉",
+          "ウズラの卵",
+          "ピーナッツ",
+          "ごませんべい",
+          "生野菜"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "nem_chua",
     "region": "trung",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Nem chua",
         "description": "Thịt heo lên men chua với thính và bì, gói lá chuối, ăn kèm tỏi, ớt, lá đinh lăng. Đặc sản Thanh Hoá.",
-        "ingredients": [],
+        "ingredients": [
+          "thịt heo",
+          "bì heo",
+          "thính",
+          "lá chuối",
+          "tỏi",
+          "ớt",
+          "lá đinh lăng"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Fermented pork roll",
+        "description": "Pork fermented with toasted rice powder and pork skin until tangy, wrapped in banana leaf and eaten with garlic, chili and polyscias leaves. A specialty of Thanh Hóa.",
+        "ingredients": [
+          "pork",
+          "pork skin",
+          "toasted rice powder",
+          "banana leaf",
+          "garlic",
+          "chili",
+          "polyscias leaves"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ネムチュア",
+        "description": "豚肉を炒り米粉と豚皮で酸っぱく発酵させ、バナナの葉で包んだ料理。ニンニク、唐辛子、ディンランの葉と一緒に食べます。タインホアの名物です。",
+        "ingredients": [
+          "豚肉",
+          "豚皮",
+          "炒り米粉",
+          "バナナの葉",
+          "ニンニク",
+          "唐辛子",
+          "ディンランの葉"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "pho",
     "region": "bac",
-    "vegetarian": null,
-    "allergens": [],
+    "vegetarian": "no",
+    "allergens": [
+      "fish_sauce"
+    ],
     "translations": {
       "vi": {
         "name": "Phở",
         "description": "Bánh phở mềm trong nước dùng xương bò hầm với quế, hồi, gừng nướng; thêm thịt bò tái, chín, nạm, ăn kèm hành và rau thơm. Món ăn biểu tượng của Việt Nam.",
-        "ingredients": [],
+        "ingredients": [
+          "bánh phở",
+          "xương bò",
+          "quế",
+          "hồi",
+          "gừng nướng",
+          "thịt bò",
+          "hành",
+          "rau thơm"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Pho noodle soup",
+        "description": "Soft rice noodles in a beef-bone broth simmered with cinnamon, star anise and charred ginger; topped with rare, well-done or brisket beef, scallions and herbs. Vietnam's iconic dish.",
+        "ingredients": [
+          "flat rice noodles",
+          "beef bones",
+          "cinnamon",
+          "star anise",
+          "charred ginger",
+          "beef",
+          "scallions",
+          "fresh herbs"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "フォー",
+        "description": "シナモン、八角、焼いたショウガで煮込んだ牛骨スープに柔らかい米麺を入れ、牛肉（レア、ウェルダン、バラ肉）、ネギ、香草をのせた料理。ベトナムを象徴する一品です。",
+        "ingredients": [
+          "平たい米麺",
+          "牛骨",
+          "シナモン",
+          "八角",
+          "焼きショウガ",
+          "牛肉",
+          "ネギ",
+          "香草"
+        ],
+        "reviewed": false
       }
     }
   },
   {
     "label": "xoi_xeo",
     "region": "bac",
-    "vegetarian": null,
+    "vegetarian": "depends",
     "allergens": [],
     "translations": {
       "vi": {
         "name": "Xôi xéo",
         "description": "Xôi nếp nhuộm nghệ, phủ đậu xanh thái mỏng, hành phi giòn và mỡ gà. Món sáng quen thuộc của người Hà Nội.",
-        "ingredients": [],
+        "ingredients": [
+          "gạo nếp",
+          "nghệ",
+          "đậu xanh",
+          "hành phi",
+          "mỡ gà"
+        ],
         "reviewed": true
+      },
+      "en": {
+        "name": "Turmeric sticky rice",
+        "description": "Turmeric-tinted sticky rice topped with thinly sliced mung bean paste, crispy fried shallots and chicken fat. A favorite Hanoi breakfast.",
+        "ingredients": [
+          "glutinous rice",
+          "turmeric",
+          "mung beans",
+          "fried shallots",
+          "chicken fat"
+        ],
+        "reviewed": true
+      },
+      "ja": {
+        "name": "ソイセオ",
+        "description": "ターメリックで色づけしたもち米に、薄く削った緑豆あん、カリカリの揚げエシャロット、鶏の脂をのせた料理。ハノイの定番の朝ごはんです。",
+        "ingredients": [
+          "もち米",
+          "ターメリック",
+          "緑豆",
+          "揚げエシャロット",
+          "鶏の脂"
+        ],
+        "reviewed": false
       }
     }
   }

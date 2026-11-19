@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <!-- Chuỗi Trang 6 Chi tiết món. Bản gốc tiếng Việt. -->
 <resources>
     <string name="detail_find_stores">Tìm quán</string>
@@ -16,4 +17,7 @@
     <string name="cd_save_food">Lưu món</string>
     <string name="cd_unsave_food">Bỏ lưu món</string>
     <string name="cd_ingredients">Thành phần: %1$s</string>
+    <string name="detail_veg_yes">Món chay</string>
+    <string name="detail_veg_no">Không chay</string>
+    <string name="detail_veg_depends">Có thể làm chay</string>
 </resources>

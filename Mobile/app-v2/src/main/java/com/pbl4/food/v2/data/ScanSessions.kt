@@ -180,6 +180,7 @@ private suspend fun postJpegOnce(path: String, field: String, jpeg: ByteArray, t
         conn.readTimeout = 15_000
         conn.doOutput = true
         conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("Accept-Language", AppLanguage.requestCode())
         conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         conn.outputStream.use { out ->
             out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"frame.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())

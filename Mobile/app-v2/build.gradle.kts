@@ -51,6 +51,13 @@ android {
         compose = true
         buildConfig = true
     }
+    // Đổi ngôn ngữ trong app + Trang 6 đọc chữ dị ứng theo ngôn ngữ nội dung (A7): giữ đủ values-en / values-ja trong
+    // mọi bản cài, không để App Bundle tách theo ngôn ngữ máy (lint AppBundleLocaleChanges)
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 dependencies {
