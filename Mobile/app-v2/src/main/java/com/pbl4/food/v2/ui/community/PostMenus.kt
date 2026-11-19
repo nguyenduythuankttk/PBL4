@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,10 +78,13 @@ internal fun MoreDots(contentDescription: String, onClick: () -> Unit, modifier:
 /**
  * Menu ⋯ (mockup): hộp kem viền mực, "Sửa" có bút chì màu mực, vạch ngăn mảnh, "Xoá" có thùng rác màu đỏ gạch.
  * Đặt cùng [MoreDots] trong 1 Box để menu mở ngay dưới nút.
+ * Menu là cửa sổ popup riêng nên Compose trả lại mật độ thật của máy (giống Dialog, xem ScaledDialog của #24):
+ * giữ mật độ đã co giãn của màn cha để chữ / icon trong menu to nhỏ đúng như màn trên mọi bề ngang máy.
  */
 @Composable
 internal fun EditDeleteMenu(expanded: Boolean, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val c = BumpTheme.colors
+    val density = LocalDensity.current
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -88,9 +93,11 @@ internal fun EditDeleteMenu(expanded: Boolean, onDismiss: () -> Unit, onEdit: ()
         containerColor = c.paper,
         border = BorderStroke(2.dp, c.ink),
     ) {
-        MenuRow(BumpIcons.Pencil, stringResource(R.string.common_edit), c.ink) { onDismiss(); onEdit() }
-        HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = 1.5.dp, color = c.ink.copy(alpha = 0.3f))
-        MenuRow(R.drawable.ic_trash, stringResource(R.string.common_delete), c.brick) { onDismiss(); onDelete() }
+        CompositionLocalProvider(LocalDensity provides density) {
+            MenuRow(BumpIcons.Pencil, stringResource(R.string.common_edit), c.ink) { onDismiss(); onEdit() }
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp), thickness = 1.5.dp, color = c.ink.copy(alpha = 0.3f))
+            MenuRow(R.drawable.ic_trash, stringResource(R.string.common_delete), c.brick) { onDismiss(); onDelete() }
+        }
     }
 }
 

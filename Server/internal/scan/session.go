@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
@@ -103,8 +105,21 @@ type Sessions struct {
 }
 
 func NewSessions(h *Handler, devices *device.Service, confirmFrames int) *Sessions {
-	return &Sessions{h: h, devices: devices, confirmFrames: confirmFrames, now: time.Now,
+	s := &Sessions{h: h, devices: devices, confirmFrames: confirmFrames, now: time.Now,
 		phone: map[string]*phoneSession{}, starts: map[uint]time.Time{}}
+	h.deviceStarted = s.deviceStartedAt
+	return s
+}
+
+// deviceStartedAt: lúc bấm "Quét" của lượt đang chạy (còn trong hạn sessionTimeout), không có thì nil
+func (s *Sessions) deviceStartedAt(deviceID uint) *time.Time {
+	s.mu.Lock()
+	started, ok := s.starts[deviceID]
+	s.mu.Unlock()
+	if !ok || s.now().Sub(started) > sessionTimeout {
+		return nil
+	}
+	return &started
 }
 
 // POST /scan-sessions (JWT)
@@ -172,7 +187,10 @@ func (s *Sessions) Frame(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil})
 		return
 	}
-	preds, err := s.h.svc.ai.Predict(c.Request.Context(), data)
+	// app chờ từng khung: hạn như khung camera (AI_TIMEOUT_FRAMES), không phải hạn ảnh chụp 1 lần
+	ctx, cancel := context.WithTimeout(c.Request.Context(), s.h.svc.ai.FrameTimeout)
+	preds, err := s.h.svc.ai.Predict(ctx, data)
+	cancel()
 	if err != nil {
 		log.Printf("scan session: goi AI loi: %v", err)
 		respondError(c, ErrAIUnavailable)
@@ -188,7 +206,7 @@ func (s *Sessions) Frame(c *gin.Context) {
 		}
 	}
 	if result != nil {
-		res, ok := s.save(c, userID, data, result, uint(streak))
+		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt)
 		if !ok {
 			ps.dec.candidate, ps.dec.window = "", nil // lưu lỗi: đếm lại, khung sau vẫn chốt được
 			return
@@ -200,13 +218,13 @@ func (s *Sessions) Frame(c *gin.Context) {
 }
 
 // save lưu khung vừa chốt thành scan (source Phone). Lỗi thì đã ghi response và xoá ảnh vừa tải.
-func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint) (*Response, bool) {
+func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time) (*Response, bool) {
 	url, ok := s.h.images.PutBytes(c, img)
 	if !ok {
 		return nil, false
 	}
 	res, err := s.h.svc.Create(c.Request.Context(), CreateInput{
-		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames,
+		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
 	})
 	if err != nil {
 		s.h.images.Discard(c, []string{url})
@@ -241,7 +259,12 @@ func (s *Sessions) DeviceLatest(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if _, err := s.devices.Get(id, userID); err != nil {
+	// admin xem được mọi máy quét (màn kiosk lớn trên web chiếu cho hội đồng, N7)
+	get := s.devices.Get
+	if role, _ := c.Get(middleware.ContextRole); role == "admin" {
+		get = s.devices.GetByAdmin
+	}
+	if _, err := get(id, userID); err != nil {
 		if errors.Is(err, device.ErrDeviceNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		} else {
@@ -258,8 +281,11 @@ func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
 	s.mu.Lock()
 	started, ok := s.starts[deviceID]
 	s.mu.Unlock()
+	// timeout_s, confirm_frames: màn kiosk vẽ đồng hồ đếm ngược và 5 chấm mà không ghi cứng con số
+	base := gin.H{"timeout_s": int(sessionTimeout / time.Second), "confirm_frames": s.confirmFrames, "streak": 0}
 	if !ok {
-		c.JSON(http.StatusOK, gin.H{"status": SessionIdle, "started_at": nil, "scan": nil})
+		base["status"], base["started_at"], base["scan"] = SessionIdle, nil, nil
+		c.JSON(http.StatusOK, base)
 		return
 	}
 	sc, err := s.h.svc.repo.FirstByDeviceBetween(deviceID, started, started.Add(sessionTimeout))
@@ -267,7 +293,12 @@ func (s *Sessions) deviceLatest(c *gin.Context, deviceID uint) {
 		respondError(c, err)
 		return
 	}
-	out := gin.H{"status": SessionScanning, "started_at": started, "scan": nil}
+	out := base
+	out["status"], out["started_at"], out["scan"] = SessionScanning, started, nil
+	// streak: số khung liên tiếp cùng món của lần quét này (khung gửi trước lúc bấm "Quét" không tính)
+	if v, ok := s.h.streaks.Load(deviceID); ok && !v.(frameStreak).at.Before(started) {
+		out["streak"] = v.(frameStreak).n
+	}
 	switch {
 	case sc != nil:
 		res, err := s.h.svc.response(sc)

@@ -115,6 +115,9 @@ func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
 		if u, err := uuid.Parse(c.GetHeader("X-User")); err == nil {
 			c.Set(middleware.ContextUserID, u)
 		}
+		if role := c.GetHeader("X-Role"); role != "" {
+			c.Set(middleware.ContextRole, role)
+		}
 		var id uint
 		fmt.Sscan(c.GetHeader("X-Device"), &id)
 		c.Set(device.ContextDeviceID, id)
@@ -266,6 +269,15 @@ func TestDeviceScanStartAndLatest(t *testing.T) {
 	if code, got := latest(); code != 200 || got["status"] != "scanning" {
 		t.Fatalf("dang quet: %d %v", code, got)
 	}
+	// N7: streak của lần quét này (khung gửi trước lúc bấm "Quét" không tính), kèm timeout_s, confirm_frames
+	env.s.h.streaks.Store(dev, frameStreak{n: 4, at: start.Add(-time.Second)})
+	if _, got := latest(); got["streak"] != 0.0 || got["confirm_frames"] != 5.0 || got["timeout_s"] != 8.0 {
+		t.Fatalf("streak cu: %v", got)
+	}
+	env.s.h.streaks.Store(dev, frameStreak{n: 3, at: start.Add(500 * time.Millisecond)})
+	if _, got := latest(); got["streak"] != 3.0 {
+		t.Fatalf("streak: %v", got)
+	}
 	db := env.s.h.svc.repo.db
 	sc := Scan{UserID: owner, DeviceID: &dev, ImageURL: "http://img/1.jpg", Source: ESP32, CreatedAt: start.Add(2 * time.Second),
 		ScanResults: []ScanResult{{Rank: 1, FoodID: 1, Confidence: 0.93}}}
@@ -284,6 +296,21 @@ func TestDeviceScanStartAndLatest(t *testing.T) {
 	}
 	if code, _ := env.do("GET", fmt.Sprintf("/devices/%d/latest", dev), stranger, 0, nil, ""); code != 404 {
 		t.Fatalf("app nguoi ngoai: %d", code)
+	}
+	// N7: admin (màn kiosk lớn trên web) xem được máy của người khác; máy không tồn tại vẫn 404
+	asAdmin := func(id uint) int {
+		req := httptest.NewRequest("GET", fmt.Sprintf("/devices/%d/latest", id), nil)
+		req.Header.Set("X-User", stranger.String())
+		req.Header.Set("X-Role", "admin")
+		rec := httptest.NewRecorder()
+		env.r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := asAdmin(dev); code != 200 {
+		t.Fatalf("admin: %d", code)
+	}
+	if code := asAdmin(dev + 99); code != 404 {
+		t.Fatalf("admin, may khong co: %d", code)
 	}
 
 	// bấm lại: scan cũ không tính; quá 8 giây không có scan mới -> not_recognized

@@ -36,6 +36,17 @@ object AppLanguage {
         mutableState.value = LanguageState(selected, resolveLanguage(selected, systemTag(context)))
     }
 
+    /**
+     * Mã gửi server trong header `Accept-Language` (HOP-DONG-DA-NGON-NGU mục 4.1, 6): theo ngôn ngữ app, ngoài 3 thứ tiếng
+     * thì "vi" (app dịch máy phần còn lại). Chọn riêng cho app thì lấy từ [state] (máy < Android 13 không đổi Locale của
+     * tiến trình); theo hệ thống thì đọc Locale mặc định, nên tầng gọi mạng không cần Context.
+     */
+    fun requestCode(): String {
+        val s = mutableState.value
+        val tag = if (s.selection == SYSTEM) Locale.getDefault().toLanguageTag() else s.tag
+        return Locale.forLanguageTag(tag).language.takeIf { it in supported } ?: "vi"
+    }
+
     /** Works in-app on every supported Android version; never opens the device language settings. */
     fun set(context: Context, code: String): Boolean {
         val selected = if (code == SYSTEM) SYSTEM else normalizedLanguageTag(code)

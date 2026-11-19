@@ -1,6 +1,7 @@
 package com.pbl4.food.v2.ui.common
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import com.pbl4.food.v2.ui.i18n.stringResource
 import com.pbl4.food.v2.R
 
@@ -29,8 +30,8 @@ fun agoOf(thenMillis: Long?, nowMillis: Long): Ago {
 @Composable
 fun agoText(thenMillis: Long?, nowMillis: Long = System.currentTimeMillis()): String = when (val a = agoOf(thenMillis, nowMillis)) {
     Ago.JustNow -> stringResource(R.string.time_just_now)
-    is Ago.Minutes -> stringResource(R.string.time_minutes, a.n)
-    is Ago.Hours -> stringResource(R.string.time_hours, a.n)
+    is Ago.Minutes -> pluralStringResource(R.plurals.time_minutes, a.n, a.n)
+    is Ago.Hours -> pluralStringResource(R.plurals.time_hours, a.n, a.n)
     Ago.Yesterday -> stringResource(R.string.time_yesterday)
-    is Ago.Days -> stringResource(R.string.time_days, a.n)
+    is Ago.Days -> pluralStringResource(R.plurals.time_days, a.n, a.n)
 }

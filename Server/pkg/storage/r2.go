@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/minio/minio-go/v7"
@@ -52,4 +53,26 @@ func (s *R2) Remove(ctx context.Context, url string) error {
 	}
 	key := strings.TrimPrefix(url, s.publicURL+"/")
 	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+}
+
+// Get đọc object theo link do Put trả về; link không thuộc bucket này -> os.ErrNotExist
+func (s *R2) Get(ctx context.Context, url string) (io.ReadCloser, error) {
+	if !s.Owns(url) {
+		return nil, os.ErrNotExist
+	}
+	return s.client.GetObject(ctx, s.bucket, strings.TrimPrefix(url, s.publicURL+"/"), minio.GetObjectOptions{})
+}
+
+// List mọi object ở gốc bucket (Put không dùng thư mục con)
+func (s *R2) List(ctx context.Context) ([]Object, error) {
+	var out []Object
+	for obj := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{}) {
+		if obj.Err != nil {
+			return nil, obj.Err
+		}
+		if !strings.HasSuffix(obj.Key, "/") {
+			out = append(out, Object{URL: s.publicURL + "/" + obj.Key, Modified: obj.LastModified})
+		}
+	}
+	return out, nil
 }

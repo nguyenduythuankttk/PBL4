@@ -97,6 +97,9 @@ type Config struct{
 	R2 R2Config
 	Upload UploadConfig
 	AIURL string // địa chỉ service AI nhận diện món
+	// Chờ AI tối đa bao lâu (AI_TIMEOUT_FRAMES, AI_TIMEOUT_PREDICT, dạng "5s"); hết giờ -> 502 "AI service unavailable"
+	AITimeoutFrames  time.Duration
+	AITimeoutPredict time.Duration
 	// Ngưỡng tin cậy (0..1): dự đoán cao nhất thấp hơn mức này thì scan coi như "không nhận diện được".
 	// Phải cùng con số với CONF_THRESHOLD trong AI/ai-service/config.py.
 	AIMinConfidence float64
@@ -242,6 +245,8 @@ func Load() *Config{
 			Dir:       getENV("UPLOAD_DIR", ""),
 			PublicURL: strings.TrimRight(getENV("UPLOAD_PUBLIC_URL", "http://localhost:8080/uploads"), "/"),
 		},
+		AITimeoutFrames:  getDurationENV("AI_TIMEOUT_FRAMES", 5*time.Second),
+		AITimeoutPredict: getDurationENV("AI_TIMEOUT_PREDICT", 15*time.Second),
 		AIURL: getENV("AI_URL", "http://localhost:8001"),
 		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),

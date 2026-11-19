@@ -32,7 +32,7 @@ func respondError(c *gin.Context, err error) {
 func(h *Handler) CreateStore(c *gin.Context) {
 	var req CreateRequest
 	if err:= c.ShouldBindJSON(&req); err!=nil {
-		c.JSON(http.StatusBadRequest,gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.CreateStore(&req)
@@ -46,7 +46,7 @@ func(h *Handler) CreateStore(c *gin.Context) {
 func (h *Handler) ListStores(c *gin.Context) {
 	var q ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.ListStore(q)
@@ -55,6 +55,21 @@ func (h *Handler) ListStores(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// GET /stores/nearby?latitude=&longitude=&radius_m=&food_id=&limit= (JWT)
+func (h *Handler) Nearby(c *gin.Context) {
+	var q NearbyQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httpx.BindError(c, err)
+		return
+	}
+	items, err := h.svc.Nearby(q)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, items)
 }
 
 func (h *Handler) GetStore(c *gin.Context) {
@@ -77,7 +92,7 @@ func (h *Handler) UpdateStore(c *gin.Context) {
 	}
 	var req UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.UpdateStore(id, &req)
@@ -130,7 +145,7 @@ func (h *Handler) AddImages(c *gin.Context) {
 			return
 		}
 	} else if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.AddImages(id, uploaderID, &req)

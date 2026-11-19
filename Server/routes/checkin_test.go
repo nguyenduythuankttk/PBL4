@@ -26,7 +26,7 @@ import (
 )
 
 // HOP-DONG-API.md mục 4: admin lấy mã QR, user check-in bằng QR / lượt quét trong 100 m, danh sách check-in,
-// quán gần có bán món. Router đăng ký cả device, scan, store để bắt trùng route (/devices/me/latest, /stores/nearby).
+// quán gần (lọc hoặc không lọc theo món). Router đăng ký cả device, scan, store để bắt trùng route (/devices/me/latest, /stores/nearby).
 func TestCheckinFlow(t *testing.T) {
 	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &store.Store{}, &store.StoreImage{}, &food.Food{}, &food.FoodTranslation{}, &food.FoodAllergen{}, &food.Size{}, &food.FoodVariant{},
@@ -73,7 +73,7 @@ func TestCheckinFlow(t *testing.T) {
 	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
 	registerStore(api, admin, db, cfg, nil, nil)
 	registerDevice(api, admin, db, cfg)
-	registerScan(api, db, cfg, nil)
+	registerScan(api, admin, db, cfg, nil)
 	registerCheckin(api, db, cfg)
 
 	token := func(id uuid.UUID, role string) string {
@@ -197,22 +197,52 @@ func TestCheckinFlow(t *testing.T) {
 		t.Fatalf("chua dang nhap: %d", code)
 	}
 
-	// quán gần có bán món: A (34 m) trước B (48 m), C xa và D không bán phở bị loại; B có 2 size vẫn chỉ 1 dòng
-	code, body = call(ta, "GET", fmt.Sprintf("/stores/nearby?latitude=16.05471&longitude=108.2022&food_id=%d&radius_m=100", pho.FoodID), "")
-	var near []map[string]any
-	json.Unmarshal([]byte(body), &near)
-	if code != 200 || len(near) != 2 || near[0]["store_id"] != float64(a) || near[0]["name"] != "Quán A" || near[0]["distance_m"] != 34.0 ||
-		near[1]["store_id"] != float64(b) {
+	// quán gần (GET /stores/nearby, gói store): điện thoại ở (16.05471, 108.2022), D 0 m, A 34 m, B 48 m, C ~2,6 km
+	nearby := func(tok, query string) (int, string, []map[string]any) {
+		code, body := call(tok, "GET", "/stores/nearby?latitude=16.05471&longitude=108.2022"+query, "")
+		var near []map[string]any
+		json.Unmarshal([]byte(body), &near)
+		return code, body, near
+	}
+	ids := func(near []map[string]any) string {
+		out := []uint{}
+		for _, s := range near {
+			id, _ := s["store_id"].(float64)
+			out = append(out, uint(id))
+		}
+		return fmt.Sprint(out)
+	}
+	// có food_id: A trước B, C xa và D không bán phở bị loại; B có 2 size vẫn chỉ 1 dòng
+	code, body, near := nearby(ta, fmt.Sprintf("&food_id=%d&radius_m=100", pho.FoodID))
+	if code != 200 || ids(near) != fmt.Sprint([]uint{a, b}) || near[0]["name"] != "Quán A" || near[0]["distance_m"] != 34.0 {
 		t.Fatalf("quan gan: %d %s", code, body)
 	}
-	if code, body := call(ta, "GET", fmt.Sprintf("/stores/nearby?latitude=16.05471&longitude=108.2022&food_id=%d", bun.FoodID), ""); code != 200 ||
-		!strings.Contains(body, `"name":"Quán D","distance_m":0`) {
+	if code, body, near := nearby(ta, fmt.Sprintf("&food_id=%d", bun.FoodID)); code != 200 || ids(near) != fmt.Sprint([]uint{d}) ||
+		near[0]["distance_m"] != 0.0 {
 		t.Fatalf("radius mac dinh: %d %s", code, body)
 	}
-	if code, body := call(ta, "GET", "/stores/nearby?latitude=16.05471&longitude=108.2022&food_id=999", ""); code != 200 || body != "[]" {
+	if code, body, _ := nearby(ta, "&food_id=999"); code != 200 || body != "[]" {
 		t.Fatalf("khong quan nao: %d %s", code, body)
 	}
 	if code, _ := call(ta, "GET", "/stores/nearby?latitude=999&longitude=108.2022&food_id=1", ""); code != 400 {
 		t.Fatalf("toa do sai: %d", code)
+	}
+	// không food_id (ghim Home): mọi quán trong bán kính, đủ field như GET /stores/:id + distance_m
+	code, body, near = nearby(ta, "")
+	if code != 200 || ids(near) != fmt.Sprint([]uint{d, a, b}) || near[1]["address"] != "1" || near[1]["latitude"] != 16.0544 ||
+		near[1]["distance_m"] != 34.0 || near[1]["is_open"] == nil || near[1]["rating_count"] != 0.0 || fmt.Sprint(near[1]["images"]) != "[]" {
+		t.Fatalf("khong food_id: %d %s", code, body)
+	}
+	if code, body, near := nearby(ta, "&radius_m=5000"); code != 200 || ids(near) != fmt.Sprint([]uint{d, a, b, cStore}) {
+		t.Fatalf("ban kinh 5 km: %d %s", code, body)
+	}
+	if code, body, near := nearby(ta, "&radius_m=5000&limit=2"); code != 200 || ids(near) != fmt.Sprint([]uint{d, a}) {
+		t.Fatalf("limit: %d %s", code, body)
+	}
+	if code, _, _ := nearby(ta, "&limit=101"); code != 400 {
+		t.Fatalf("limit qua 100: %d", code)
+	}
+	if code, _, _ := nearby("", ""); code != 401 {
+		t.Fatalf("quan gan chua dang nhap: %d", code)
 	}
 }

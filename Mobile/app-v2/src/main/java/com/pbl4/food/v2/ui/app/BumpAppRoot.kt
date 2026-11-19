@@ -44,6 +44,8 @@ import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.ContentLang
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
 import com.pbl4.food.v2.ui.detail.FoodDetailUiState
+import com.pbl4.food.v2.ui.detail.allergenNames
+import com.pbl4.food.v2.ui.detail.vegetarianName
 import com.pbl4.food.v2.ui.home.HomeScreen
 import com.pbl4.food.v2.ui.home.PreviewHome
 import com.pbl4.food.v2.ui.result.ResultScreen
@@ -314,11 +316,13 @@ private fun LiveScanRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onNewSca
 @Composable
 private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFindStores: (Long, String) -> Unit) {
     val vm: FoodDetailViewModel = viewModel(key = "food-$foodId")
-    LaunchedEffect(foodId) { vm.load(foodId) }
-    val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val language = currentAppLanguage()
-    val lang = ContentLang.entries.firstOrNull { it.code == java.util.Locale.forLanguageTag(language).language }
+    // A7: nội dung theo ngôn ngữ app (?lang=); hàng VI / EN / JA đổi ngôn ngữ cả app nên món tải lại theo.
+    // App dùng tiếng ngoài VI / EN / JA: tải tiếng Việt, màn hình dịch máy khi hiển thị.
+    val requested = ContentLang.entries.firstOrNull { it.code == java.util.Locale.forLanguageTag(currentAppLanguage()).language }
+    val lang = requested ?: ContentLang.VI
+    LaunchedEffect(foodId, lang) { vm.load(foodId, lang.code) }
+    val state by vm.state.collectAsStateWithLifecycle()
     val title = stringResource(R.string.detail_title)
     val food = state.food
     when {
@@ -326,12 +330,15 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             FoodDetailUiState(
                 foodId = food.id,
                 name = food.name,
-                lang = ContentLang.VI, // Ngôn ngữ nguồn; màn hình dịch nội dung khi hiển thị.
+                lang = ContentLang.of(food.lang), // ngôn ngữ server thật đã dùng; server cũ (null) = tiếng Việt
                 description = food.description,
-                ingredients = emptyList(), // Cần backend: thành phần
-                allergens = emptyList(), // Cần backend: dị ứng -> dải "Chưa có thông tin dị ứng"
+                ingredients = food.ingredients,
+                // dị ứng là mã, app dịch theo ngôn ngữ đang xem; rỗng -> dải "Chưa có thông tin dị ứng"
+                allergens = remember(food.allergens, lang) { allergenNames(context, food.allergens, lang.code) },
                 isSaved = state.isSaved,
-                requestedLang = lang,
+                vegetarian = remember(food.vegetarian, lang) { vegetarianName(context, food.vegetarian, lang.code) },
+                requestedLang = requested,
+                stickerKey = food.label ?: food.nameVi ?: food.name,
             ),
             onBack = onBack,
             onToggleSave = vm::toggleSave,
@@ -340,7 +347,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             onSelectTab = onTab,
         )
         state.loading -> StatusScreen(title, null, loading = true, onBack = onBack)
-        else -> StatusScreen(title, state.errorRes?.let { stringResource(it) }, onBack = onBack, onRetry = { vm.load(foodId, force = true) })
+        else -> StatusScreen(title, state.errorRes?.let { stringResource(it) }, onBack = onBack, onRetry = { vm.load(foodId, lang.code, force = true) })
     }
 }
 

@@ -1,14 +1,16 @@
 import { Pencil, Trash2 } from 'lucide'
 import { api } from '../shared/api.js'
+import { contentCard, metaBadges, metaCard } from './content.js'
 import { foodForm } from './form.js'
 import { initAdmin } from '../shared/layout.js'
-import { badge, btn, confirmDialog, h, icon, parsePositiveInt, render, toast } from '../shared/ui.js'
+import { badge, btn, confirmDialog, foodStamp, h, icon, parsePositiveInt, render, toast } from '../shared/ui.js'
 import {
   cardSection,
   detailHero,
   detailHeroSkeleton,
   favoriteButton,
   flashCreated,
+  heroPhoto,
   imageGallery,
   infoItem,
   isEditing,
@@ -28,14 +30,15 @@ async function load() {
   if (!id) return showDetailError(pageEl, { ...error, header: pageHeader({ back, title: 'Món ăn' }) })
   render(pageEl, detailHeroSkeleton('Đang tải món ăn'))
   try {
-    draw(await api(`/foods/${id}`, { auth: false }))
+    // lang=all: name / description là bản tiếng Việt gốc + bản dịch 3 tiếng cho thẻ "Nội dung 3 ngôn ngữ"
+    draw(await api(`/foods/${id}`, { query: { lang: 'all' }, auth: false }))
   } catch (err) {
     showDetailError(pageEl, { ...error, err, header: pageHeader({ back, title: `Món #${id}` }) })
   }
 }
 
 function draw(food) {
-  document.title = `${food.name} · PBL4 Admin`
+  document.title = `${food.name} · SAN Admin`
   const editing = isEditing()
   const keywords = food.search_key?.length ?? 0
   const imageCount = food.images?.length ?? 0
@@ -45,8 +48,9 @@ function draw(food) {
     h`${detailHero({
       back,
       title: food.name,
-      image: { src: food.images?.[0], alt: `Ảnh bìa của ${food.name}` },
-      meta: h`${badge(`#${food.food_id}`, 'neutral', 'bg-surface/70 tabular')}${badge(food.label, 'primary', 'bg-surface/70 font-mono')}`,
+      // món trong 30 lớp: sticker vẽ tay trong khung tem như app (spec 1.7); món khác: ảnh bìa
+      media: foodStamp(food.label, food.name, 'mx-auto my-3 w-44 sm:w-52') ?? (food.images?.[0] && heroPhoto(food.images[0], `Ảnh bìa của ${food.name}`)),
+      meta: h`${badge(`#${food.food_id}`, 'neutral', 'bg-surface/70 tabular')}${badge(food.label, 'primary', 'bg-surface/70 font-mono')}${metaBadges(food)}`,
       lede: food.description?.trim() && h`<p class="line-clamp-3 whitespace-pre-line">${food.description}</p>`,
       facts: [
         { label: 'Từ khoá tìm kiếm', value: keywords, sub: keywords ? '' : 'Chưa có từ khoá' },
@@ -100,6 +104,8 @@ function draw(food) {
       </dl>`,
     )
     sections.append(info)
+    // N4-W1: nội dung 3 tiếng + dị ứng / miền / chay; lưu xong vẽ lại cả trang (tên VI có thể đã đổi)
+    sections.append(contentCard(food, draw), metaCard(food, draw))
     favoriteButton(pageEl.querySelector('[data-favorite]'), 'foods', food.food_id)
     pageEl.querySelector('[data-edit]').addEventListener('click', () => (setEditing(true), draw(food)))
     pageEl.querySelector('[data-delete]').addEventListener('click', () =>
@@ -116,7 +122,7 @@ function draw(food) {
   }
 
   // ảnh đổi thì ảnh bìa và số ảnh ở đầu trang cũng đổi (đang sửa thì giữ nguyên form)
-  const refresh = async () => !editing && draw(await api(`/foods/${food.food_id}`, { auth: false }))
+  const refresh = async () => !editing && draw(await api(`/foods/${food.food_id}`, { query: { lang: 'all' }, auth: false }))
   sections.append(imageGallery({ owner: 'Món', ownerName: food.name, basePath: `/foods/${food.food_id}`, uploadEach: true, minimumImages: 1, onChange: refresh }))
   if (!editing) sections.append(reviewsCard({ kind: 'foods', id: food.food_id, userId: claims.sub }))
 }

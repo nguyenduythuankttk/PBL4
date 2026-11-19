@@ -1,14 +1,12 @@
-// Package checkin: check-in quán bằng QR dán tại quán hoặc bằng lượt quét món, và tìm quán gần có bán món
-// (HOP-DONG-API.md mục 4).
+// Package checkin: check-in quán bằng QR dán tại quán hoặc bằng lượt quét món (HOP-DONG-API.md mục 4).
+// Tìm quán gần (GET /stores/nearby) ở gói store.
 package checkin
 
 import (
 	"crypto/subtle"
 	"errors"
 	"log"
-	"math"
 	"net/http"
-	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +18,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/geo"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
 const maxDistanceM = 100 // phải đứng trong bán kính này quanh quán mới check-in được
@@ -45,13 +44,6 @@ type Request struct {
 	ScanID    *uint    `json:"scan_id"`
 	Latitude  *float64 `json:"latitude"  binding:"required,latitude"`
 	Longitude *float64 `json:"longitude" binding:"required,longitude"`
-}
-
-type NearbyQuery struct {
-	Latitude  *float64 `form:"latitude"  binding:"required,latitude"`
-	Longitude *float64 `form:"longitude" binding:"required,longitude"`
-	FoodID    uint     `form:"food_id"   binding:"required"`
-	RadiusM   float64  `form:"radius_m,default=100" binding:"min=1,max=5000"`
 }
 
 type Handler struct {
@@ -81,7 +73,7 @@ func (h *Handler) Create(c *gin.Context) {
 	userID, _ := middleware.UserID(c) // RequireAuth đứng trước
 	var req Request
 	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, http.StatusBadRequest, err.Error())
+		httpx.BindError(c, err)
 		return
 	}
 	if req.Method == "qr" && (req.QRToken == nil || *req.QRToken == "") {
@@ -167,42 +159,5 @@ func (h *Handler) List(c *gin.Context) {
 		internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, items)
-}
-
-type nearbyItem struct {
-	StoreID    uint    `json:"store_id"`
-	Name       string  `json:"name"`
-	DistanceM  int     `json:"distance_m"`
-	distExactM float64 // sắp xếp theo số chưa làm tròn
-}
-
-// GET /stores/nearby?latitude=&longitude=&food_id=&radius_m= (JWT): quán có món trong menu, trong bán kính, gần trước.
-// ponytail: tính khoảng cách trong Go trên mọi quán có món này; vài nghìn quán thì lọc trước bằng khung lat/lng trong SQL.
-func (h *Handler) Nearby(c *gin.Context) {
-	var q NearbyQuery
-	if err := c.ShouldBindQuery(&q); err != nil {
-		fail(c, http.StatusBadRequest, err.Error())
-		return
-	}
-	var rows []struct {
-		StoreID   uint
-		Name      string
-		Latitude  float64
-		Longitude float64
-	}
-	err := h.db.Table("stores").Distinct("stores.store_id, stores.name, stores.latitude, stores.longitude").
-		Joins("JOIN menus ON menus.store_id = stores.store_id").Where("menus.food_id = ?", q.FoodID).Scan(&rows).Error
-	if err != nil {
-		internal(c, err)
-		return
-	}
-	items := []nearbyItem{}
-	for _, r := range rows {
-		if d := geo.DistanceM(*q.Latitude, *q.Longitude, r.Latitude, r.Longitude); d <= q.RadiusM {
-			items = append(items, nearbyItem{StoreID: r.StoreID, Name: r.Name, DistanceM: int(math.Round(d)), distExactM: d})
-		}
-	}
-	sort.Slice(items, func(i, j int) bool { return items[i].distExactM < items[j].distExactM })
 	c.JSON(http.StatusOK, items)
 }

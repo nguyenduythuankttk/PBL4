@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <!-- Chuỗi Trang 15 Cài đặt. Bản gốc tiếng Việt. -->
 <resources>
     <string name="settings_title">Cài đặt</string>

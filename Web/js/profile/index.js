@@ -23,7 +23,7 @@ async function load() {
 }
 
 function drawCard(p) {
-  render('#avatar', avatar(p.username, p.avatar_url, 'size-20 text-xl'))
+  render('#avatar', avatar(p.avatar_url, 'size-20 ring-2 ring-ink'))
   render('#card-name', p.username)
   render('#card-role', badge(h`${icon(ShieldCheck, 'size-3.5')} ${p.role === 'admin' ? 'Quản trị viên' : p.role}`, 'primary'))
   render(

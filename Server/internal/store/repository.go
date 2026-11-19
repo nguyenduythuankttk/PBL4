@@ -43,6 +43,18 @@ func (r *Reponsitory) List (q string, offset int, limit int) ([] Store,int64,err
 	return stores, total, err
 }
 
+// Nearby: mọi quán, hoặc chỉ quán có món foodID trong menu khi foodID != 0 (không xét is_available:
+// người dùng đang cầm món trên tay). Quán có nhiều size của món vẫn 1 dòng.
+func (r *Reponsitory) Nearby(foodID uint) ([]Store, error) {
+	tx := r.db.Model(&Store{})
+	if foodID != 0 {
+		tx = tx.Where("store_id IN (?)", r.db.Table("menus").Select("store_id").Where("food_id = ?", foodID))
+	}
+	var stores []Store
+	err := withImage(tx).Order("store_id").Find(&stores).Error
+	return stores, err
+}
+
 func (r *Reponsitory) Update(st *Store) (error){
 	return r.db.Omit("Images", "Rating", "RatingCount").Save(st).Error
 }

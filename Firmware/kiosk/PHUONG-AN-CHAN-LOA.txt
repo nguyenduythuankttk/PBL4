@@ -1,0 +1,72 @@
+# 2 PHƯƠNG ÁN CHÂN LOA (giữ BUS_RIENG) — chờ bạn chọn, CHƯA sửa sơ đồ / code
+
+> 19/11/2026, Claude Code máy A. Loa = module MAX98357 (I2S, 3 dây tín hiệu: **LRC**, **BCLK**, **DIN**).
+> Vì sao phải đổi: sơ đồ chính thức để loa ở BCLK 1, LRC 38 — nhưng 1 và 38 đang là dây cảm ứng đường riêng (T_CLK 1, T_DIN 38), bạn chọn giữ.
+
+## Vấn đề trước
+- **Chân an toàn còn trống chỉ còn 3: GPIO 2, 3, 48** (đếm từ 10 chân an toàn 1, 2, 21, 38–42, 47, 48 + chân 3; màn dùng 21/40/41/47, cảm ứng dùng 1/38/39/42, nút dùng 14). Loa cần đúng 3 → dùng hết, giai đoạn 3 (đèn) không còn chân.
+- **GPIO 48 nối cứng vào LED RGB trên bo** (loại đèn WS2812, nhận lệnh màu qua chân này). Đưa tín hiệu loa vào 48 → đèn nhận rác, **nháy màu lung tung** khi loa chạy [suy đoán theo nguyên lý; T0 chưa xác nhận bằng mắt LED RGB].
+- **GPIO 2 nối vào LED xanh "IO2" trên bo** → LED này nháy theo tín hiệu (T4b 17/11 đã thấy loé theo nhịp bíp khi DIN = 2). Vô hại.
+- Cách thêm chân: dùng **GPIO 43** (chân TX của cổng USB-UART, tức COM6). Hiện firmware chạy log qua COM7 (USB gốc) nên 43 rảnh.
+
+## Phương án A — chỉ dùng chân an toàn (2, 3, 48)
+
+| Tín hiệu loa | Chân |
+|---|---|
+| BCLK | **3** |
+| LRC | **2** |
+| DIN | **48** |
+
+- **Mất:** LED RGB 48 (đèn trạng thái của GD3) — và đèn này nháy màu rác mỗi khi có tiếng. Chân 3 (đèn chiếu khay GD3) → GD3 không còn chân nào an toàn.
+- LED xanh IO2 sáng mờ liên tục khi I2S chạy (LRC là xung đồng hồ 16 kHz chạy cả lúc im). Có thể tắt I2S lúc không phát để LED tắt, đổi lại có thể nghe "bụp" nhỏ khi bật [suy đoán].
+- **Được:** không đụng cổng USB-UART.
+
+## Phương án B (khuyên) — dùng thêm GPIO 43, giữ LED RGB 48
+
+| Tín hiệu loa | Chân |
+|---|---|
+| BCLK | **3** |
+| LRC | **43** (TX của USB-UART) |
+| DIN | **2** |
+
+- **Mất:** log / lệnh Serial qua cổng **COM6** (UART). Firmware đang dùng COM7 nên không ảnh hưởng; nạp qua COM6 vẫn được (lúc nạp chip không phát tiếng). Chân 3 (đèn chiếu khay GD3) → GD3 dùng **GPIO 44** (RX của USB-UART) nếu cần.
+- **Rủi ro nhỏ [suy đoán]:** lúc bấm reset, ROM của chip in vài dòng log ra chân 43 → LRC nhận rác trong ~0,1 s; không có xung BCLK nên MAX98357 không phát ra tiếng. Kiểm khi thử T4 lại.
+- LED xanh IO2 chỉ loé khi có tiếng (DIN = 2, lúc im DIN = 0) — giống T4b.
+- **Được:** giữ **LED RGB 48** cho đèn trạng thái GD3.
+
+## Bảng nối dây đầy đủ sau khi đổi
+
+| Linh kiện | Chân linh kiện | Phương án A | Phương án B |
+|---|---|---|---|
+| Màn ST7789 | VCC | 5V | 5V |
+| | GND | GND | GND |
+| | CS | 41 | 41 |
+| | RESET | EN | EN |
+| | DC | 40 | 40 |
+| | SDI (MOSI) | 47 | 47 |
+| | SCK | 21 | 21 |
+| | LED | 3V3 | 3V3 |
+| | SDO (MISO) | để trống | để trống |
+| Cảm ứng XPT2046 (đường riêng) | T_CLK | 1 | 1 |
+| | T_CS | 39 | 39 |
+| | T_DIN | 38 | 38 |
+| | T_DO | 42 | 42 |
+| | T_IRQ | để trống | để trống |
+| Loa MAX98357 | LRC | **2** | **43** |
+| | BCLK | **3** | **3** |
+| | DIN | **48** | **2** |
+| | VIN | 5V (củ sạc 5 V 2 A) | 5V (củ sạc 5 V 2 A) |
+| | GND | GND | GND |
+| | GAIN, SD | để trống | để trống |
+| Nút QUÉT | 1 chân / chân chéo | 14 / GND | 14 / GND |
+| Camera OV5640 | cáp mềm 24 chân | khe camera (4–13, 15–18) | khe camera (4–13, 15–18) |
+| LED RGB trên bo (GD3) | — | ~~48~~ (bị loa chiếm) | **48** |
+| Đèn chiếu khay qua MOSFET (GD3, tuỳ chọn) | cổng MOSFET | không còn chân | **44** |
+| Cổng COM6 (USB-UART) | TX 43 / RX 44 | dùng được | không dùng (43 cho loa, 44 cho đèn) |
+
+**Không đổi:** màn, cảm ứng (BUS_RIENG), nút 14, camera. Cấm dùng như cũ: 33–37 (PSRAM), 19/20 (USB gốc), 0/45/46.
+
+## Sau khi bạn chọn
+1. Tôi sửa `cau_hinh.h` (`LOA_BCLK`, `LOA_LRC`, `LOA_DIN`) — firmware có sẵn kiểm báo lỗi nếu chân loa trùng chân cảm ứng.
+2. Sửa sketch `kiosk\test\t4b_loa_chan_doan` sang chân mới, hướng dẫn bạn nối lại **từng dây** (dây nào vào lỗ nào), cấp củ sạc 5 V 2 A, chạy T4b trước rồi mới bật loa trong firmware.
+3. Cập nhật sơ đồ nối dây (`so-do-noi-day.*` hiện vẫn là bản bus chung).

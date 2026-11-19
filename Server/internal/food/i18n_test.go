@@ -212,6 +212,9 @@ func TestAdminWriteViSyncAndCascade(t *testing.T) {
 		{base + "/translations/fr", `{"name":"x"}`, "unsupported language"},
 		{base + "/translations/ja", `{"name":"  "}`, "translation name required"},
 		{base + "/allergens", `{"codes":["peanut","durian"]}`, "invalid allergen code"},
+		// N5-H9: không lộ tên struct Go / chữ lỗi JSON của thư viện
+		{base + "/allergens", `{"code":["peanut"]}`, "Key: 'Codes' Error:Field validation for 'Codes' failed on the 'required' tag"},
+		{base + "/translations/ja", `{`, "malformed request"},
 	} {
 		if w, out := do(t, r, call{method: "PUT", path: tc.path, body: tc.body}); w.Code != 400 || out["error"] != tc.want {
 			t.Fatalf("%s: %d %v", tc.path, w.Code, out)
@@ -274,7 +277,7 @@ func TestImportTwiceSameResult(t *testing.T) {
 		t.Fatalf("import sai: %d %v", w.Code, out)
 	}
 	if w, out := do(t, r, call{method: "POST", path: "/admin/foods/import", body: strings.Replace(file, `"trung"`, `"tay"`, 1)}); w.Code != 400 ||
-		!strings.Contains(out["error"].(string), "failed on the 'oneof' tag") {
+		out["error"] != "Key: 'Region' Error:Field validation for 'Region' failed on the 'oneof' tag" {
 		t.Fatalf("import region sai: %d %v", w.Code, out)
 	}
 	if dump(t, db) != before {

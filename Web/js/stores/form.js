@@ -29,7 +29,7 @@ export const openingHours = (s) =>
 
 export const rating = (s) =>
   s.rating_count
-    ? h`<span class="inline-flex items-center gap-1 tabular">${icon(Star, 'size-3.5 fill-current text-warning')}${s.rating.toFixed(1)}<span class="text-muted">(${s.rating_count})</span></span>`
+    ? h`<span class="inline-flex items-center gap-1 tabular">${icon(Star, 'size-3.5 fill-sun text-ink')}${s.rating.toFixed(1)}<span class="text-muted">(${s.rating_count})</span></span>`
     : h`<span class="text-muted">Chưa có đánh giá</span>`
 
 const PHONE_RE = /^\+?[\d\s.-]+$/

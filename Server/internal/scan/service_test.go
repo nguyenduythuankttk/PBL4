@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -96,7 +97,7 @@ func TestRecognizedIsComputedOnRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := svc.List(userID, ListQuery{Page: 1, Size: 20})
+	list, err := svc.List(&userID, ListQuery{Page: 1, Size: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,8 +216,29 @@ func TestScanResponseCarriesFood(t *testing.T) {
 	if f := got.Food; f == nil || f.FoodID != bun.FoodID || f.Names["en"] != "Bún bò Huế" || f.Names["ja"] != "Bún bò Huế" || len(f.Allergens) != 0 {
 		t.Fatalf("food sau confirm: %+v", got.Food)
 	}
-	list, err := svc.List(user, ListQuery{Page: 1, Size: 10})
+	list, err := svc.List(&user, ListQuery{Page: 1, Size: 10})
 	if err != nil || len(list.Items) != 2 || list.Items[0].Food != nil && list.Items[0].Food.FoodID == 0 {
 		t.Fatalf("list: %v %+v", err, list)
+	}
+}
+
+// GET /admin/scans (N6-W7): userID = nil -> scan của mọi người, mới nhất trước; có userID -> chỉ scan người đó xem được
+func TestListAllForAdmin(t *testing.T) {
+	db := newTestDB(t)
+	svc := newTestService(t, db, `[{"label":"pho","confidence":0.9}]`, 0.6)
+	a, b := uuid.New(), uuid.New()
+	for _, u := range []uuid.UUID{a, b, b} {
+		if _, err := svc.Create(context.Background(), CreateInput{UserID: u, Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Model(&Scan{}).Where("user_id = ?", a).Update("created_at", time.Now().Add(-time.Hour)) // scan của a cũ nhất
+	all, err := svc.List(nil, ListQuery{Page: 1, Size: 1})
+	if err != nil || all.Total != 3 || len(all.Items) != 1 || all.Items[0].UserID != b {
+		t.Fatalf("admin: %v %+v", err, all)
+	}
+	mine, err := svc.List(&a, ListQuery{Page: 1, Size: 10})
+	if err != nil || mine.Total != 1 || mine.Items[0].UserID != a {
+		t.Fatalf("user a: %v %+v", err, mine)
 	}
 }

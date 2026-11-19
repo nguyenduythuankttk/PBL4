@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/webp" href="/san/bump_logo.webp" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>In mã QR quán · SAN Admin</title>
+    <link rel="stylesheet" href="/css/stores/qr.css" />
+    <script type="module" src="/js/stores/qr.js"></script>
+  </head>
+  <body>
+    <div id="shell" class="lg:pl-68">
+      <main id="main" class="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10 lg:pt-12">
+        <div data-picker>
+          <header class="mb-8 sm:mb-10">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div class="min-w-0">
+                <h1 class="text-[2.25rem] leading-[1.05] font-black tracking-[-0.025em] text-balance text-fg sm:text-[2.75rem] lg:text-[3.25rem]">In mã QR quán</h1>
+                <p class="mt-3 max-w-2xl text-base leading-relaxed text-pretty text-muted">Chọn quán, in thẻ khổ A6 (mỗi quán 1 thẻ) để dán tại quán. Khách mở app SAN quét mã để check-in.</p>
+              </div>
+              <div class="flex flex-wrap gap-2 self-start sm:self-auto" data-actions></div>
+            </div>
+          </header>
+          <section class="card mb-8" id="stores"></section>
+        </div>
+        <div id="cards" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </main>
+    </div>
+  </body>
+</html>

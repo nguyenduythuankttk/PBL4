@@ -76,6 +76,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Latitude:        in.Latitude,
 		Longitude:       in.Longitude,
 		FramesConfirmed: in.FramesConfirmed,
+		StartedAt:       in.StartedAt,
 	}
 	seen := make(map[uint]bool, len(foods))
 	var unknown []string // label AI trả về mà bảng foods chưa có
@@ -238,7 +239,8 @@ func (s *Service) Get(id uint, userID uuid.UUID) (*Response, error) {
 	return s.response(sc)
 }
 
-func (s *Service) List(userID uuid.UUID, q ListQuery) (*ListResponse, error) {
+// List: userID = nil -> mọi scan (web admin)
+func (s *Service) List(userID *uuid.UUID, q ListQuery) (*ListResponse, error) {
 	scans, total, err := s.repo.List(userID, q.DeviceID, (q.Page-1)*q.Size, q.Size)
 	if err != nil {
 		return nil, err

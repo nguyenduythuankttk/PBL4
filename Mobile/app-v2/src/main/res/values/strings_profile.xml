@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <!-- Chuỗi Trang 11 Hồ sơ và thời gian tương đối. Bản gốc tiếng Việt. -->
 <resources>
     <string name="profile_title">Hồ sơ</string>
@@ -18,14 +19,26 @@
     <!-- Phần trăm trong vòng nhỏ: "87%" -->
     <string name="profile_percent">%1$d%%</string>
     <string name="time_just_now">Vừa xong</string>
-    <string name="time_minutes">%1$d phút</string>
-    <string name="time_hours">%1$d giờ</string>
+    <plurals name="time_minutes">
+        <item quantity="other">%1$d phút</item>
+    </plurals>
+    <plurals name="time_hours">
+        <item quantity="other">%1$d giờ</item>
+    </plurals>
     <string name="time_yesterday">Hôm qua</string>
-    <string name="time_days">%1$d ngày</string>
+    <plurals name="time_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_stat_tried">Đã thử %1$d món</string>
-    <string name="cd_stat_stores">%1$d quán yêu thích</string>
-    <string name="cd_stat_posts">%1$d bài đã đăng</string>
+    <plurals name="cd_stat_tried">
+        <item quantity="other">Đã thử %1$d món</item>
+    </plurals>
+    <plurals name="cd_stat_stores">
+        <item quantity="other">%1$d quán yêu thích</item>
+    </plurals>
+    <plurals name="cd_stat_posts">
+        <item quantity="other">%1$d bài đã đăng</item>
+    </plurals>
     <!-- 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) -->
     <string name="profile_edit_title">Sửa hồ sơ</string>
     <string name="profile_phone_hint">0901 234 567</string>

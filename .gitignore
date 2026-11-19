@@ -30,3 +30,12 @@ __pycache__/
 
 # Firmware ESP32: WiFi, device key, IP server. Mau khong co gia tri that: Firmware/esp32-cam/secrets.example.h
 /Firmware/esp32-cam/secrets.h
+
+# Firmware kiosk (man LVGL + mang): WiFi / server / device key. Mau gia: Firmware/kiosk/kiosk_fw/secrets.example.h
+/Firmware/kiosk/kiosk_fw/secrets.h
+# File sinh ra khi chay cong cu (sticker LittleFS, anh LittleFS, anh chup man / camera)
+/Firmware/kiosk/littlefs/
+/Firmware/kiosk/build/
+/Firmware/kiosk/chup/
+/Firmware/kiosk/t1/
+/Firmware/kiosk/test/*/partitions.csv

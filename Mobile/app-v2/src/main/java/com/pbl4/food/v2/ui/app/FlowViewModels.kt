@@ -7,6 +7,7 @@ import com.pbl4.food.v2.data.Device
 import com.pbl4.food.v2.data.ErrorMessages
 import com.pbl4.food.v2.data.Food
 import com.pbl4.food.v2.data.Scan
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,17 +119,20 @@ class FoodDetailViewModel : ViewModel() {
     private val _state = MutableStateFlow(FoodUiState())
     val state: StateFlow<FoodUiState> = _state.asStateFlow()
     private var loadedId: Long? = null
+    private var job: Job? = null
 
-    fun load(foodId: Long, force: Boolean = false) {
-        // vào lại món đã mở (ViewModel sống theo Activity): giữ món đang hiện, đọc lại ngầm (tim đổi ở màn khác)
+    /** [lang] = ngôn ngữ nội dung chọn ở hàng VI / EN / JA (A7): đổi thì gọi lại API với ?lang=. */
+    fun load(foodId: Long, lang: String? = null, force: Boolean = false) {
+        // vào lại món đã mở (ViewModel sống theo Activity) hoặc đổi ngôn ngữ nội dung: giữ món đang hiện, đọc lại ngầm
         val silent = !force && loadedId == foodId && _state.value.food != null
         loadedId = foodId
         if (!silent) _state.value = FoodUiState(loading = true)
         val old = _state.value
-        viewModelScope.launch {
+        job?.cancel() // bấm VI -> EN -> JA nhanh: chỉ giữ lần gọi cuối, không để bản cũ về sau đè bản mới
+        job = viewModelScope.launch {
             try {
                 val saved = async { runCatching { AppGraph.favorites.isFood(foodId) }.getOrDefault(old.isSaved) }
-                _state.value = FoodUiState(loading = false, food = AppGraph.foods.get(foodId), isSaved = saved.await())
+                _state.value = FoodUiState(loading = false, food = AppGraph.foods.get(foodId, lang), isSaved = saved.await())
             } catch (e: Exception) {
                 if (!silent) _state.value = FoodUiState(loading = false, errorRes = ErrorMessages.of(e))
             }

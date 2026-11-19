@@ -64,8 +64,10 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
 /**
- * Nội dung gốc của món ăn. [lang] là ngôn ngữ nguồn; giao diện tự dịch qua dịch vụ chung.
- * API món hiện chỉ có tên và mô tả, chưa có thành phần hoặc dị ứng.
+ * Dữ liệu Trang 6 theo HOP-DONG-DA-NGON-NGU mục 4.2 (A7): GET /foods/:id?lang= trả tên, mô tả, thành phần theo ngôn ngữ
+ * (thiếu thì lùi tiếng Việt), dị ứng là mã. [lang] là ngôn ngữ server thật đã trả: khác ngôn ngữ app (món chưa có bản dịch,
+ * hoặc app dùng tiếng ngoài VI/EN/JA) thì màn hình dịch máy khi hiển thị (translatedText).
+ * [stickerKey]: mã món (hoặc tên tiếng Việt) để chọn sticker, vì [name] có thể là tiếng Anh / Nhật.
  */
 @Immutable
 data class FoodDetailUiState(
@@ -77,8 +79,11 @@ data class FoodDetailUiState(
     /** Tên chất gây dị ứng đã theo ngôn ngữ. Rỗng = chưa có thông tin: dải vẫn hiện "Chưa có thông tin dị ứng" (spec 1.15). */
     val allergens: List<String>,
     val isSaved: Boolean,
+    /** Chữ chay / không chay đã theo ngôn ngữ (Q8). null = server chưa có thông tin: không hiện dòng này. */
+    val vegetarian: String? = null,
     /** Ngôn ngữ app; null nếu ngôn ngữ máy không thuộc ba lối tắt VI/EN/JA. */
     val requestedLang: ContentLang? = lang,
+    val stickerKey: String = name,
 )
 
 /** Chiều cao hàng chọn ngôn ngữ (vùng chạm tối thiểu 48dp, spec 1.4). */
@@ -145,7 +150,7 @@ fun FoodDetailScreen(
                     // Khối tranh + hàng ngôn ngữ vắt ngang mép dưới (nửa trên nằm trên nền vàng)
                     Box {
                         Column {
-                            Hero(state.name, heroH)
+                            Hero(state.name, state.stickerKey, heroH)
                             Spacer(Modifier.height(ChipsHeight / 2))
                         }
                         LanguageChips(
@@ -171,6 +176,8 @@ fun FoodDetailScreen(
                             }
                         }
                         if (state.ingredients.isNotEmpty()) Ingredients(state.ingredients, state.lang.code, gap)
+                        // Q8: 1 dòng chữ, kiểu chữ có sẵn (chưa có mockup riêng cho chay), ngay trên dải dị ứng
+                        state.vegetarian?.let { Text(it, style = BumpTheme.typography.heading, color = c.moss, modifier = gap) }
                         // Không ẩn dải khi chưa có thông tin dị ứng (spec 1.15): dải hiện "Chưa có thông tin dị ứng"
                         AllergyBanner(state.allergens, gap)
                         BumpButton(
@@ -191,7 +198,7 @@ fun FoodDetailScreen(
  * sticker món lớn ở giữa. Ảnh K3 chỉ liền mạch theo chiều ngang nên KHÔNG lặp dọc: 1 ô 1024px phóng theo bề ngang là đủ cao.
  */
 @Composable
-private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
+private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.ui.unit.Dp) {
     val c = BumpTheme.colors
     Box(
         Modifier
@@ -205,7 +212,7 @@ private fun Hero(foodName: String, height: androidx.compose.ui.unit.Dp) {
             androidx.compose.ui.res.painterResource(R.drawable.pattern_herbs), contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
-        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f))
+        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f), food = stickerKey)
     }
 }
 
@@ -293,6 +300,7 @@ internal val PreviewDetailVi = FoodDetailUiState(
     ingredients = listOf("bún", "thịt bò", "sả", "ớt", "mắm ruốc"),
     allergens = listOf("mắm ruốc", "hải sản"),
     isSaved = false,
+    vegetarian = "Không chay",
 )
 
 // Nội dung EN / JA dưới đây chỉ dùng để kiểm tra bố cục trong Preview.

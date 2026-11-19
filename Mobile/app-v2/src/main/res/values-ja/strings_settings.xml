@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TODO(dịch): Trang 15 Cài đặt, bản tạm giống tiếng Việt. Cần dịch sang tiếng Nhật (người dùng tự duyệt). -->
+<!-- FILE SINH TỰ ĐỘNG — sửa i18n/*.tsv rồi chạy: python3 scripts/i18n_build.py -->
 <resources>
-    <string name="settings_title">Cài đặt</string>
-    <string name="settings_language_title">Ngôn ngữ</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_language_title">言語</string>
     <string name="lang_system">Ngôn ngữ hệ thống</string>
     <string name="lang_system_current">Ngôn ngữ hệ thống (%1$s)</string>
-    <string name="settings_no_camera">Chưa có camera</string>
-    <string name="settings_change_email">Đổi email</string>
-    <string name="settings_change_password">Đổi mật khẩu</string>
-    <string name="settings_logout">Đăng xuất</string>
-    <string name="settings_logout_confirm">Đăng xuất?</string>
-    <string name="settings_new_email">Email mới</string>
-    <string name="settings_send_code">Gửi mã</string>
-    <string name="settings_email_changed">Đã đổi email.</string>
-    <string name="settings_rotate_title">Tạo lại khóa?</string>
-    <string name="settings_rotate_body">Khóa cũ sẽ ngừng hoạt động ngay.</string>
-    <string name="settings_rotate_confirm">Tạo lại</string>
-    <string name="settings_new_key_title">Khóa mới</string>
-    <string name="settings_new_key_body">Khóa chỉ hiện 1 lần. Chép vào DEVICE_KEY trong Firmware/esp32-cam/secrets.h rồi nạp lại camera.</string>
-    <string name="settings_language_system">Máy này chưa đổi ngôn ngữ riêng cho app được, đã mở Cài đặt ngôn ngữ của máy.</string>
+    <string name="settings_no_camera">カメラはまだありません</string>
+    <string name="settings_change_email">メールアドレスを変更</string>
+    <string name="settings_change_password">パスワードを変更</string>
+    <string name="settings_logout">ログアウト</string>
+    <string name="settings_logout_confirm">ログアウトしますか？</string>
+    <string name="settings_new_email">新しいメールアドレス</string>
+    <string name="settings_send_code">コードを送信</string>
+    <string name="settings_email_changed">メールアドレスを変更しました。</string>
+    <string name="settings_rotate_title">キーを再発行しますか？</string>
+    <string name="settings_rotate_body">古いキーはすぐに使えなくなります。</string>
+    <string name="settings_rotate_confirm">再発行</string>
+    <string name="settings_new_key_title">新しいキー</string>
+    <string name="settings_new_key_body">このキーは一度だけ表示されます。Firmware/esp32-cam/secrets.h の DEVICE_KEY にコピーして、カメラに書き込み直してください。</string>
+    <string name="settings_language_system">この端末ではアプリ別の言語を設定できないため、端末の言語設定を開きました。</string>
     <!-- Mô tả cho trình đọc màn hình -->
-    <string name="cd_settings_language">Đổi ngôn ngữ</string>
-    <string name="cd_rotate_key">Tạo lại khóa camera</string>
-    <string name="settings_email_hint">Mã xác nhận sẽ gửi tới email mới</string>
-    <string name="settings_save">Lưu</string>
-    <string name="settings_password_current">Mật khẩu hiện tại</string>
-    <string name="settings_password_new">Mật khẩu mới</string>
-    <string name="settings_password_repeat">Nhập lại mật khẩu mới</string>
-    <string name="settings_password_mismatch">Mật khẩu mới không khớp.</string>
-    <string name="settings_copy">Sao chép</string>
-    <string name="settings_key_copied">Đã chép khóa.</string>
-    <string name="settings_stay">Ở lại</string>
-    <string name="settings_logout_body">Bạn sẽ cần đăng nhập lại.</string>
+    <string name="cd_settings_language">言語を変更</string>
+    <string name="cd_rotate_key">カメラのキーを再発行</string>
+    <string name="settings_email_hint">確認コードは新しいメールアドレスに送られます</string>
+    <string name="settings_save">保存</string>
+    <string name="settings_password_current">現在のパスワード</string>
+    <string name="settings_password_new">新しいパスワード</string>
+    <string name="settings_password_repeat">新しいパスワード（確認）</string>
+    <string name="settings_password_mismatch">新しいパスワードが一致しません。</string>
+    <string name="settings_copy">コピー</string>
+    <string name="settings_key_copied">キーをコピーしました。</string>
+    <string name="settings_stay">このまま</string>
+    <string name="settings_logout_body">もう一度ログインが必要になります。</string>
 </resources>

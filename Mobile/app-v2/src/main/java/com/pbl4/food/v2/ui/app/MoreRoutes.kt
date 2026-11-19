@@ -195,9 +195,10 @@ fun ProfileRoute(
                     tab = s.tab,
                     posts = s.posts.map { ProfilePost(it.id, it.images.firstOrNull(), it.reactionCount) },
                     book = buildBook(s.foods, s.tried),
-                    postcards = emptyList(), // Cần backend: check-in quán
+                    postcards = buildPostcards(s.checkins, s.scans, s.foods),
                     scans = s.scans.take(50).map { it.toItem() },
                     saved = s.favoriteFoods.map { SavedItem(it.id, it.name, false) } + s.favoriteStores.map { SavedItem(it.id, it.name, true) },
+                    footprints = buildFootprints(s.checkins),
                 )
             }
             ProfileScreen(

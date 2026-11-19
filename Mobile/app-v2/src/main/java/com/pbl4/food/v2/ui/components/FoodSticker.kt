@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.FoodNames
 import com.pbl4.food.v2.ui.theme.BumpTheme
 import java.text.Normalizer
 
@@ -43,9 +44,15 @@ fun foodLabelOf(text: String): String {
     return noMarks.replace(Regex("[^a-z0-9]+"), "_").trim('_')
 }
 
+/**
+ * Mã món từ mã / tên ở BẤT KỲ ngôn ngữ nào: tra bảng tên đã gặp trong dữ liệu API trước ("Mì Quảng noodles" -> mi_quang,
+ * A7), không có thì bỏ dấu tên tiếng Việt như cũ.
+ */
+fun foodKeyOf(text: String): String = FoodNames.labelOf(text) ?: foodLabelOf(text)
+
 /** Sticker vẽ tay của 30 món (asset-food-1..5.png -> res/drawable-nodpi/food_*.webp). Món lạ trả null. */
 @DrawableRes
-fun foodStickerRes(label: String): Int? = when (foodLabelOf(label)) {
+fun foodStickerRes(label: String): Int? = when (foodKeyOf(label)) {
     "pho" -> R.drawable.food_pho
     "bun_bo_hue" -> R.drawable.food_bun_bo_hue
     "bun_rieu" -> R.drawable.food_bun_rieu
@@ -118,7 +125,7 @@ fun FoodSticker(
         when {
             // món đã biết nhưng chưa thử: bát / đĩa trống nét chì, KHÔNG lộ tranh món
             untried && res != null -> Image(
-                painterResource(if (foodLabelOf(key) in BowlFoods) R.drawable.bowl_empty else R.drawable.plate_empty),
+                painterResource(if (foodKeyOf(key) in BowlFoods) R.drawable.bowl_empty else R.drawable.plate_empty),
                 null, contentScale = ContentScale.Fit, modifier = Modifier.size(size), // cùng cỡ ô sticker (S/M), ảnh không có viền trắng
             )
             painter != null -> Image(painter, null, contentScale = ContentScale.Fit, colorFilter = filter, modifier = Modifier.size(size))

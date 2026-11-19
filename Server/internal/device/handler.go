@@ -76,7 +76,7 @@ func CurrentDeviceID(c *gin.Context) uint {
 func (h *Handler) Heartbeat(c *gin.Context) {
 	var req HeartbeatRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	if err := h.svc.Heartbeat(CurrentDeviceID(c), req.IP); err != nil {
@@ -94,7 +94,7 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 	var req CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Create(userID, &req)
@@ -215,7 +215,7 @@ func (h *Handler) Join(c *gin.Context) {
 	}
 	var req JoinRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.BindError(c, err)
 		return
 	}
 	res, err := h.svc.Join(userID, &req)
