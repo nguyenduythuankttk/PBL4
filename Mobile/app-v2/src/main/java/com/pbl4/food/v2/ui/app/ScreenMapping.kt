@@ -22,14 +22,16 @@ import java.util.TimeZone
 
 /**
  * Mã món "đã thử", mới nhất trước: món hạng 1 của các scan recognized (người dùng chốt 13/11).
+ * Thêm 18/11 (Q10): lượt quét người dùng đã XÁC NHẬN món (POST /scans/:id/confirm, "Báo sai món" / chọn món ở Trang 7)
+ * cũng tính, và món xác nhận thắng món AI đoán: người dùng đã khẳng định mình ăn món đó.
  * HẠN CHẾ (ghi báo cáo): tính MỌI scan tài khoản xem được, kể cả lượt quét của khách khác ở camera kiosk mình sở hữu.
  * Scan chỉ có food_id nên cần [foods] để đổi sang mã món. [scans] phải xếp mới nhất trước (như GET /scans).
  */
 fun triedLabelsNewestFirst(scans: List<Scan>, foods: List<FoodBrief>): List<String> {
     val labelOf = foods.associate { it.id to it.label }
     return scans.asSequence()
-        .filter { it.recognized }
-        .mapNotNull { s -> s.results.firstOrNull()?.foodId?.let { labelOf[it] } }
+        .mapNotNull { s -> s.confirmedFoodId ?: s.results.firstOrNull()?.foodId?.takeIf { s.recognized } }
+        .mapNotNull { labelOf[it] }
         .distinct()
         .toList()
 }
