@@ -14,6 +14,10 @@ import com.pbl4.food.v2.ui.menu.MenuItem
 import com.pbl4.food.v2.ui.menu.MenuDrawer
 import com.pbl4.food.v2.ui.notifications.PreviewNotifications
 import com.pbl4.food.v2.ui.notifications.NotificationsScreen
+import com.pbl4.food.v2.data.AppLanguage
+import com.pbl4.food.v2.ui.i18n.TranslationProvider
+import com.pbl4.food.v2.ui.i18n.currentAppLanguage
+import com.pbl4.food.v2.ui.i18n.languageSelection
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,8 +33,6 @@ import com.pbl4.food.v2.data.FoodRegion
 import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.ContentLang
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
-import com.pbl4.food.v2.ui.detail.PreviewDetailEn
-import com.pbl4.food.v2.ui.detail.PreviewDetailJa
 import com.pbl4.food.v2.ui.detail.PreviewDetailMissing
 import com.pbl4.food.v2.ui.detail.PreviewDetailVi
 import com.pbl4.food.v2.ui.home.HomeScreen
@@ -100,7 +102,6 @@ class DebugScreensActivity : ComponentActivity() {
         val start = intent.getStringExtra("screen") ?: "home"
         setContent {
             var screen by rememberSaveable { mutableStateOf(start) }
-            var lang by rememberSaveable { mutableStateOf(ContentLang.VI) }
             var saved by rememberSaveable { mutableStateOf(false) }
             var scanning by rememberSaveable { mutableStateOf(true) }
             var storeFilter by rememberSaveable { mutableStateOf<StoreFilter?>(null) }
@@ -117,7 +118,7 @@ class DebugScreensActivity : ComponentActivity() {
                     BumpTab.Notifications -> "notifications"
                 }
             }
-            BumpTheme {
+            BumpTheme { TranslationProvider {
                 when (screen) {
                     // Home: kéo / bấm tay nắm để mở tấm; bấm ghim món -> Trang 6; tab la bàn -> Trang 4
                     "home", "home-expanded" -> HomeScreen(
@@ -159,21 +160,14 @@ class DebugScreensActivity : ComponentActivity() {
                     }
                     "detail", "detail-missing" -> {
                         BackHandler { screen = "result" }
-                        // "detail-missing": món chưa có bản dịch EN/JA và chưa có thông tin dị ứng (spec 1.15)
-                        val content = if (screen == "detail-missing") {
-                            PreviewDetailMissing.copy(requestedLang = if (lang == ContentLang.VI) ContentLang.JA else lang)
-                        } else {
-                            when (lang) {
-                                ContentLang.VI -> PreviewDetailVi
-                                ContentLang.EN -> PreviewDetailEn
-                                ContentLang.JA -> PreviewDetailJa
-                            }
-                        }
+                        // Use source content so this screen exercises the same API translation as production.
+                        val content = if (screen == "detail-missing") PreviewDetailMissing else PreviewDetailVi
+                        val language = currentAppLanguage().substringBefore('-')
                         FoodDetailScreen(
-                            content.copy(isSaved = saved),
+                            content.copy(isSaved = saved, requestedLang = ContentLang.entries.firstOrNull { it.code == language }),
                             onBack = { screen = "result" },
                             onToggleSave = { saved = !saved },
-                            onSelectLang = { lang = it },
+                            onSelectLang = { AppLanguage.set(this@DebugScreensActivity, it.code) },
                             onFindStores = { screen = "stores-noloc" },
                             onSelectTab = {},
                             hasNewNotification = true,
@@ -247,7 +241,7 @@ class DebugScreensActivity : ComponentActivity() {
                             hasNewNotification = true,
                         )
                     }
-                    "welcome" -> WelcomeScreen("vi", onChoose = { screen = "login" })
+                    "welcome" -> WelcomeScreen(languageSelection(), onChoose = { AppLanguage.set(this@DebugScreensActivity, it); screen = "login" })
                     "login" -> LoginScreen(LoginUiState(), "http://192.168.1.19:8080", { _, _ -> }, onBack = { screen = "welcome" }, onRegister = { screen = "register" })
                     "register" -> {
                         BackHandler { screen = "login" }
@@ -257,7 +251,7 @@ class DebugScreensActivity : ComponentActivity() {
                         BackHandler { screen = "register" }
                         OtpScreen("minhanh@gmail.com", false, null, 45, onBack = { screen = "register" }, onSubmit = {}, onResend = {})
                     }
-                    "settings" -> SettingsScreen(PreviewSettings, onBack = { screen = "profile" }, onLanguage = {}, onRotateKey = {}, onChangeEmail = { screen = "otp" }, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
+                    "settings" -> SettingsScreen(PreviewSettings.copy(language = languageSelection()), onBack = { screen = "profile" }, onLanguage = { screen = "dlg-language" }, onRotateKey = {}, onChangeEmail = { screen = "otp" }, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
                     "search" -> SearchScreen(PreviewSearch, onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = { screen = "detail" }, onStore = { screen = "store-card" }, onScanQr = { screen = "qr" }, onSelectTab = debugTab)
                     "qr" -> QrScreen(QrUiState(resultName = "Bún bò mụ Rơi"), onBack = { screen = "search" }, onScan = {}, onOpenResult = { screen = "store-card" })
                     "profile" -> ProfileScreen(
@@ -298,10 +292,10 @@ class DebugScreensActivity : ComponentActivity() {
                     "error" -> StatusScreen("Bản đồ", "Không kết nối được", onMenu = { screen = "menu" }, onRetry = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
                     "loading" -> StatusScreen("Bản đồ", null, loading = true, onMenu = {}, selectedTab = BumpTab.Explore, onSelectTab = debugTab)
                     "dlg-language", "dlg-email", "dlg-password", "dlg-rotate", "dlg-key", "dlg-logout" -> {
-                        SettingsScreen(PreviewSettings, onBack = {}, onLanguage = {}, onRotateKey = {}, onChangeEmail = {}, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
+                        SettingsScreen(PreviewSettings.copy(language = languageSelection()), onBack = {}, onLanguage = {}, onRotateKey = {}, onChangeEmail = {}, onChangePassword = {}, onLogout = {}, onSelectTab = debugTab)
                         val close = { screen = "settings" }
                         when (screen) {
-                            "dlg-language" -> LanguageDialog("vi", onPick = { close() }, onDismiss = close)
+                            "dlg-language" -> LanguageDialog(languageSelection(), onPick = { AppLanguage.set(this@DebugScreensActivity, it); close() }, onDismiss = close)
                             "dlg-email" -> NewEmailDialog(false, null, onSend = { close() }, onDismiss = close)
                             "dlg-password" -> ChangePasswordDialog(null, onSave = { _, _ -> close() }, onDismiss = close)
                             "dlg-rotate" -> RotateKeyDialog(onConfirm = { screen = "dlg-key" }, onDismiss = close)
@@ -344,7 +338,7 @@ class DebugScreensActivity : ComponentActivity() {
                     "camera-denied" -> com.pbl4.food.v2.ui.phonescan.CameraDenied(onBack = { screen = "home" }, onTab = debugTab, onRetry = {}, onUseKiosk = { screen = "scan" })
                     // mockup bump-man-moi-2: "Đã check-in rồi" (Trang 9 + dấu ĐÃ ĐẾN + thông báo), "Quá xa quán", "Xin quyền vị trí"
                     "qr-checkin" -> StoreCardScreen(
-                        PreviewStoreCard.copy(visited = true, notice = androidx.compose.ui.res.stringResource(com.pbl4.food.v2.R.string.checkin_already)),
+                        PreviewStoreCard.copy(visited = true, notice = com.pbl4.food.v2.ui.i18n.stringResource(com.pbl4.food.v2.R.string.checkin_already)),
                         onBack = { screen = "stores" }, onToggleFavorite = {}, onDirections = {}, onToggleCollect = {}, onDish = { screen = "detail" },
                     )
                     "qr-far" -> com.pbl4.food.v2.ui.checkin.TooFarScreen(1200, onBack = { screen = "qr" }, onDirections = {}, onLater = { screen = "qr" })
@@ -363,7 +357,7 @@ class DebugScreensActivity : ComponentActivity() {
                         onSelectTab = {},
                         hasNewNotification = true,
                     )
-                }
+                } }
             }
         }
     }

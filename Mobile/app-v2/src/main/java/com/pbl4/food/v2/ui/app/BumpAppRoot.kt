@@ -27,12 +27,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.data.AppGraph
+import com.pbl4.food.v2.data.AppLanguage
+import com.pbl4.food.v2.ui.i18n.currentAppLanguage
 import com.pbl4.food.v2.data.LocationReader
 import com.pbl4.food.v2.data.Store
 import com.pbl4.food.v2.data.Scan
@@ -40,7 +42,6 @@ import com.pbl4.food.v2.ui.common.RemoteImage
 import com.pbl4.food.v2.ui.common.StatusScreen
 import com.pbl4.food.v2.ui.components.BumpTab
 import com.pbl4.food.v2.ui.components.ContentLang
-import com.pbl4.food.v2.data.AppLanguage
 import com.pbl4.food.v2.ui.detail.FoodDetailScreen
 import com.pbl4.food.v2.ui.detail.FoodDetailUiState
 import com.pbl4.food.v2.ui.detail.allergenNames
@@ -312,8 +313,10 @@ private fun LiveScanRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onNewSca
 private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFindStores: (Long, String) -> Unit) {
     val vm: FoodDetailViewModel = viewModel(key = "food-$foodId")
     val context = LocalContext.current
-    // A7: mở món thì nội dung theo ngôn ngữ app; hàng VI / EN / JA đổi ngôn ngữ nội dung (gọi lại API với ?lang=)
-    var lang by rememberSaveable { mutableStateOf(ContentLang.of(AppLanguage.current(context))) }
+    // A7: nội dung theo ngôn ngữ app (?lang=); hàng VI / EN / JA đổi ngôn ngữ cả app nên món tải lại theo.
+    // App dùng tiếng ngoài VI / EN / JA: tải tiếng Việt, màn hình dịch máy khi hiển thị.
+    val requested = ContentLang.entries.firstOrNull { it.code == java.util.Locale.forLanguageTag(currentAppLanguage()).language }
+    val lang = requested ?: ContentLang.VI
     LaunchedEffect(foodId, lang) { vm.load(foodId, lang.code) }
     val state by vm.state.collectAsStateWithLifecycle()
     val title = stringResource(R.string.detail_title)
@@ -330,12 +333,12 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
                 allergens = remember(food.allergens, lang) { allergenNames(context, food.allergens, lang.code) },
                 isSaved = state.isSaved,
                 vegetarian = remember(food.vegetarian, lang) { vegetarianName(context, food.vegetarian, lang.code) },
-                requestedLang = lang,
+                requestedLang = requested,
                 stickerKey = food.label ?: food.nameVi ?: food.name,
             ),
             onBack = onBack,
             onToggleSave = vm::toggleSave,
-            onSelectLang = { lang = it },
+            onSelectLang = { AppLanguage.set(context, it.code) },
             onFindStores = { onFindStores(food.id, food.name) },
             onSelectTab = onTab,
         )

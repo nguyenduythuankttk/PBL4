@@ -1,5 +1,7 @@
 package com.pbl4.food.v2.ui.search
 
+import com.pbl4.food.v2.ui.i18n.sourceString
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpTextLink
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
@@ -46,7 +48,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -215,11 +217,13 @@ private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, 
             Row(Modifier.fillMaxWidth().padding(top = w * 0.02f), horizontalArrangement = Arrangement.spacedBy(w * 0.025f)) {
                 listOf(R.string.search_try_1, R.string.search_try_2, R.string.search_try_3).forEachIndexed { i, res ->
                     val q = stringResource(res)
+                    // The catalog searches Vietnamese names; the translated label must not change its query.
+                    val sourceQuery = sourceString(res)
                     Box(
                         Modifier
                             .clip(BumpTheme.shapes.small)
                             .background(c.paper)
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery(q) }
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery(sourceQuery) }
                             .handBorder(c.ink, BumpTheme.shapes.small, seed = 166 + i, width = 2.dp)
                             .padding(horizontal = w * 0.025f, vertical = w * 0.012f),
                     ) { Text(q, style = scaled(BumpScale.sp(0.065f, 20f, 26f), FontWeight.Normal), color = c.ink, maxLines = 1) }
@@ -304,7 +308,7 @@ private fun FoodRow(food: SearchFood, sticker: Dp, w: Dp, onClick: () -> Unit) {
         Box(Modifier.size(sticker * 1.1f).background(PlateBeige, CircleShape), contentAlignment = Alignment.Center) {
             FoodSticker(contentDescription = "", size = sticker, food = food.name)
         }
-        Text(food.name, style = scaled(BumpScale.sp(0.08f, 26f, 32f), FontWeight.SemiBold), color = BumpTheme.colors.ink)
+        Text(translatedText(food.name), style = scaled(BumpScale.sp(0.08f, 26f, 32f), FontWeight.SemiBold), color = BumpTheme.colors.ink)
     }
 }
 

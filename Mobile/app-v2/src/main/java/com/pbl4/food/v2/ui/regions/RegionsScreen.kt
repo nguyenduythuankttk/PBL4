@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.regions
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,7 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -210,7 +211,7 @@ private fun SPath(
             }
             dishes.forEachIndexed { i, dish ->
                 val (x, y) = points[i]
-                val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, dish.name)
+                val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name))
                 Box(
                     Modifier
                         .offset(x = inset + x.dp - sticker / 2, y = inset + y.dp - sticker / 2)

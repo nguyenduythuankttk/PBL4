@@ -3,6 +3,8 @@
 <resources>
     <string name="settings_title">設定</string>
     <string name="settings_language_title">言語</string>
+    <string name="lang_system">Ngôn ngữ hệ thống</string>
+    <string name="lang_system_current">Ngôn ngữ hệ thống (%1$s)</string>
     <string name="settings_no_camera">カメラはまだありません</string>
     <string name="settings_change_email">メールアドレスを変更</string>
     <string name="settings_change_password">パスワードを変更</string>

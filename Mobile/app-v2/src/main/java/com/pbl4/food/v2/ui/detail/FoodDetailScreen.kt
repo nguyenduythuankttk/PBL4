@@ -38,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.AllergyBanner
 import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpButton
@@ -64,9 +65,9 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 
 /**
  * Dữ liệu Trang 6 theo HOP-DONG-DA-NGON-NGU mục 4.2 (A7): GET /foods/:id?lang= trả tên, mô tả, thành phần theo ngôn ngữ
- * (thiếu thì lùi tiếng Việt), dị ứng là mã. Server chưa có đa ngôn ngữ thì mọi thứ là tiếng Việt, thành phần / dị ứng rỗng.
- * Mọi chữ dưới đây đã theo ngôn ngữ [lang]. [stickerKey]: mã món (hoặc tên tiếng Việt) để chọn sticker, vì [name] có thể
- * là tiếng Anh / Nhật.
+ * (thiếu thì lùi tiếng Việt), dị ứng là mã. [lang] là ngôn ngữ server thật đã trả: khác ngôn ngữ app (món chưa có bản dịch,
+ * hoặc app dùng tiếng ngoài VI/EN/JA) thì màn hình dịch máy khi hiển thị (translatedText).
+ * [stickerKey]: mã món (hoặc tên tiếng Việt) để chọn sticker, vì [name] có thể là tiếng Anh / Nhật.
  */
 @Immutable
 data class FoodDetailUiState(
@@ -80,12 +81,10 @@ data class FoodDetailUiState(
     val isSaved: Boolean,
     /** Chữ chay / không chay đã theo ngôn ngữ (Q8). null = server chưa có thông tin: không hiện dòng này. */
     val vegetarian: String? = null,
-    /** Ngôn ngữ người dùng chọn. Khác [lang] (ngôn ngữ API trả về) = món chưa có bản dịch, API trả tiếng Việt. */
-    val requestedLang: ContentLang = lang,
+    /** Ngôn ngữ app; null nếu ngôn ngữ máy không thuộc ba lối tắt VI/EN/JA. */
+    val requestedLang: ContentLang? = lang,
     val stickerKey: String = name,
-) {
-    val missingTranslation: Boolean get() = requestedLang != lang
-}
+)
 
 /** Chiều cao hàng chọn ngôn ngữ (vùng chạm tối thiểu 48dp, spec 1.4). */
 private val ChipsHeight = 48.dp
@@ -95,7 +94,7 @@ private val ChipsHeight = 48.dp
  * khung-con-thieu.md): header = thanh trạng thái + 64dp (1 : 2 : 1); khối tranh 0,86W, không quá 42% chiều cao
  * màn, máy ngắn co tới 0,55W; hàng VI / EN / JA nằm vắt ngang mép dưới khối tranh như mockup; lề 5% W
  * (tối thiểu 16dp); khoảng dư chia đều; thanh dưới dính đáy; máy ngắn thì phần giữa cuộn được.
- * [onSelectLang]: đổi ngôn ngữ NỘI DUNG món (gọi lại API với ?lang=), không đổi ngôn ngữ của app.
+ * [onSelectLang]: đổi ngôn ngữ chung của toàn bộ app.
  */
 @Composable
 fun FoodDetailScreen(
@@ -120,7 +119,7 @@ fun FoodDetailScreen(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 BumpHeader(
-                    title = state.name,
+                    title = translatedText(state.name, state.lang.code),
                     start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
                     // Theo mockup (spec 1.15, 13/11): khối phải có 2 icon, tim lưu món + chuông thông báo
                     end = listOf(
@@ -170,25 +169,13 @@ fun FoodDetailScreen(
                         verticalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         val gap = Modifier.padding(vertical = d.blockGap / 2)
-                        // Chưa có bản dịch (spec 1.15): nội dung tiếng Việt + 1 dòng nhỏ ngay dưới hàng VI / EN / JA
-                        val description: @Composable () -> Unit = {
+                        Column(gap) {
                             state.description?.let {
                                 // mockup: chữ mô tả ~20sp, lớn hơn cỡ Body 16sp
-                                Text(it, style = BumpTheme.typography.body.copy(fontSize = 20.sp, lineHeight = 26.sp), color = c.ink)
+                                Text(translatedText(it, state.lang.code), style = BumpTheme.typography.body.copy(fontSize = 20.sp, lineHeight = 26.sp), color = c.ink)
                             }
                         }
-                        Column(gap) {
-                            if (state.missingTranslation) {
-                                Text(
-                                    stringResource(R.string.detail_no_translation),
-                                    style = BumpTheme.typography.caption,
-                                    color = c.moss,
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
-                            }
-                            description()
-                        }
-                        if (state.ingredients.isNotEmpty()) Ingredients(state.ingredients, gap)
+                        if (state.ingredients.isNotEmpty()) Ingredients(state.ingredients, state.lang.code, gap)
                         // Q8: 1 dòng chữ, kiểu chữ có sẵn (chưa có mockup riêng cho chay), ngay trên dải dị ứng
                         state.vegetarian?.let { Text(it, style = BumpTheme.typography.heading, color = c.moss, modifier = gap) }
                         // Không ẩn dải khi chưa có thông tin dị ứng (spec 1.15): dải hiện "Chưa có thông tin dị ứng"
@@ -234,10 +221,11 @@ private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.
  * nhiều hơn thì vuốt ngang. Tranh ing_* (25 nguyên liệu); nguyên liệu ngoài danh sách mới dùng vòng tròn màu.
  */
 @Composable
-private fun Ingredients(items: List<String>, modifier: Modifier = Modifier) {
+private fun Ingredients(items: List<String>, sourceLanguage: String, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val fills = listOf(c.sun, c.brick, c.moss, c.turmeric, c.paper)
-    val label = stringResource(R.string.cd_ingredients, items.joinToString(stringResource(R.string.list_separator)))
+    val translated = items.map { translatedText(it, sourceLanguage) }
+    val label = stringResource(R.string.cd_ingredients, translated.joinToString(stringResource(R.string.list_separator)))
     val fits = items.size <= 5
     Row(
         modifier
@@ -257,7 +245,7 @@ private fun Ingredients(items: List<String>, modifier: Modifier = Modifier) {
                         .handBorder(c.ink, CircleShape, seed = 110 + i),
                 )
                 Text(
-                    name,
+                    translated[i],
                     style = BumpTheme.typography.caption, // 12sp: "mắm ruốc" vừa 1 dòng như mockup
                     color = c.ink,
                     maxLines = 2,
@@ -315,7 +303,7 @@ internal val PreviewDetailVi = FoodDetailUiState(
     vegetarian = "Không chay",
 )
 
-// TODO(dịch): bản EN / JA của nội dung món là dữ liệu giả để xem bố cục; nội dung thật do admin nhập.
+// Nội dung EN / JA dưới đây chỉ dùng để kiểm tra bố cục trong Preview.
 internal val PreviewDetailJa = PreviewDetailVi.copy(
     name = "ブンボーフエ",
     lang = ContentLang.JA,
@@ -401,7 +389,7 @@ private fun FoodDetailPreviewEn() = DetailPreview(
     ),
 )
 
-/** Dữ liệu giả: khách chọn JA nhưng món chưa có bản dịch, API trả tiếng Việt; món chưa có thông tin dị ứng. */
+/** Dữ liệu nguồn tiếng Việt; lựa chọn JA sẽ được dịch tự động khi chạy app. */
 internal val PreviewDetailMissing = PreviewDetailVi.copy(
     name = "Bánh tráng nướng Đà Lạt",
     requestedLang = ContentLang.JA,

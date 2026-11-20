@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
@@ -29,7 +29,8 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 fun AllergyBanner(allergens: List<String>, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
-    // Rỗng = chưa có thông tin dị ứng: vẫn hiện dải (spec 1.15), không để khách hiểu nhầm là "không có chất gây dị ứng"
+    // Rỗng = chưa có thông tin dị ứng: vẫn hiện dải (spec 1.15), không để khách hiểu nhầm là "không có chất gây dị ứng".
+    // Tên chất dị ứng KHÔNG dịch máy (hợp đồng đa ngôn ngữ, an toàn cho khách): giữ nguyên văn tới khi có nhãn cố định theo mã.
     val text = if (allergens.isEmpty()) stringResource(R.string.detail_allergy_unknown)
     else stringResource(R.string.detail_allergy, allergens.joinToString(stringResource(R.string.list_separator)))
     Row(

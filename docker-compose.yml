@@ -1,0 +1,77 @@
+# Cả hệ thống: MySQL + MongoDB + server Go + AI + web admin. Mọi cấu hình nằm trong .env (mẫu: .env.example).
+#   docker compose up -d --build     bật / cập nhật
+#   docker compose logs -f api       xem log server
+# Database chỉ mở trong mạng Docker. Lần đầu (volume còn trống) MySQL nạp db/mysql/*.sql.gz, MongoDB nạp
+# db/mongo/pbl4.archive.gz nếu có. Nạp lại từ đầu: docker compose down -v (XOÁ hết dữ liệu trong Docker).
+name: pbl4
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: --default-time-zone=+07:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: ${DB_NAME:?}
+      MYSQL_USER: ${DB_USER:?}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - mysql:/var/lib/mysql
+      - ./db/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # ping qua TCP: lúc đang nạp dump MySQL chỉ mở socket, ping socket báo sẵn sàng quá sớm
+      test: mysqladmin ping -h 127.0.0.1 --silent
+      interval: 5s
+      retries: 60
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?}
+    volumes:
+      - mongo:/data/db
+      - ./db/mongo:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: mongosh --quiet --eval 'db.runCommand({ping:1})'
+      interval: 5s
+      retries: 60
+
+  ai:
+    build: AI/ai-service
+    restart: unless-stopped
+
+  api:
+    build: Server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # địa chỉ trong mạng Docker, thắng giá trị cùng tên trong .env
+      PORT: "8080"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      MONGO_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      AI_URL: http://ai:8001
+      TZ: Asia/Ho_Chi_Minh
+      GIN_MODE: release
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  web:
+    build:
+      context: Web
+      args:
+        VITE_API_URL: ${VITE_API_URL:?}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8000}:80"
+
+volumes:
+  mysql:
+  mongo:

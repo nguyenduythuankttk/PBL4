@@ -3,6 +3,8 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_language_title">Language</string>
+    <string name="lang_system">Ngôn ngữ hệ thống</string>
+    <string name="lang_system_current">Ngôn ngữ hệ thống (%1$s)</string>
     <string name="settings_no_camera">No camera yet</string>
     <string name="settings_change_email">Change email</string>
     <string name="settings_change_password">Change password</string>

@@ -39,3 +39,7 @@ __pycache__/
 /Firmware/kiosk/chup/
 /Firmware/kiosk/t1/
 /Firmware/kiosk/test/*/partitions.csv
+
+# Docker (docker-compose.yml): biến môi trường thật và bản dump database (dữ liệu người dùng)
+/.env
+/db/**/*.gz

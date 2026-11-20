@@ -51,8 +51,19 @@ Cả hai luồng đều qua ngưỡng `AI_MIN_CONFIDENCE`: dưới ngưỡng th�
 | `Web/.env` | `Web/.env.example` | `VITE_API_URL`, `VITE_AI_URL` |
 | `Firmware/esp32-cam/secrets.h` | `Firmware/esp32-cam/secrets.example.h` | WiFi, `SERVER_URL` (IP LAN của laptop), `DEVICE_KEY` |
 | `Mobile/local.properties` | — | `API_URL=http://<IP LAN laptop>:8080`, key Vietmap |
+| `.env` (thư mục gốc) | `.env.example` | Chạy bằng Docker: mật khẩu database, địa chỉ public, key của server |
 
 **Device key bị lộ** (lỡ commit, gửi nhầm): web admin → Thiết bị → **Tạo lại key** (`POST /api/v1/devices/:id/rotate-key`). Key cũ hết hiệu lực ngay; dán key mới vào `secrets.h` rồi nạp lại firmware.
+
+## Chạy bằng Docker (deploy)
+
+MySQL, MongoDB, server Go, AI và web admin chạy chung bằng `docker-compose.yml`, mọi cấu hình nằm trong `.env` ở thư mục gốc.
+
+1. `cp .env.example .env` rồi điền (khi deploy đổi các địa chỉ `localhost` thành IP / tên miền của máy chủ).
+2. Đặt model vào `AI/ai-service/model/food30.onnx`. Muốn mang dữ liệu cũ sang: chép `db/mysql/pbl4.sql.gz` và `db/mongo/pbl4.archive.gz` (không có trên GitHub) vào máy chủ; volume còn trống thì container tự nạp.
+3. `docker compose up -d --build` → API `http://<máy chủ>:8080/health`, web admin `http://<máy chủ>:8000`.
+
+Database không mở cổng ra ngoài; xem dữ liệu: `docker compose exec mysql mysql -u pbl4 -p pbl4`.
 
 ## Chạy demo
 

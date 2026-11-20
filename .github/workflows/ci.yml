@@ -2,7 +2,7 @@
 # PR có dấu X đỏ = có test hỏng: bấm "Details" để xem lỗi, sửa trước khi merge.
 #
 # Job Android chỉ chạy unit test của app-v2 (JVM, không cần emulator); runner Ubuntu có sẵn Android SDK,
-# AGP tự tải platform 37 nếu thiếu. App cũ (Mobile/app) không chạy test.
+# AGP tự tải platform 37 nếu thiếu.
 # Job server bỏ qua test MongoDB (TestMongo*, cần PBL4_TEST_MONGO_URI); job server-integration có MySQL + MongoDB thật và chạy chúng.
 name: CI
 

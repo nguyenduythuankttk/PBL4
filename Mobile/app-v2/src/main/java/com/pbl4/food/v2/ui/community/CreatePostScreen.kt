@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.community
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -104,7 +105,7 @@ fun CreatePostScreen(
                     }
                 }
                 CaptionField(caption, { caption = it }, w)
-                if (foodName != null) InfoRow(R.string.community_write_food, foodName, w) { FoodSticker("", size = w * 0.18f, food = foodLabel) }
+                if (foodName != null) InfoRow(R.string.community_write_food, translatedText(foodName), w) { FoodSticker("", size = w * 0.18f, food = foodLabel) }
                 if (foodName != null && storeName != null) Box(Modifier.fillMaxWidth().height(1.5.dp).background(c.ink.copy(alpha = 0.35f)))
                 if (storeName != null) InfoRow(R.string.community_write_store, storeName, w) { ColorIcon(BumpIcons.Pin, w * 0.1f, fill = c.brick) }
                 Spacer(Modifier.weight(1f))

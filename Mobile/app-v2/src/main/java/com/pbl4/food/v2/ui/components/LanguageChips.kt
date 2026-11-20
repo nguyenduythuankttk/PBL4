@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
-/** 3 ngôn ngữ nội dung. [code] là mã gửi lên API (?lang=vi|en|ja, theo đề xuất mục 6 của spec API). */
+/** Ba lối tắt đổi ngôn ngữ cho toàn bộ app. Ngôn ngữ máy có thể nằm ngoài danh sách này. */
 enum class ContentLang(val code: String, val shortLabel: Int, val fullName: Int) {
     VI("vi", R.string.lang_short_vi, R.string.lang_vi),
     EN("en", R.string.lang_short_en, R.string.lang_en),
@@ -40,7 +40,7 @@ enum class ContentLang(val code: String, val shortLabel: Int, val fullName: Int)
  * Trình đọc màn hình đọc tên đầy đủ (Tiếng Việt / English / 日本語).
  */
 @Composable
-fun LanguageChips(selected: ContentLang, onSelect: (ContentLang) -> Unit, modifier: Modifier = Modifier) {
+fun LanguageChips(selected: ContentLang?, onSelect: (ContentLang) -> Unit, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.small
     Row(

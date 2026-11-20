@@ -1,7 +1,0 @@
-<resources>
-    <style name="Theme.Pbl4Food" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/canvas</item>
-    </style>
-    <color name="canvas">#F2F3EF</color>
-    <color name="primary">#2D6650</color>
-</resources>

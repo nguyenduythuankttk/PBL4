@@ -51,7 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.pbl4.food.v2.R
+import com.pbl4.food.v2.data.AppLanguage
+import com.pbl4.food.v2.ui.i18n.currentAppLanguage
+import java.util.Locale
 import com.pbl4.food.v2.ui.components.BumpBottomNav
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpDialog
@@ -80,7 +83,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 @Immutable
 data class SettingsCamera(val id: Long, val name: String, val online: Boolean, val isOwner: Boolean)
 
-/** Dữ liệu Trang 15. [language] = "vi" | "en" | "ja". */
+/** [language] là lựa chọn đã lưu: "system" hoặc mã ngôn ngữ BCP 47. */
 @Immutable
 data class SettingsUiState(
     val language: String,
@@ -146,7 +149,10 @@ fun SettingsScreen(
                                     .handBorder(c.ink, BumpTheme.shapes.small, seed = 152, width = 2.dp)
                                     .padding(horizontal = 14.dp, vertical = 6.dp),
                             ) {
-                                Text(languageName(state.language), style = rowText(), color = c.ink)
+                                val label = if (state.language == AppLanguage.SYSTEM) {
+                                    stringResource(R.string.lang_system_current, languageName(currentAppLanguage()))
+                                } else languageName(state.language)
+                                Text(label, style = rowText().copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 3)
                             }
                         }
                     }
@@ -248,27 +254,27 @@ private fun rowText() = scaled(BumpScale.row(), FontWeight.SemiBold)
 
 /** Tên ngôn ngữ viết bằng chính ngôn ngữ đó (spec 1.5 LanguageChips). */
 @Composable
-fun languageName(code: String): String = stringResource(
-    when (code) {
-        "en" -> R.string.lang_en
-        "ja" -> R.string.lang_ja
-        else -> R.string.lang_vi
-    },
-)
+fun languageName(code: String): String = when (code) {
+    AppLanguage.SYSTEM -> stringResource(R.string.lang_system)
+    "vi" -> stringResource(R.string.lang_vi)
+    "en" -> stringResource(R.string.lang_en)
+    "ja" -> stringResource(R.string.lang_ja)
+    else -> Locale.forLanguageTag(code).let { it.getDisplayName(it).ifBlank { code } }
+}
 
 // ---------- hộp thoại của Trang 15 (mockup bump-man-thieu-4.png, bump-man-thieu-5.png) ----------
 
-/** Ngôn ngữ: 3 nút xếp dọc; ngôn ngữ đang dùng nền vàng nghệ kèm dấu ✓ (chữ), bấm ra ngoài để đóng. */
+/** Theo máy hoặc lựa chọn riêng; mọi màn hình dùng chung lựa chọn này. */
 @Composable
 fun LanguageDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     BumpDialog(
         title = stringResource(R.string.settings_language_title),
         onDismiss = onDismiss,
         buttons = {
-            listOf("vi", "en", "ja").forEach { code ->
+            (listOf(AppLanguage.SYSTEM, "vi", "en", "ja") + listOf(current).filter { it != AppLanguage.SYSTEM }).distinct().forEach { code ->
                 val name = languageName(code)
-                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth(), trailingText = "✓", textSize = dialogTextSize())
-                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth(), weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold, textSize = dialogTextSize())
+                if (code == current) BumpButton(name, { onPick(code) }, Modifier.fillMaxWidth(), trailingText = "✓", textSize = 22.sp)
+                else BumpOutlineButton(name, { onPick(code) }, Modifier.fillMaxWidth(), weight = if (code == "ja") FontWeight.Normal else FontWeight.Bold, textSize = 22.sp)
             }
         },
     )

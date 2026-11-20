@@ -23,15 +23,24 @@
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Bump">
-        <!-- Khóa màn hình dọc (spec 1.10) -->
+        <!-- Khóa màn hình dọc (spec 1.10). singleTask: trình duyệt đăng nhập Google quay về đúng màn đang mở (onNewIntent) -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="locale|layoutDirection"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Server chuyển về đây sau khi đăng nhập Google (MOBILE_REDIRECT_URL, mặc định pbl4food://oauth) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pbl4food" android:host="oauth" />
             </intent-filter>
         </activity>
     </application>

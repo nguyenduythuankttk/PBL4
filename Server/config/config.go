@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"math"
 	"os"
@@ -75,6 +77,17 @@ type MongoConfig struct {
 	DB  string
 }
 
+// Keys stay on the server. Empty LibreURL uses MyMemory's public API.
+type TranslationConfig struct {
+	GoogleKey     string
+	AzureKey      string
+	AzureRegion   string
+	AzureEndpoint string
+	LibreURL      string
+	LibreKey      string
+	MyMemoryEmail string
+}
+
 type Config struct{
 	Port string
 	Admin AdminSeed
@@ -98,6 +111,7 @@ type Config struct{
 	// Phải cùng con số với CONFIRM_FRAMES trong AI/ai-service/config.py.
 	AIConfirmFrames int
 	SMTP SMTPConfig
+	Translation TranslationConfig
 	// Gợi ý quán (N8, docs/goi-y-quan.txt): RECOMMEND_W_RATING / _W_POPULARITY / _W_DISTANCE (0..1, tự chia lại cho
 	// tổng = 1), RECOMMEND_C (hằng số Bayes), RECOMMEND_D0_M (mét: xa thêm d0 thì điểm khoảng cách còn 1/e)
 	Recommend RecommendConfig
@@ -181,7 +195,8 @@ func getPositiveIntENV(key string, defaultValue int) int{
 	return v
 }
 func Load() *Config{
-	if err := godotenv.Load(); err!=nil {
+	// Docker truyền biến qua môi trường, không có file .env: chỉ dừng khi file có mà đọc lỗi
+	if err := godotenv.Load(); err!=nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalf("Can't read .env")
 	}
 	return &Config{
@@ -241,6 +256,15 @@ func Load() *Config{
 		TranslationGoogleKey: getENV("TRANSLATION_GOOGLE_API_KEY", ""),
 		AIMinConfidence: getRatioENV("AI_MIN_CONFIDENCE", 0.6),
 		AIConfirmFrames: getPositiveIntENV("CONFIRM_FRAMES", 5),
+		Translation: TranslationConfig{
+			GoogleKey:     getENV("TRANSLATION_GOOGLE_API_KEY", ""),
+			AzureKey:      getENV("TRANSLATION_AZURE_KEY", ""),
+			AzureRegion:   getENV("TRANSLATION_AZURE_REGION", ""),
+			AzureEndpoint: getENV("TRANSLATION_AZURE_ENDPOINT", ""),
+			LibreURL:      strings.TrimRight(getENV("TRANSLATION_LIBRE_URL", ""), "/"),
+			LibreKey:      getENV("TRANSLATION_LIBRE_API_KEY", ""),
+			MyMemoryEmail: getENV("TRANSLATION_MYMEMORY_EMAIL", ""),
+		},
 		Recommend: RecommendConfig{
 			WRating:     getRatioENV("RECOMMEND_W_RATING", 0.5),
 			WPopularity: getRatioENV("RECOMMEND_W_POPULARITY", 0.2),

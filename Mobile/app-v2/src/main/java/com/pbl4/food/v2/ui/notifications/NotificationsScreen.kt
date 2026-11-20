@@ -1,5 +1,6 @@
 package com.pbl4.food.v2.ui.notifications
 
+import com.pbl4.food.v2.ui.i18n.translatedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +51,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 /** Loại thông báo: quyết định hình bên trái thẻ. */
 enum class NotificationKind { Reaction, NearbyStore, Unlocked, Comment }
 
-/** 1 thông báo. [timeText] đã định dạng sẵn ("5 phút", "Hôm qua"); [foodLabel] = mã món cho sticker (loại Unlocked). */
+/** 1 thông báo. [timeText] là nhãn nguồn tiếng Việt ("5 phút", "Hôm qua"), dịch lúc hiển thị; [foodLabel] = mã món cho sticker (loại Unlocked). */
 @Immutable
 data class NotificationItem(
     val id: String,
@@ -121,6 +122,7 @@ private fun NotificationCard(item: NotificationItem, w: Dp, onClick: () -> Unit)
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.card
     val unread = stringResource(R.string.cd_notification_unread)
+    val text = translatedText(item.text)
     Box(
         Modifier
             .fillMaxWidth()
@@ -129,7 +131,7 @@ private fun NotificationCard(item: NotificationItem, w: Dp, onClick: () -> Unit)
             .background(c.paper)
             .clickable(role = Role.Button, onClick = onClick)
             .handBorder(c.ink, shape, seed = 302 + item.id.hashCode() % 7)
-            .semantics(mergeDescendants = true) { if (item.unread) contentDescription = "$unread. ${item.text}" },
+            .semantics(mergeDescendants = true) { if (item.unread) contentDescription = "$unread. $text" },
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = w * 0.04f, end = w * 0.06f, top = w * 0.04f, bottom = w * 0.07f),
@@ -143,10 +145,10 @@ private fun NotificationCard(item: NotificationItem, w: Dp, onClick: () -> Unit)
                 NotificationKind.Unlocked -> FoodSticker("", size = icon, food = item.foodLabel)
                 NotificationKind.Comment -> ColorIcon(BumpIcons.ChatDouble, icon, fill = c.turmeric)
             }
-            Text(item.text, style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
+            Text(text, style = scaled(BumpScale.row(), FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
         }
         Text(
-            item.timeText,
+            translatedText(item.timeText),
             style = scaled(BumpScale.small(), FontWeight.Normal),
             color = c.ink,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = w * 0.035f, bottom = w * 0.02f),

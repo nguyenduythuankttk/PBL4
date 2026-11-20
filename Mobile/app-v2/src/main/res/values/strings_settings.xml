@@ -4,6 +4,8 @@
 <resources>
     <string name="settings_title">Cài đặt</string>
     <string name="settings_language_title">Ngôn ngữ</string>
+    <string name="lang_system">Ngôn ngữ hệ thống</string>
+    <string name="lang_system_current">Ngôn ngữ hệ thống (%1$s)</string>
     <string name="settings_no_camera">Chưa có camera</string>
     <string name="settings_change_email">Đổi email</string>
     <string name="settings_change_password">Đổi mật khẩu</string>

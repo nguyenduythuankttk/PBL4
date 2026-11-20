@@ -304,6 +304,8 @@ strings_search.xml	search_recent_clear	Xoá	Clear	消去		app		0
 strings_settings.xml	#!	 Chuỗi Trang 15 Cài đặt. Bản gốc tiếng Việt. 							
 strings_settings.xml	settings_title	Cài đặt	Settings	設定		app		0	
 strings_settings.xml	settings_language_title	Ngôn ngữ	Language	言語		app		0	
+strings_settings.xml	lang_system	Ngôn ngữ hệ thống				app		0	
+strings_settings.xml	lang_system_current	Ngôn ngữ hệ thống (%1$s)				app		0	
 strings_settings.xml	settings_no_camera	Chưa có camera	No camera yet	カメラはまだありません		app		0	
 strings_settings.xml	settings_change_email	Đổi email	Change email	メールアドレスを変更		app		0	
 strings_settings.xml	settings_change_password	Đổi mật khẩu	Change password	パスワードを変更		app		0	

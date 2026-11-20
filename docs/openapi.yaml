@@ -6466,6 +6466,78 @@ paths:
                 error: "translation unavailable"
           x-error-messages:
             - "translation unavailable"
+  /api/v1/translations:
+    post:
+      tags:
+        - "Hệ thống"
+      summary: "Dịch máy chữ giao diện / nội dung công khai cho app-v2 (Google → Azure → LibreTranslate → MyMemory)"
+      description: "Không cần đăng nhập (màn chào, đăng nhập cũng cần dịch). Giới hạn theo IP, cache 24h trong bộ nhớ. Key nhà dịch chỉ nằm ở server (.env)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source, target, texts]
+              properties:
+                source:
+                  type: string
+                  description: "Mã ngôn ngữ BCP 47 của câu nguồn, vd `vi`."
+                  example: "vi"
+                target:
+                  type: string
+                  description: "Mã ngôn ngữ BCP 47 cần dịch sang, vd `en`, `ja`, `ko`."
+                  example: "en"
+                texts:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  description: "Mỗi câu tối đa 6000 byte UTF-8, cả lô tối đa 24000 byte."
+                  items:
+                    type: string
+                  example: ["Đăng nhập"]
+      responses:
+        "200":
+          description: "Bản dịch theo đúng thứ tự `texts`; `null` = mọi nhà dịch đều lỗi với câu đó (app giữ câu nguồn)."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  translations:
+                    type: array
+                    items:
+                      type: string
+                      nullable: true
+              example:
+                translations: ["Log in"]
+        "400":
+          description: "Sai dữ liệu.\n\n- `invalid translation request` (JSON hỏng / trường lạ)\n- `invalid language tag`\n- `texts must contain 1 to 12 items`\n- `text exceeds 6000 UTF-8 bytes`\n- `texts exceed 24000 UTF-8 bytes`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "invalid translation request"
+          x-error-messages:
+            - "invalid translation request"
+            - "invalid language tag"
+            - "texts must contain 1 to 12 items"
+            - "text exceeds 6000 UTF-8 bytes"
+            - "texts exceed 24000 UTF-8 bytes"
+        "429":
+          description: "Quá nhiều yêu cầu (header `Retry-After: 1`).\n\n- `translation rate limit`\n- `translation busy`"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "translation rate limit"
+          x-error-messages:
+            - "translation rate limit"
+            - "translation busy"
   /api/v1/uploads:
     post:
       tags:
