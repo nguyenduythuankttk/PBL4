@@ -61,9 +61,11 @@ MySQL, MongoDB, server Go, AI và web admin chạy chung bằng `docker-compose.
 
 1. `cp .env.example .env` rồi điền (khi deploy đổi các địa chỉ `localhost` thành IP / tên miền của máy chủ).
 2. Đặt model vào `AI/ai-service/model/food30.onnx`. Muốn mang dữ liệu cũ sang: chép `db/mysql/pbl4.sql.gz` và `db/mongo/pbl4.archive.gz` (không có trên GitHub) vào máy chủ; volume còn trống thì container tự nạp.
-3. `docker compose up -d --build` → API `http://<máy chủ>:8080/health`, web admin `http://<máy chủ>:8000`.
+3. `docker compose up -d --build` → API `http://<máy chủ>:8080/health`, web admin `http://<máy chủ>:8000`. Không có dump thì database trống: server tự tạo bảng và tài khoản admin, nhập món như bước 4 phần Chạy demo.
 
-Database không mở cổng ra ngoài; xem dữ liệu: `docker compose exec mysql mysql -u pbl4 -p pbl4`.
+Sau mỗi lần `git pull`: chạy lại `docker compose up -d --build`. Dữ liệu nằm trong volume nên không mất. Muốn nạp lại từ file dump mới: `docker compose down -v` (xoá hết dữ liệu trong Docker) rồi `up` lại.
+
+MySQL, MongoDB, AI chỉ mở cho chính máy đó (127.0.0.1): MySQL `3308`, MongoDB `27018`, AI `8001` (đổi bằng `MYSQL_PORT`, `MONGO_PORT`, `AI_PORT` trong `.env`). Chạy server ngoài Docker (`go run`) dùng database này thì sửa `Server/.env`: `DB_HOST=127.0.0.1`, `DB_PORT=3308`, `DB_USER`/`DB_PASSWORD` giống `.env` gốc, `MONGO_URI=mongodb://<MONGO_USER>:<MONGO_PASSWORD>@127.0.0.1:27018/?authSource=admin`, và đặt `PORT` khác 8080 (server trong Docker đang giữ 8080) hoặc `docker compose stop api` trước.
 
 ## Chạy demo
 
