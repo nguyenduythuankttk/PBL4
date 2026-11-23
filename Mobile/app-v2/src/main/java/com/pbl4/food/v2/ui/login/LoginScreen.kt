@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
+import com.pbl4.food.v2.ui.components.BumpScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,6 +90,7 @@ fun LoginScreen(
     onBack: () -> Unit = {},
     onRegister: () -> Unit = {},
     onGoogle: () -> Unit = {},
+    onForgot: () -> Unit = {},
     /** Giá trị sẵn trong ô (chỉ màn debug "Đăng nhập lỗi" dùng) */
     initialEmail: String = "",
     initialPassword: String = "",
@@ -103,14 +106,18 @@ fun LoginScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), seed = 141,
             errorBorder = if (state.errorRes == R.string.register_email_invalid) c.brick else null,
         )
-        BumpTextField(
-            password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
-            icon = BumpIcons.Lock, iconFill = c.turmeric,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onLogin(email, password) }),
-            visualTransformation = PasswordVisualTransformation(), seed = 142,
-            errorBorder = if (state.errorRes != null && state.errorRes != R.string.register_email_invalid) c.brick else null,
-        )
+        // "Quên mật khẩu?" sát dưới ô mật khẩu, lệch phải, chữ nhỏ không đậm: không giành chỗ với link "Đăng ký" ở đáy
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            BumpTextField(
+                password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
+                icon = BumpIcons.Lock, iconFill = c.turmeric,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onLogin(email, password) }),
+                visualTransformation = PasswordVisualTransformation(), seed = 142,
+                errorBorder = if (state.errorRes != null && state.errorRes != R.string.register_email_invalid) c.brick else null,
+            )
+            BumpTextLink(stringResource(R.string.login_forgot), onForgot, weight = FontWeight.SemiBold, textSize = BumpScale.field())
+        }
         ErrorLine(state.errorRes)
         // 2 nút cách nhau đúng 0,05W (SUA-LAN-2 Trang 14); phần trống dư chia cho các khối khác
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {

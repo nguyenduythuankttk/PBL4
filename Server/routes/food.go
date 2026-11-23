@@ -4,12 +4,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 )
 
-func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploader, reviews *review.Repository) {
+func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader, reviews *review.Repository) {
 	h := food.NewHandler(food.NewService(food.NewRepository(db)), images)
 
 	api.GET("/sizes", h.ListSizes)
@@ -28,4 +30,11 @@ func registerFood(api, admin *gin.RouterGroup, db *gorm.DB, images *upload.Uploa
 		foods.POST("/:id/images", h.AddPicture)
 		foods.DELETE("/:id/images/:image_id", h.DeleteImage)
 	}
+
+	// gợi ý món: user gửi / xem bảng đã gom, admin thêm món bằng POST /admin/foods rồi xoá nhóm (không train lại AI)
+	suggest := api.Group("/food-suggestions", middleware.RequireAuth(cfg), requireActiveUser(db))
+	suggest.GET("", h.ListFoodSuggestions)
+	suggest.POST("", h.SuggestFood)
+	admin.GET("/food-suggestions", h.AdminListFoodSuggestions)
+	admin.DELETE("/food-suggestions/:key", h.DeleteFoodSuggestions)
 }

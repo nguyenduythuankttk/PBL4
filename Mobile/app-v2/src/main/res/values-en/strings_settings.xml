@@ -13,6 +13,7 @@
     <string name="settings_new_email">New email</string>
     <string name="settings_send_code">Send code</string>
     <string name="settings_email_changed">Email changed.</string>
+    <string name="settings_password_changed">Đã đổi mật khẩu.</string>
     <string name="settings_rotate_title">Create a new key?</string>
     <string name="settings_rotate_body">The old key will stop working right away.</string>
     <string name="settings_rotate_confirm">Create new</string>

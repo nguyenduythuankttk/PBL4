@@ -31,10 +31,11 @@ func registerUser(rg *gin.RouterGroup, db *gorm.DB, mdb *mongo.Database, cfg *co
 			auth.GET("/me", h.GetMe)
 			auth.PATCH("/me", h.UpdateMe)
 			auth.PUT("/me/avatar", h.UpdateAvatar)
+			auth.POST("/me/seller", h.BecomeSeller)
 			if mdb == nil { // test dựng router không có MongoDB
-				auth.DELETE("/me", h.DeleteMe)
+				auth.DELETE("/me", releaseStore(db), h.DeleteMe)
 			} else {
-				auth.DELETE("/me", deleteUserContent(post.NewRepository(db, mdb), reviews, images), h.DeleteMe)
+				auth.DELETE("/me", releaseStore(db), deleteUserContent(post.NewRepository(db, mdb), reviews, images), h.DeleteMe)
 			}
 		}
 	}

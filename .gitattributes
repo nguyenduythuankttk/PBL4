@@ -6,3 +6,5 @@ Firmware/kiosk/kiosk_fw/chuoi.h text eol=lf
 Firmware/kiosk/kiosk_fw/mon.h text eol=lf
 i18n/build/foods_import.json text eol=lf
 i18n/*.tsv text eol=lf
+# Script chạy trong container Linux (db/mongo/restore.sh): CRLF trên Windows làm MongoDB lỗi lúc khởi tạo.
+*.sh text eol=lf

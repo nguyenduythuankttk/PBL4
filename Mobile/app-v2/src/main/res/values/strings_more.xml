@@ -14,6 +14,10 @@
     <string name="forgot_title">Quên mật khẩu</string>
     <string name="forgot_body">Nhập email để nhận mã</string>
     <string name="forgot_back_login">Quay lại đăng nhập</string>
+    <string name="login_forgot">Quên mật khẩu?</string>
+    <string name="reset_title">Đặt mật khẩu mới</string>
+    <string name="reset_body">Nhập mật khẩu mới cho tài khoản</string>
+    <string name="reset_done">Đã đổi mật khẩu, hãy đăng nhập lại.</string>
     <string name="phone_scan_title">Quét món</string>
     <plurals name="phone_scan_left">
         <item quantity="other">Còn %1$d giây</item>

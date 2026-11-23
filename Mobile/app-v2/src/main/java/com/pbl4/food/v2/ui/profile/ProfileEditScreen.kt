@@ -70,6 +70,8 @@ data class ProfileEditUiState(
     val uploading: Boolean = false,
     val nameError: Int? = null,
     val phoneError: Int? = null,
+    /** Ô SĐT khoá cho tới khi nhập đúng mã gửi tới email hiện tại; chạm ô khoá = [ProfileEditScreen] onUnlockPhone */
+    val phoneLocked: Boolean = false,
 )
 
 /**
@@ -91,6 +93,10 @@ fun ProfileEditScreen(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onUnlockPhone: () -> Unit = {},
+    /** nút vai trò dưới "Lưu": "Trở thành chủ quán" (khách hàng) / "Quán của tôi" (chủ quán); null = không hiện */
+    sellerLabel: String? = null,
+    onSeller: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -132,17 +138,30 @@ fun ProfileEditScreen(
                 )
                 state.nameError?.let { FieldError(stringResource(it), blockW) }
                 Spacer(Modifier.height(w * 0.055f))
-                BumpTextField(
-                    state.phone, onPhone, Modifier.width(blockW),
-                    placeholder = stringResource(R.string.profile_phone_hint),
-                    icon = BumpIcons.HandPhone, iconFill = c.sun,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                    height = BumpScale.fieldHeight(), seed = 423,
-                    textStyle = scaled(textSize, FontWeight.Normal),
-                )
+                Box(Modifier.width(blockW)) {
+                    BumpTextField(
+                        state.phone, onPhone, Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.profile_phone_hint),
+                        icon = BumpIcons.HandPhone, iconFill = c.sun,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                        height = BumpScale.fieldHeight(), seed = 423,
+                        textStyle = scaled(textSize, FontWeight.Normal),
+                        enabled = !state.phoneLocked,
+                        trailingIcon = if (state.phoneLocked) BumpIcons.Pencil else null,
+                    )
+                    // ô khoá: chạm cả ô (không chỉ bút chì) để xin mã
+                    if (state.phoneLocked) {
+                        val label = stringResource(R.string.profile_phone_change)
+                        Box(Modifier.matchParentSize().clickable(onClickLabel = label, role = Role.Button, onClick = onUnlockPhone).semantics { contentDescription = label })
+                    }
+                }
                 state.phoneError?.let { FieldError(stringResource(it), blockW) }
                 Spacer(Modifier.height(w * 0.095f))
                 BumpButton(stringResource(R.string.settings_save), onSave, Modifier.width(blockW), textSize = textSize, loading = state.saving)
+                sellerLabel?.let {
+                    Spacer(Modifier.height(w * 0.055f))
+                    BumpOutlineButton(it, onSeller, Modifier.width(blockW), textSize = textSize)
+                }
                 Spacer(Modifier.weight(1f).heightIn(min = w * 0.12f))
                 BumpOutlineButton(
                     stringResource(R.string.profile_delete), onDelete, Modifier.width(blockW),

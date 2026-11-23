@@ -9,7 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -44,8 +47,8 @@ data class HomeLoadState(
 )
 
 /**
- * Trang chủ (A6, Q6 mục 1). Mỗi lần vào màn / quay lại app: đọc check-in (vệt); đọc GET /stores cho có ghim ngay,
- * rồi có vị trí thì thay bằng GET /stores/nearby (quán trong 5 km, gần trước). Lỗi mạng: giữ dữ liệu đang có.
+ * Trang chủ (A6, Q6 mục 1). Mỗi lần vào màn / quay lại app: đọc check-in (vệt) và mọi quán (GET /stores, mọi trang;
+ * người dùng 23/11: bản đồ luôn hiện mọi quán, vị trí chỉ để đưa camera về và chọn quán gần nhất). Lỗi mạng: giữ dữ liệu đang có.
  * Không tự bật hộp xin quyền vị trí: chưa có vị trí thì màn hiện câu nhắc + nút "Cho phép".
  */
 class HomeViewModel : ViewModel() {
@@ -58,12 +61,9 @@ class HomeViewModel : ViewModel() {
         val app = context.applicationContext
         job = viewModelScope.launch {
             launch { runCatching { AppGraph.checkins.list() }.onSuccess { c -> _state.update { it.copy(checkins = c) } } }
-            if (_state.value.stores.isEmpty()) runCatching { AppGraph.stores.list() }.onSuccess { s -> _state.update { it.copy(stores = s) } }
+            launch { runCatching { AppGraph.stores.list() }.onSuccess { s -> _state.update { it.copy(stores = s) } } }
             val me = runCatching { LocationReader.current(app) }.getOrNull() // chưa có quyền / tắt định vị: null
             _state.update { it.copy(me = me, locateDone = true) }
-            // server cũ chưa có /stores/nearby không món (#45), chưa đăng nhập, không quán nào trong 5 km: giữ GET /stores
-            if (me != null) runCatching { AppGraph.stores.nearby(me.latitude, me.longitude) }.getOrNull()
-                ?.takeIf { it.isNotEmpty() }?.let { s -> _state.update { it.copy(stores = s) } }
         }
     }
 }
@@ -84,7 +84,10 @@ internal fun HomeRoute(
     // vào màn, và quay lại sau hộp xin quyền / màn cài đặt vị trí: đọc lại
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh(context) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
-    val ui = remember(state) { buildHome(state.stores, state.checkins, state.me, locationMissing = state.locateDone && state.me == null) }
+    var nearbyOnly by rememberSaveable { mutableStateOf(false) }
+    val ui = remember(state, nearbyOnly) {
+        buildHome(state.stores, state.checkins, state.me, locationMissing = state.locateDone && state.me == null, nearbyOnly = nearbyOnly)
+    }
     HomeScreen(
         ui,
         onMenu = onMenu,
@@ -96,6 +99,7 @@ internal fun HomeRoute(
         onSelectTab = onTab,
         onCamera = onCamera,
         useVietmap = hasVietmapKey,
+        onNearbyOnly = { nearbyOnly = it },
         onEnableLocation = {
             val lm = context.getSystemService(LocationManager::class.java)
             when {

@@ -6,6 +6,7 @@ type RegisterRequest struct {
 	Password string  `json:"password" binding:"required,min=6"`
 	Phone    *string `json:"phone" binding:"omitempty,e164"`
 	OTP      string  `json:"otp" binding:"required,len=6,numeric"` // mã gửi qua POST /auth/register/otp
+	Role     string  `json:"role" binding:"omitempty,oneof=user seller"` // trống = user (khách hàng)
 }
 
 type SendOTPRequest struct {
@@ -26,6 +27,8 @@ type TokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int64  `json:"expires_in"`
+	// true: đăng nhập Google/Facebook vừa tạo tài khoản mới, app hỏi khách hàng hay chủ quán (POST /users/me/seller)
+	IsNew bool `json:"is_new,omitempty"`
 }
 
 type OAuthExchangeRequest struct {

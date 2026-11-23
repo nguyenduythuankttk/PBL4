@@ -14,7 +14,7 @@ type User struct {
 	Avatar       *string   `gorm:"type:varchar(512)" validate:"omitempty,url"`
 	Email        string    `gorm:"type:varchar(255);not null;uniqueIndex" validate:"required,email"`
 	Phone        *string   `gorm:"type:varchar(20);uniqueIndex" validate:"omitempty,e164"`
-	Role         string    `gorm:"type:varchar(20);not null;default:user" validate:"omitempty,oneof=user admin"`
+	Role         string    `gorm:"type:varchar(20);not null;default:user" validate:"omitempty,oneof=user seller admin"` // seller: chủ quán, dùng được mọi tính năng của user
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	// Lúc chủ tài khoản chứng minh email là của mình: nhập đúng OTP gửi tới email đó (đăng ký, đổi email),

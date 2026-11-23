@@ -12,6 +12,6 @@
     <string name="cd_collect_store">Sưu tầm thẻ quán</string>
     <string name="cd_uncollect_store">Bỏ sưu tầm thẻ quán</string>
     <string name="cd_store_photo">Ảnh quán %1$s</string>
-    <string name="cd_store_qr_placeholder">Mã QR của quán, chưa có</string>
+    <string name="cd_store_qr">Mã QR của quán</string>
     <string name="store_sold_out">Tạm hết</string>
 </resources>

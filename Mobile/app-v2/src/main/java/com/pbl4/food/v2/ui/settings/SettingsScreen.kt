@@ -303,25 +303,23 @@ fun NewEmailDialog(busy: Boolean, errorRes: Int?, onSend: (String) -> Unit, onDi
 }
 
 /**
- * Đổi mật khẩu: 3 ô có ổ khóa vàng nghệ, "Lưu", "Hủy". Server CHƯA có API đổi mật khẩu (Cần backend):
- * [onSave] nhận (hiện tại, mới); hộp tự kiểm 2 ô mật khẩu mới khớp nhau trước khi gọi.
+ * Đổi mật khẩu: 2 ô có ổ khóa vàng nghệ, "Lưu", "Hủy". Chỉ mở SAU khi đã nhập đúng mã gửi tới email hiện tại.
+ * [onSave] nhận (mới, nhập lại); ViewModel kiểm khớp / độ dài rồi báo [errorRes].
  */
 @Composable
-fun ChangePasswordDialog(errorRes: Int?, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
-    var current by rememberSaveable { mutableStateOf("") }
+fun ChangePasswordDialog(busy: Boolean, errorRes: Int?, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
     var next by rememberSaveable { mutableStateOf("") }
     var repeat by rememberSaveable { mutableStateOf("") }
-    var mismatch by rememberSaveable { mutableStateOf(false) }
     BumpDialog(
         title = stringResource(R.string.settings_change_password),
         onDismiss = onDismiss,
         confirmText = stringResource(R.string.settings_save),
-        onConfirm = { mismatch = next != repeat; if (!mismatch) onSave(current, next) },
+        onConfirm = { if (!busy) onSave(next, repeat) },
         dismissText = stringResource(R.string.common_cancel),
         buttonTextSize = dialogTextSize(),
     ) {
+        // không hỏi mật khẩu hiện tại: mã gửi tới email thay cho bước đó (tài khoản Google cũng đặt được mật khẩu)
         val fields = listOf(
-            Triple(current, R.string.settings_password_current) { v: String -> current = v },
             Triple(next, R.string.settings_password_new) { v: String -> next = v },
             Triple(repeat, R.string.settings_password_repeat) { v: String -> repeat = v },
         )
@@ -332,13 +330,12 @@ fun ChangePasswordDialog(errorRes: Int?, onSave: (String, String) -> Unit, onDis
                     icon = BumpIcons.Lock, iconFill = BumpTheme.colors.turmeric,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(),
-                    height = dialogField(), seed = 160 + i,
+                    height = dialogField(), seed = 161 + i,
                     textStyle = scaled(BumpScale.sp(0.058f, 18f, 24f), FontWeight.SemiBold),
                 )
             }
         }
-        val err = if (mismatch) R.string.settings_password_mismatch else errorRes
-        err?.let { Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick) }
+        errorRes?.let { Text(stringResource(it), style = BumpTheme.typography.label, color = BumpTheme.colors.brick) }
     }
 }
 

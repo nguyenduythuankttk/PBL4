@@ -147,7 +147,12 @@ class TranslationRepository internal constructor(
 }
 
 private class PreferencesTranslationCache(context: Context) : TranslationCache {
-    private val preferences = context.applicationContext.getSharedPreferences("translations_v1", Context.MODE_PRIVATE)
+    // v2 (23/11): bỏ bản dịch MyMemory cũ đã lưu vĩnh viễn (vd "Enter new management password again."), dịch lại bằng Google.
+    // ponytail: đổi tên là cách xoá cache duy nhất; bản dịch dự phòng xấu về sau vẫn bị lưu, thêm hạn dùng nếu còn gặp.
+    private val preferences = context.applicationContext.run {
+        deleteSharedPreferences("translations_v1")
+        getSharedPreferences("translations_v2", Context.MODE_PRIVATE)
+    }
 
     override fun get(key: TranslationKey): String? {
         val id = cacheId(key)

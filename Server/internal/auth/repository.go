@@ -3,6 +3,8 @@ package auth
 import (
 	"time"
 
+	"github.com/google/uuid"
+
 	"gorm.io/gorm"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
@@ -45,6 +47,13 @@ func (r *Repository) ConsumeRefreshToken(hash string, now time.Time) (*RefreshTo
 func (r *Repository) RevokeRefreshToken(hash string, now time.Time) error {
 	return r.db.Model(&RefreshToken{}).
 		Where("token_hash = ? AND revoked_at IS NULL", hash).
+		Update("revoked_at", now).Error
+}
+
+// RevokeAllRefreshTokens: đăng xuất mọi máy (sau khi đặt lại mật khẩu).
+func (r *Repository) RevokeAllRefreshTokens(userID uuid.UUID, now time.Time) error {
+	return r.db.Model(&RefreshToken{}).
+		Where("user_id = ? AND revoked_at IS NULL", userID).
 		Update("revoked_at", now).Error
 }
 

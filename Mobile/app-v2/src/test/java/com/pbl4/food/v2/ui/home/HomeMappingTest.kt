@@ -84,4 +84,17 @@ class HomeMappingTest {
         assertNull(ui.nearestStoreId)
         assertFalse(ui.locationMissing)
     }
+
+    @Test
+    fun nearbyFilterKeepsOnlyStoresWithin5kmButNearestCardUsesAll() {
+        val hoiAn = store(3, 15.8801, 108.3380, 4f) // ~23 km
+        val ui = buildHome(listOf(hoiAn, far, near), emptyList(), me, locationMissing = false, nearbyOnly = true)
+        assertEquals(listOf(1L, 2L), ui.pins.map { it.storeId })
+        assertTrue(ui.nearbyOnly)
+        assertEquals(2L, ui.nearestStoreId)
+        // chưa có vị trí: không lọc được, hiện mọi quán
+        val noMe = buildHome(listOf(hoiAn, far, near), emptyList(), null, locationMissing = true, nearbyOnly = true)
+        assertEquals(3, noMe.pins.size)
+        assertFalse(noMe.nearbyOnly)
+    }
 }

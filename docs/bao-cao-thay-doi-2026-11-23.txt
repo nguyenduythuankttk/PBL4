@@ -1,0 +1,132 @@
+BÁO CÁO NHỮNG GÌ ĐÃ THAY ĐỔI (23/11/2026)
+=========================================
+
+Nhánh: ui. Gom toàn bộ thay đổi chưa commit sau 6d44826 ("Docker: mở MySQL/MongoDB/AI cho máy local...").
+Khoảng 110 file: Server Go, app Android (Mobile/app-v2), web admin (Web), docs/openapi.yaml, i18n/ui.tsv.
+
+Có 4 nhóm tính năng, cộng vài sửa nhỏ:
+  1. Xác thực bằng mã OTP gửi email: quên mật khẩu, đổi mật khẩu, đổi số điện thoại, đổi email (2 mã)
+  2. Gợi ý món: người dùng đề xuất món chưa có, admin duyệt trên web
+  3. Vai trò chủ quán (seller): tự tạo quán hoặc nhận quán có sẵn, sửa quán + menu, xem mã QR
+  4. Tự ẩn quán điểm thấp (quét hằng tuần) + admin mở lại
+  5. Trang "Huấn luyện AI" trên web: mới có giao diện, backend chưa làm (xem docs/ke-hoach-pretrain-ai-2026-11-23.txt)
+
+
+1. OTP CHO TÀI KHOẢN
+--------------------
+Trước đây: đổi mật khẩu chưa có API, đổi SĐT không cần xác thực, đổi email chỉ cần mã gửi tới email MỚI.
+Bây giờ việc nào nhạy cảm cũng phải nhập mã gửi tới email HIỆN TẠI trước.
+
+Server (Server/internal/auth/password.go mới, otp.go, routes/auth.go):
+  Quên mật khẩu (chưa đăng nhập)
+    POST /auth/password/otp           gửi mã tới email của tài khoản
+    POST /auth/password/otp/verify    kiểm mã nhưng chưa dùng mã (app sang màn đặt mật khẩu mới)
+    POST /auth/password/reset         đặt mật khẩu mới, dùng mã
+  Đang đăng nhập
+    POST /users/me/otp                gửi mã tới email hiện tại
+    POST /users/me/otp/verify         kiểm mã (chưa dùng)
+    POST /users/me/phone              thêm / đổi SĐT, kèm mã
+    POST /users/me/password           đổi mật khẩu, kèm mã (không hỏi mật khẩu cũ, nên tài khoản Google cũng đặt được)
+  Đổi email: cần current_otp (mã email hiện tại) rồi mới gửi được mã tới email mới; POST /users/me/email kèm cả 2 mã.
+  PATCH /users/me gửi SĐT khác SĐT đang có -> 400 "phone change requires verification".
+  otpStore thêm peek() (kiểm mà không xoá mã); sai mã vẫn bị tính lượt như cũ. Tiêu đề email đổi thành "Mã xác thực BUMP".
+
+App:
+  - Đăng nhập: link "Quên mật khẩu?" dưới ô mật khẩu -> nhập email -> nhập mã (Trang 19) -> màn Đặt mật khẩu mới
+    -> về Đăng nhập, điền sẵn email.
+  - Cài đặt: đổi email / đổi mật khẩu đều qua mã email hiện tại trước. Hộp đổi mật khẩu còn 2 ô (mới, nhập lại).
+  - Sửa hồ sơ: ô SĐT khoá, chạm vào thì gửi mã, đúng mã mới mở ô.
+  - Một ViewModel dùng chung cho mọi luồng OTP (AuthFlow.kt).
+
+Web admin (Web/js/profile/index.js): nút "Đổi email", "Đổi SĐT" hỏi mã trước khi mở ô.
+
+Test: routes/password_otp_test.go (mới), email_change_test.go và user_test.go sửa theo luồng mới.
+
+
+2. GỢI Ý MÓN
+------------
+Người dùng đề xuất món chưa có trong danh mục; các đề xuất trùng tên (bỏ dấu, chữ thường, đ->d) gom thành 1 hàng.
+Admin thêm món từ hàng đó. KHÔNG kích hoạt train lại AI.
+
+Server (internal/food/suggestion.go mới, bảng food_suggestions, unique user_id + name_key):
+  GET  /food-suggestions                    bảng đã gom (cần đăng nhập)
+  POST /food-suggestions                    gửi đề xuất / "Cũng muốn" (gửi lại không đếm thêm)
+  GET  /admin/food-suggestions              admin xem
+  DELETE /admin/food-suggestions/:key       admin xoá cả nhóm
+  Test: routes/food_suggestion_test.go.
+
+App: màn Gợi ý món (ui/suggest/FoodSuggestScreen.kt) dạng bảng Món | Số người | Cũng muốn; dòng thứ 7 trong menu ☰;
+     Tìm kiếm không ra món thì có link "Gợi ý thêm món này" điền sẵn từ khoá.
+Web: trang mới /suggestions/ "Món đề xuất". Nút "Thêm món" mở foods/new.html?suggestion=<key> đã điền sẵn,
+     tạo món xong thì xoá nhóm đề xuất.
+
+
+3. VAI TRÒ CHỦ QUÁN (seller)
+----------------------------
+Quyết định đã chốt với người dùng 23/11:
+  - 1 chủ = tối đa 1 quán. Quán tự tạo hiện ngay trên bản đồ, không chờ admin.
+  - Nhận quán có sẵn (dữ liệu seed) phải chờ admin duyệt, gửi kèm 1–3 ảnh + SĐT + ghi chú.
+  - Khách hàng chuyển thành chủ quán được (Sửa hồ sơ), chủ quán không quay lại thành khách hàng.
+  - Chủ quán không được đánh giá quán của mình.
+  - Bỏ quán tự tạo = xoá quán (kèm đánh giá); bỏ quán đã nhận = chỉ gỡ chủ. Xoá tài khoản thì quán thành quán không chủ.
+
+Server:
+  - user.Role thêm "seller". Đăng ký nhận "role": "user" | "seller". POST /users/me/seller để chuyển vai trò.
+  - Đăng nhập Google/Facebook lần đầu trả "is_new": true để app hỏi khách hàng hay chủ quán.
+  - Bảng stores thêm owner_id (unique), owner_created, hidden_at, scan_exempt_until. Bảng mới store_claims.
+  - /users/me/store: GET, POST (tạo), PATCH, DELETE (bỏ quán), /images, /qr-token, /menu.
+    Middleware ownStore gắn :id = quán của người gọi để dùng lại handler admin, không sửa được quán người khác.
+  - POST /stores/:id/claim (chủ quán), /admin/store-claims (GET, POST /:id/approve, DELETE /:id).
+  - Middleware notStoreOwner chặn chủ quán viết / sửa đánh giá quán mình (403).
+  - Files: internal/store/owner.go, claim.go (mới), routes/store.go, routes/menu.go, routes/review.go.
+  - Test: routes/seller_test.go.
+
+App:
+  - Đăng ký: màn chọn vai trò trước form (ui/auth/RoleChoiceScreen.kt).
+  - ui/seller/: Quán của tôi (tạo / sửa thông tin, ảnh, menu = món trong danh mục + size + giá), mã QR check-in
+    lưu được về máy, nhận quán có sẵn ("Đây là quán của tôi" trên thẻ quán).
+  - Thư viện mới: com.google.zxing:core 3.5.3 (chỉ để vẽ QR; người dùng đã đồng ý giữ).
+  - Test: SellerLogicTest.kt.
+
+Web: trang Quán ăn hiện cột chủ quán, mục duyệt yêu cầu nhận quán.
+
+
+4. ẨN QUÁN ĐIỂM THẤP
+--------------------
+  - Quán có ≥ 10 đánh giá và điểm < 3.5 bị ẩn khỏi bản đồ, tìm kiếm, gợi ý (vẫn xem được qua GET /stores/:id).
+    Áp cho mọi quán, ẩn chứ không xoá.
+  - Server tự quét 3 giờ sáng thứ Hai (giờ máy chủ), goroutine store.ScanWeekly trong cmd/api/main.go.
+    Server tắt đúng giờ đó thì bỏ lượt tuần đó; admin bấm "Quét điểm thấp ngay" trên web.
+  - Admin: GET /admin/stores (có quán ẩn, lọc hidden=true), POST /admin/stores/hide-low-rated,
+    POST /admin/stores/:id/unhide (miễn quét 30 ngày).
+  - Repository: mọi danh sách công khai lọc hidden_at IS NULL; recommend cũng bỏ quán ẩn.
+  - Test: internal/store/lowrating_test.go.
+
+
+5. SỬA NHỎ KHÁC
+---------------
+  - App Trang chủ: lấy mọi quán bằng GET /stores (đọc lần lượt các trang) thay vì /stores/nearby; thêm 2 nút lọc
+    "Tất cả quán" / "Trong 5 km" ở mép trên bản đồ (chỉ hiện khi có vị trí). Test thêm trong HomeMappingTest.kt.
+  - App dịch máy: đổi cache từ translations_v1 sang translations_v2 để bỏ các bản dịch MyMemory cũ bị sai.
+  - App thẻ quán: mã QR vẽ bằng zxing thay cho hình vẽ tay.
+  - Web Món ăn: bỏ bộ lọc "thiếu bản dịch EN/JA" và nhãn bản dịch (theo quyết định 17/11 không làm i18n web).
+  - Web menu bên trái: thêm "Món đề xuất" và "Huấn luyện AI".
+  - Trang /training/ (Web/html/training, js/training): đủ giao diện, chạy thử bằng /training/?demo=1 (demo.js giả backend).
+    Hợp đồng API để nối: docs/huong-dan-noi-endpoint-retrain.txt.
+  - docs/openapi.yaml: ghi thêm mọi API mới ở trên (job api-docs trên CI bắt buộc khớp route).
+  - i18n/ui.tsv: chuỗi mới của app (strings_seller.xml, strings_suggest.xml...). Chỉ có tiếng Việt; EN/JA dịch lúc chạy.
+
+
+6. ĐÃ KIỂM / CHƯA KIỂM
+----------------------
+Đã kiểm:
+  - Server: go build ./..., go vet ./..., go test ./... đều qua (23/11; test dùng SQLite tạm, gồm OTP, gợi ý món,
+    chủ quán, ẩn quán).
+  - scripts/kiem_openapi.py: 173 route trong code, 173 trong openapi.yaml, thiếu 0, thừa 0.
+  - Gợi ý món và chủ quán chạy trọn trên emulator, nối server + MySQL tạm.
+Chưa kiểm:
+  - Luồng Google chọn vai trò (is_new) chưa chạy trên điện thoại thật (server tạm không có OAuth); mới có test server.
+  - Chưa chạy trên DB dev thật: lần chạy đầu server sẽ tự tạo bảng food_suggestions, store_claims và các cột mới
+    của stores (AutoMigrate).
+  - Docker stack (8080/8000) vẫn chạy image cũ: phải build lại api + web mới thấy tính năng mới.
+  - Chưa build lại APK.

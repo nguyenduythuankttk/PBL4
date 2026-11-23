@@ -6,6 +6,7 @@ vietmap = "4.1.1"
 activityCompose = "1.13.0"
 junit = "4.13.2"
 codeScanner = "16.1.0"
+zxing = "3.5.3" # chỉ sinh ảnh mã QR quán cho chủ quán (Quán của tôi); quét QR vẫn dùng code-scanner
 camerax = "1.6.2" # CameraX ổn định 26/08/2026; phụ thuộc Compose UI 1.7.8 / Kotlin 2.1.20, không kéo nâng (đã duyệt 14/11)
 lifecycle = "2.9.4" # trùng bản lifecycle activity-compose 1.13.0 đang kéo vào (app-v2)
 
@@ -25,6 +26,7 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version = "4.12.0" }
 gson = { group = "com.google.code.gson", name = "gson", version = "2.10.1" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }

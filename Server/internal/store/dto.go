@@ -1,6 +1,11 @@
 package store
 
-import "github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
+)
 
 type CreateRequest struct {
 	PlaceID   *string      `json:"place_id"   binding:"omitempty,max=255"`
@@ -28,6 +33,8 @@ type Response struct {
 	IsOpen      bool        `json:"is_open"`
 	Rating      float64 `json:"rating"`
 	RatingCount int     `json:"rating_count"`
+	HasOwner    bool    `json:"has_owner"` // false: chủ quán nhận được (POST /stores/:id/claim)
+	Hidden      bool    `json:"hidden"`    // bị ẩn vì điểm thấp; danh sách công khai không có quán ẩn
 }
 type UpdateRequest struct {
 	PlaceID   *string      `json:"place_id" binding:"omitempty,max=255"`
@@ -44,6 +51,31 @@ type ListQuery struct {
 	Size int    `form:"size,default=20" binding:"min=1,max=30"`
 	Q    string `form:"q"`
 }
+// GET /admin/stores: như GET /stores nhưng có cả quán bị ẩn; hidden=true chỉ lấy quán bị ẩn
+type AdminListQuery struct {
+	ListQuery
+	Hidden bool `form:"hidden"`
+}
+
+type Owner struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Username string    `json:"username"`
+	Email    string    `json:"email"`
+}
+
+type AdminResponse struct {
+	Response
+	Owner    *Owner     `json:"owner"`
+	HiddenAt *time.Time `json:"hidden_at"`
+}
+
+type AdminListResponse struct {
+	Items []AdminResponse `json:"items"`
+	Total int64           `json:"total"`
+	Page  int             `json:"page"`
+	Size  int             `json:"size"`
+}
+
 type ListResponse struct {
 	Items []Response `json:"items"`
 	Total int64      `json:"total"`

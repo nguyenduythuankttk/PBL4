@@ -1,14 +1,15 @@
-import { Check, ExternalLink, MapPin, Pencil, Phone, Plus, Trash2, UtensilsCrossed, X } from 'lucide'
+import { Check, Eye, ExternalLink, MapPin, Pencil, Phone, Plus, Trash2, UserRound, UtensilsCrossed, X } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
 import { openBadge, openingHours, rating } from './form.js'
-import { btn, confirmDialog, emptyState, formatDateTime, h, icon, loadingBlock, mapsUrl, render, searchableList, setBusy, showError, thumb, toast } from '../shared/ui.js'
+import { badge, btn, confirmDialog, emptyState, formatDateTime, h, icon, loadingBlock, mapsUrl, render, searchableList, setBusy, showError, thumb, toast } from '../shared/ui.js'
 import { reviewAuthor } from '../shared/widgets.js'
 
 initAdmin('stores')
 
 const PAGE_SIZE = 10 // backend cho tối đa 30
 const list = document.getElementById('list')
+const onlyHidden = document.getElementById('only-hidden')
 
 const stores = searchableList({
   list,
@@ -17,9 +18,44 @@ const stores = searchableList({
   unit: 'quán',
   pageSize: PAGE_SIZE,
   loadingLabel: 'Đang tải danh sách quán…',
-  fetch: ({ q, page }) => api('/stores', { query: { q, page, size: PAGE_SIZE }, auth: false }),
+  // /admin/stores: có cả quán bị ẩn (điểm thấp) và người chủ; danh sách công khai /stores không có quán ẩn
+  fetch: ({ q, page }) => api('/admin/stores', { query: { q, page, size: PAGE_SIZE, hidden: onlyHidden.checked || undefined } }),
   draw,
 })
+
+onlyHidden.addEventListener('change', () => stores.load())
+
+// tool quét: ẩn quán ≥ 10 đánh giá và < 3.5 điểm (server tự chạy hằng tuần)
+document.getElementById('scan-low').addEventListener('click', async (e) => {
+  const b = e.currentTarget
+  setBusy(b, true)
+  try {
+    const { hidden } = await api('/admin/stores/hide-low-rated', { method: 'POST' })
+    toast(hidden ? `Đã ẩn ${hidden} quán điểm thấp` : 'Không có quán nào cần ẩn', hidden ? 'success' : 'info')
+    stores.load()
+  } catch (err) {
+    toast(errorMessage(err), 'danger')
+  } finally {
+    setBusy(b, false)
+  }
+})
+
+const unhideStore = async (s, b) => {
+  setBusy(b, true)
+  try {
+    await api(`/admin/stores/${s.store_id}/unhide`, { method: 'POST' })
+    toast(`Đã mở lại quán “${s.name}” (miễn quét 30 ngày)`)
+    stores.load()
+  } catch (err) {
+    toast(errorMessage(err), 'danger')
+    setBusy(b, false)
+  }
+}
+
+/** Người chủ (chủ quán tự tạo / nhận quán) + nhãn bị ẩn, dưới địa chỉ */
+const ownerLine = (s) =>
+  (s.owner || s.hidden_at) &&
+  h`<span class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">${s.owner && h`<span class="inline-flex items-center gap-1" title="${s.owner.email}">${icon(UserRound, 'size-3.5')}Chủ quán: ${s.owner.username}</span>`}${s.hidden_at && badge(`Đang ẩn từ ${formatDateTime(s.hidden_at)}`, 'danger')}</span>`
 
 const deleteStore = (s) =>
   confirmDialog({
@@ -66,6 +102,7 @@ function draw(data, q) {
                 <span class="min-w-0">
                   <span class="flex items-center gap-2"><span class="truncate font-display text-base font-bold text-fg hover:underline">${s.name}</span><span class="text-xs text-muted tabular">#${s.store_id}</span></span>
                   <span class="mt-0.5 line-clamp-1 text-xs text-muted">${s.address}</span>
+                  ${ownerLine(s)}
                 </span>
               </a>
             </td>
@@ -73,6 +110,7 @@ function draw(data, q) {
             <td class="px-4 py-3 whitespace-nowrap">${rating(s)}</td>
             <td class="px-4 py-3">
               <div class="flex justify-end gap-1">
+                ${s.hidden_at && h`<button type="button" class="${btn('secondary', 'sm')}" data-unhide="${i}">${icon(Eye)}Mở lại</button>`}
                 <a href="/stores/menu.html?id=${s.store_id}" class="${btn('secondary', 'sm')}">${icon(UtensilsCrossed)}Menu</a>
                 <a href="/stores/detail.html?id=${s.store_id}&edit=1" class="${btn('ghost', 'icon-sm')}" aria-label="Sửa ${s.name}" title="Sửa">${icon(Pencil)}</a>
                 <button type="button" class="${btn('danger-ghost', 'icon-sm')}" data-delete="${i}" aria-label="Xoá ${s.name}" title="Xoá quán">${icon(Trash2)}</button>
@@ -90,10 +128,12 @@ function draw(data, q) {
           <div class="min-w-0 flex-1">
             <a href="/stores/detail.html?id=${s.store_id}" class="line-clamp-2 font-display text-base font-bold text-fg">${s.name}</a>
             <p class="mt-1 flex items-start gap-1 text-xs text-muted">${icon(MapPin, 'mt-px size-3.5')}<span class="line-clamp-2">${s.address}</span></p>
+            ${ownerLine(s)}
             <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">${openingHours(s)}${openBadge(s)}</div>
           </div>
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
+          ${s.hidden_at && h`<button type="button" class="${btn('secondary', 'sm')}" data-unhide="${i}">Mở lại</button>`}
           <a href="/stores/menu.html?id=${s.store_id}" class="${btn('primary', 'sm')}">Menu</a>
           <a href="/stores/detail.html?id=${s.store_id}" class="${btn('secondary', 'sm')}">Chi tiết</a>
           <button type="button" class="${btn('danger-ghost', 'sm')}" data-delete="${i}">Xoá</button>
@@ -104,7 +144,89 @@ function draw(data, q) {
     <div class="border-t border-line px-5 py-4 sm:px-6" data-pages></div>`,
   )
   list.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', () => deleteStore(data.items[Number(b.dataset.delete)])))
+  list.querySelectorAll('[data-unhide]').forEach((b) => b.addEventListener('click', () => unhideStore(data.items[Number(b.dataset.unhide)], b)))
 }
+
+// ================= yêu cầu nhận quán của chủ quán (app Mobile): duyệt thì người gửi thành chủ quán =================
+
+const claimsEl = document.getElementById('claims')
+
+async function loadClaims() {
+  const header = (count) => h`<div class="px-5 pt-5 sm:px-6 sm:pt-6">
+      <h2 class="text-[1.375rem] leading-tight text-fg">Yêu cầu nhận quán${count}</h2>
+      <p class="mt-1 text-sm leading-relaxed text-muted">Chủ quán gửi ảnh biển hiệu / giấy phép và số điện thoại để nhận một quán đã có. Duyệt xong họ tự sửa thông tin, ảnh, menu của quán trong app.</p>
+    </div>`
+  render(claimsEl, h`${header('')}<div class="p-5 sm:p-6">${loadingBlock('Đang tải yêu cầu nhận quán…', 'py-6')}</div>`)
+  let items
+  try {
+    items = await api('/admin/store-claims')
+  } catch (err) {
+    return showError(claimsEl, err, loadClaims)
+  }
+  render(
+    claimsEl,
+    h`${header(` (${items.length})`)}<div class="p-5 sm:p-6">${
+      !items.length
+        ? h`<p class="py-3 text-sm text-muted" role="status">Không có yêu cầu nhận quán đang chờ duyệt.</p>`
+        : h`<ul class="divide-y divide-line">${items.map(
+            (c, i) => h`<li class="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-start lg:justify-between">
+              <div class="min-w-0 space-y-2">
+                <p class="font-display text-base font-bold text-fg"><a href="/stores/detail.html?id=${c.store_id}" class="hover:underline">${c.store_name}</a> <span class="text-xs font-normal text-muted tabular">#${c.store_id}</span></p>
+                <p class="flex items-start gap-1.5 text-sm text-muted">${icon(MapPin, 'mt-0.5 size-4')}<span>${c.store_address}</span></p>
+                <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg">
+                  <span class="inline-flex items-center gap-1.5">${icon(UserRound)}${c.username} <span class="text-muted">${c.email}</span></span>
+                  <span class="inline-flex items-center gap-1.5">${icon(Phone)}${c.phone}</span>
+                </p>
+                ${c.note && h`<p class="text-sm leading-relaxed whitespace-pre-line text-fg">${c.note}</p>`}
+                ${c.images?.length > 0 && h`<ul class="flex flex-wrap gap-2">${c.images.map(
+                  (url, j) => h`<li><a href="${url}" target="_blank" rel="noreferrer noopener" class="block rounded-tile">${thumb(url, `Ảnh xác minh ${j + 1}`, 'size-20 rounded-tile ring-1 ring-edge')}</a></li>`,
+                )}</ul>`}
+                <p class="text-xs text-muted"><time datetime="${c.created_at}">${formatDateTime(c.created_at)}</time></p>
+              </div>
+              <div class="flex shrink-0 gap-2">
+                <button type="button" class="${btn('danger-ghost')}" data-reject="${i}">${icon(X)}Từ chối</button>
+                <button type="button" class="${btn('primary')}" data-approve="${i}">${icon(Check)}Duyệt</button>
+              </div>
+            </li>`,
+          )}</ul>`
+    }</div>`,
+  )
+  const buttons = claimsEl.querySelectorAll('[data-approve], [data-reject]')
+  claimsEl.querySelectorAll('[data-approve]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const c = items[Number(b.dataset.approve)]
+      buttons.forEach((x) => (x.disabled = true))
+      setBusy(b, true)
+      try {
+        await api(`/admin/store-claims/${c.claim_id}/approve`, { method: 'POST' })
+        toast(`${c.username} đã thành chủ quán “${c.store_name}”`)
+        loadClaims()
+        stores.load()
+      } catch (err) {
+        toast(errorMessage(err), 'danger')
+        setBusy(b, false)
+        buttons.forEach((x) => (x.disabled = false))
+      }
+    }),
+  )
+  claimsEl.querySelectorAll('[data-reject]').forEach((b) => {
+    const c = items[Number(b.dataset.reject)]
+    b.addEventListener('click', () =>
+      confirmDialog({
+        title: 'Từ chối yêu cầu này?',
+        confirmLabel: 'Từ chối',
+        body: `Yêu cầu nhận quán “${c.store_name}” của ${c.username} sẽ bị xoá.`,
+        onConfirm: async () => {
+          await api(`/admin/store-claims/${c.claim_id}`, { method: 'DELETE' })
+          toast('Đã từ chối yêu cầu')
+          loadClaims()
+        },
+      }),
+    )
+  })
+}
+
+loadClaims()
 
 // ================= quán đề xuất từ người dùng (app Mobile): duyệt thì thành quán thật, từ chối thì xoá =================
 

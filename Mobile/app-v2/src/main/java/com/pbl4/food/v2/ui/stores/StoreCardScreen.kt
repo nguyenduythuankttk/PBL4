@@ -6,7 +6,11 @@ import com.pbl4.food.v2.ui.components.BumpScale
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import com.pbl4.food.v2.ui.seller.qrBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,9 +44,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -153,6 +154,8 @@ fun StoreCardScreen(
     onToggleCollect: () -> Unit,
     onDish: (StoreDish) -> Unit,
     modifier: Modifier = Modifier,
+    /** chủ quán xem quán chưa có chủ: nút "Đây là quán của tôi" trên hàng Chỉ đường; null = không hiện */
+    onClaim: (() -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     val d = BumpTheme.dimens
@@ -180,21 +183,25 @@ fun StoreCardScreen(
                 )
             },
             bottomBar = {
-                Row(
+                androidx.compose.foundation.layout.Column(
                     Modifier
                         .fillMaxWidth()
                         .background(c.moss)
                         .navigationBarsPadding()
                         .padding(horizontal = side, vertical = d.blockGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(d.blockGap),
+                    verticalArrangement = Arrangement.spacedBy(d.blockGap),
                 ) {
-                    BumpButton(stringResource(R.string.store_directions), onDirections, Modifier.weight(1f))
-                    BumpIconButton(
-                        BumpIcons.bookmark(state.isCollected),
-                        stringResource(if (state.isCollected) R.string.cd_uncollect_store else R.string.cd_collect_store),
-                        onToggleCollect,
-                    )
+                    if (onClaim != null) {
+                        com.pbl4.food.v2.ui.components.BumpOutlineButton(stringResource(R.string.claim_button), onClaim, Modifier.fillMaxWidth())
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.blockGap)) {
+                        BumpButton(stringResource(R.string.store_directions), onDirections, Modifier.weight(1f))
+                        BumpIconButton(
+                            BumpIcons.bookmark(state.isCollected),
+                            stringResource(if (state.isCollected) R.string.cd_uncollect_store else R.string.cd_collect_store),
+                            onToggleCollect,
+                        )
+                    }
                 }
             },
         ) { innerPadding ->
@@ -312,7 +319,7 @@ private fun InfoCard(state: StoreCardUiState, qrSize: Dp, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        QrPlaceholder(Modifier.size(qrSize))
+        StoreQr(state.id, Modifier.size(qrSize))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InfoLine(BumpIcons.Pin, c.brick, state.address)
             InfoLine(BumpIcons.Clock, c.turmeric, state.openHours)
@@ -340,30 +347,14 @@ private fun InfoLine(icon: Int, tint: androidx.compose.ui.graphics.Color, text: 
 }
 
 /**
- * TODO(qr): ô QR GIỮ CHỖ, cố ý KHÔNG vẽ mã giả (khách quét mã giả sẽ tưởng app lỗi). Chỉ vẽ 3 ô định vị ở góc + khung
- * nét đứt. Mã thật cần thư viện tạo QR (chờ duyệt) và nhóm chốt nội dung mã (link mở Thẻ quán, cho màn Quét mã Trang 17).
+ * Mã QR mở Thẻ quán: "pbl4://stores/<id>", màn Quét mã (Trang 17) đọc được. KHÔNG phải mã check-in (san://store/<id>?t=…):
+ * mã đó chủ quán in dán tại quán, để lộ trong app thì ai cũng check-in được.
  */
 @Composable
-private fun QrPlaceholder(modifier: Modifier) {
-    val c = BumpTheme.colors
-    val description = stringResource(R.string.cd_store_qr_placeholder)
-    Canvas(modifier.semantics { contentDescription = description }) {
-        val m = size.width / 21f // QR phiên bản 1: 21 ô
-        fun finder(x: Float, y: Float) {
-            drawRect(c.ink, Offset(x, y), Size(m * 7, m * 7))
-            drawRect(c.paper, Offset(x + m, y + m), Size(m * 5, m * 5))
-            drawRect(c.ink, Offset(x + m * 2, y + m * 2), Size(m * 3, m * 3))
-        }
-        finder(0f, 0f)
-        finder(size.width - m * 7, 0f)
-        finder(0f, size.height - m * 7)
-        drawRect(
-            c.ink.copy(alpha = 0.4f),
-            Offset(m * 8, m * 8),
-            Size(size.width - m * 9, size.height - m * 9),
-            style = Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f))),
-        )
-    }
+private fun StoreQr(storeId: Long, modifier: Modifier) {
+    val bitmap = remember(storeId) { qrBitmap("pbl4://stores/$storeId", 300).asImageBitmap() }
+    // FilterQuality.None: phóng ảnh không làm nhòe cạnh ô, máy quét đọc chắc hơn
+    Image(bitmap, stringResource(R.string.cd_store_qr), modifier, filterQuality = FilterQuality.None)
 }
 
 // ---------- dữ liệu giả cho @Preview và màn debug ----------

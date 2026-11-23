@@ -30,6 +30,11 @@ object AppGraph {
     lateinit var scanFeedback: ScanFeedbackRepository
     lateinit var searchHistory: SearchHistoryRepository
         private set
+    lateinit var foodSuggestions: FoodSuggestionRepository
+        private set
+    /** Chủ quán: quán của tôi, menu, QR, nhận quán có sẵn */
+    lateinit var seller: SellerRepository
+        private set
     lateinit var settings: AppSettings
         private set
     /** Phiên quét bằng camera điện thoại (HOP-DONG-API mục 2): dữ liệu giả khi build với -PfakeApi=true */
@@ -64,6 +69,8 @@ object AppGraph {
         posts = PostRepository(http, auth)
         scanFeedback = ScanFeedbackRepository(auth, fakePhone = fakeApi)
         searchHistory = SearchHistoryRepository(auth)
+        foodSuggestions = FoodSuggestionRepository(auth)
+        seller = SellerRepository(http, auth)
         settings = AppSettings(context)
         scanSessions = if (fakeApi) FakeScanSessionRepo() else ApiScanSessionRepo(auth)
         checkins = if (fakeApi) FakeCheckinRepo() else ApiCheckinRepo(auth)

@@ -17,11 +17,12 @@ import (
 
 func registerReview(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader, storeReviews, foodReviews *review.Repository) {
 	for _, target := range []struct {
-		path string
-		repo *review.Repository
+		path  string
+		repo  *review.Repository
+		guard []gin.HandlerFunc // chạy trước khi viết / sửa đánh giá
 	}{
-		{"/stores/:id/reviews", storeReviews},
-		{"/foods/:id/reviews", foodReviews},
+		{"/stores/:id/reviews", storeReviews, []gin.HandlerFunc{notStoreOwner(db)}},
+		{"/foods/:id/reviews", foodReviews, nil},
 	} {
 		h := review.NewHandler(review.NewService(target.repo), images)
 		group := api.Group(target.path)
@@ -30,8 +31,8 @@ func registerReview(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, image
 		viewer.GET("", h.List)
 		viewer.GET("/:review_id", h.Get)
 		auth := group.Group("", middleware.RequireAuth(cfg), requireActiveUser(db))
-		auth.POST("", h.Create)
-		auth.PATCH("/:review_id", h.Update)
+		auth.POST("", append(target.guard, h.Create)...)
+		auth.PATCH("/:review_id", append(target.guard, h.Update)...)
 		auth.DELETE("/:review_id", h.Delete)
 		// react + trả lời 1 lớp như bình luận bài đăng: /reaction, /replies, /replies/:reply_id[/reaction]
 		replies := &post.Replies{DB: db, Images: images, Parent: h.Parent, NotFound: review.ErrReviewNotFound}
@@ -44,7 +45,7 @@ func registerReview(api *gin.RouterGroup, db *gorm.DB, cfg *config.Config, image
 func deleteReviews(repo *review.Repository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
-		if c.Writer.Status() != http.StatusNoContent {
+		if repo == nil || c.Writer.Status() != http.StatusNoContent { // nil: test dựng router không có MongoDB
 			return
 		}
 		id, _ := strconv.ParseUint(c.Param("id"), 10, 64)

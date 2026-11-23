@@ -6,8 +6,12 @@ import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,7 +105,7 @@ data class TrailMark(
     val lng: Double = 0.0,
 )
 
-/** Dữ liệu Home: quán từ GET /stores/nearby (hoặc /stores khi chưa có vị trí), vệt từ GET /checkins (buildHome). */
+/** Dữ liệu Home: mọi quán từ GET /stores, vệt từ GET /checkins (buildHome). */
 @Immutable
 data class HomeUiState(
     val pins: List<MapPin>,
@@ -115,6 +119,8 @@ data class HomeUiState(
     val meLatLng: LatLng? = null,
     /** Chưa lấy được vị trí: hiện câu nhắc + nút bật vị trí trên bản đồ (Q6 mục 1) */
     val locationMissing: Boolean = false,
+    /** Đang lọc "Trong 5 km" (chỉ true khi có vị trí) */
+    val nearbyOnly: Boolean = false,
 )
 
 /**
@@ -140,6 +146,7 @@ fun HomeScreen(
     onCamera: (() -> Unit)? = null,
     useVietmap: Boolean = false,
     onEnableLocation: () -> Unit = {},
+    onNearbyOnly: (Boolean) -> Unit = {},
 ) {
     val c = BumpTheme.colors
     var expanded by remember { mutableStateOf(initiallyExpanded) }
@@ -175,6 +182,8 @@ fun HomeScreen(
                 else MapPlaceholder(state, pinSize, onPin, Modifier.fillMaxSize())
                 if (state.locationMissing) {
                     LocationHint(onEnableLocation, Modifier.align(Alignment.TopCenter).padding(horizontal = side, vertical = 12.dp))
+                } else if (state.me != null) {
+                    NearbyFilter(state.nearbyOnly, onNearbyOnly, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                 }
                 HomeSheet(
                     expanded = expanded,
@@ -233,6 +242,42 @@ private fun LocationHint(onEnable: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         BumpButton(stringResource(R.string.location_allow), onEnable, Modifier.height(44.dp), textSize = 16.sp, horizontalPadding = 12.dp)
+    }
+}
+
+/**
+ * Lọc ghim (người dùng 23/11, không có mockup): 2 nút viên thuốc "Tất cả quán" / "Trong 5 km" giữa mép trên bản đồ,
+ * kiểu nút lọc Trang 8: nút chọn nền vàng nghệ chữ mực, nút kia nền mực chữ kem.
+ */
+@Composable
+private fun NearbyFilter(nearbyOnly: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterPill(R.string.home_filter_all, !nearbyOnly, 261) { onChange(false) }
+        FilterPill(R.string.home_filter_near, nearbyOnly, 262) { onChange(true) }
+    }
+}
+
+@Composable
+private fun FilterPill(label: Int, selected: Boolean, seed: Int, onClick: () -> Unit) {
+    val c = BumpTheme.colors
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .heightIn(min = 48.dp) // vùng chạm 48dp dù nút vẽ thấp hơn
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(label),
+            style = scaled(BumpScale.sp(0.042f, 14f, 18f), FontWeight.Bold),
+            color = if (selected) c.ink else c.paper,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(shape)
+                .background(if (selected) c.turmeric else c.ink.copy(alpha = 0.92f))
+                .handBorder(if (selected) c.ink else c.paper, shape, seed = seed)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        )
     }
 }
 

@@ -1,0 +1,118 @@
+// Dữ liệu mẫu cho /training/?demo=1: giả backend ngay trong trình duyệt, đúng dạng JSON ở docs/huong-dan-noi-endpoint-retrain.txt.
+// Chỉ để xem giao diện khi chưa có API thật; tải lại trang là mất hết.
+const now = Date.now()
+const ago = (min) => new Date(now - min * 60_000).toISOString()
+
+const foods = [
+  { food_id: 1, name: 'Phở', label: 'pho' },
+  { food_id: 2, name: 'Bún bò Huế', label: 'bun_bo_hue' },
+  { food_id: 31, name: 'Bún chả', label: 'bun_cha' },
+  { food_id: 32, name: 'Bánh căn', label: 'banh_can_moi' },
+]
+const sticker = { 1: 'pho', 2: 'bun_bo_hue', 31: 'bun_thit_nuong', 32: 'banh_can' }
+const sha = () => Math.random().toString(16).slice(2).padEnd(12, '0')
+const makeSamples = (n, groups) => Array.from({ length: n }, (_, i) => ({ sha1: sha(), group: `g${i % groups}`, created_at: ago(i) }))
+const samples = { 1: [], 2: [], 31: makeSamples(46, 5), 32: makeSamples(12, 1) }
+
+const models = {
+  current: 2,
+  versions: [
+    { version: 2, created_at: ago(60 * 26), source: 'system', job_id: 4, base_top1: 0.8692, foods: [{ food_id: 31, label: 'bun_cha', name: 'Bún chả', top1: 0.84, test_images: 25 }] },
+    { version: 1, created_at: ago(60 * 24 * 9), source: 'kaggle', job_id: null, base_top1: 0.8728, foods: [] },
+  ],
+}
+const jobs = [
+  { job_id: 4, status: 'Done', created_at: ago(60 * 26), finished_at: ago(60 * 26 - 1), version: 2, error: null, skipped: [], metrics: { base_top1: 0.8692, foods: [{ food_id: 31, name: 'Bún chả', top1: 0.84 }] } },
+  { job_id: 3, status: 'Failed', created_at: ago(60 * 30), finished_at: ago(60 * 30 - 1), version: null, error: 'Bún chả chỉ đạt 71% trên 18 ảnh kiểm tra (cần ≥ 80%)', skipped: [], metrics: null },
+]
+const candidates = Array.from({ length: 17 }, (_, i) => {
+  const f = foods[i % 3]
+  return { scan_id: 400 - i, image_url: `/san/food_${sticker[f.food_id]}.webp`, food_id: f.food_id, food_name: f.name, food_label: f.label, source: i % 2 ? 'Phone' : 'ESP32', confirmed_at: ago(i * 7) }
+})
+let collecting = null
+
+const summary = (id) => {
+  const s = samples[id] ?? []
+  return { count: s.length, groups: new Set(s.map((x) => x.group)).size }
+}
+const wait = (ms = 250) => new Promise((ok) => setTimeout(ok, ms))
+const fail = (status, error) => Object.assign(new Error(error), { status, code: error })
+
+export async function demoApi(path, { method = 'GET', body, query } = {}) {
+  await wait()
+  let m
+  if (path === '/foods') return foods
+  if (path === '/admin/devices') return { items: [{ device_id: 3, name: 'Kiosk phòng bảo vệ' }, { device_id: 5, name: 'Kiosk căng tin' }], total: 2 }
+  if (path === '/admin/models') return structuredClone(models)
+  if ((m = path.match(/^\/admin\/models\/(\d+)\/activate$/))) {
+    models.current = Number(m[1])
+    return { current: models.current }
+  }
+  if (path === '/admin/training-jobs' && method === 'POST') {
+    if (jobs.some((j) => j.status === 'Running')) throw fail(409, 'Đang có một lượt train chạy.')
+    const job = { job_id: jobs[0].job_id + 1, status: 'Running', created_at: new Date().toISOString(), finished_at: null, version: null, error: null, skipped: [], metrics: null }
+    jobs.unshift(job)
+    setTimeout(() => {
+      const v = models.versions[0].version + 1
+      const ready = foods.filter((f) => f.food_id > 30 && summary(f.food_id).count >= 30 && summary(f.food_id).groups >= 3)
+      const learned = ready.map((f) => ({ food_id: f.food_id, label: f.label, name: f.name, top1: 0.82 + Math.random() * 0.1, test_images: 20 }))
+      Object.assign(job, {
+        status: 'Done',
+        finished_at: new Date().toISOString(),
+        version: v,
+        skipped: foods.filter((f) => f.food_id > 30 && !ready.includes(f)).map((f) => ({ food_id: f.food_id, label: f.label, name: f.name, ...summary(f.food_id), images: summary(f.food_id).count })),
+        metrics: { base_top1: 0.868, foods: learned },
+      })
+      models.versions.unshift({ version: v, created_at: job.finished_at, source: 'system', job_id: job.job_id, base_top1: 0.868, foods: learned })
+      models.current = v
+    }, 6000)
+    return structuredClone(job)
+  }
+  if (path === '/admin/training-jobs') return structuredClone(jobs)
+  if ((m = path.match(/^\/admin\/foods\/(\d+)\/training-samples$/))) {
+    const id = Number(m[1])
+    samples[id] ??= []
+    if (method === 'POST') {
+      const files = body.getAll('image')
+      const dup = Math.floor(files.length / 10)
+      const group = query?.group
+      for (let i = dup; i < files.length; i++) samples[id].unshift({ sha1: sha(), group: group ?? sha(), created_at: new Date().toISOString() })
+      return { added: files.length - dup, duplicate: dup, near_duplicate: 0, ...summary(id) }
+    }
+    return { food_id: id, ...summary(id), min_images: 30, min_groups: 3, samples: samples[id] }
+  }
+  if ((m = path.match(/^\/admin\/foods\/(\d+)\/training-samples\/(\w+)$/))) {
+    samples[m[1]] = samples[m[1]].filter((x) => x.sha1 !== m[2])
+    return undefined
+  }
+  if ((m = path.match(/^\/admin\/devices\/(\d+)\/collect$/))) {
+    if (method === 'POST') collecting = { device_id: Number(m[1]), food_id: body.food_id, started: Date.now(), seconds: Math.min(body.seconds, 8) }
+    const c = collecting
+    const elapsed = (Date.now() - c.started) / 1000
+    const saved = Math.min(Math.floor(elapsed * 3), c.seconds * 3)
+    const active = elapsed < c.seconds
+    if (!active && !c.done) {
+      c.done = true
+      for (let i = 0; i < saved; i++) (samples[c.food_id] ??= []).unshift({ sha1: sha(), group: `kiosk-${c.started}`, created_at: new Date().toISOString() })
+    }
+    return { device_id: c.device_id, food_id: c.food_id, until: new Date(c.started + c.seconds * 1000).toISOString(), saved, active }
+  }
+  if (path === '/admin/training-candidates') {
+    const size = query?.size ?? 12
+    const page = query?.page ?? 1
+    return { items: candidates.slice((page - 1) * size, page * size), total: candidates.length }
+  }
+  if ((m = path.match(/^\/admin\/training-candidates\/(\d+)$/))) {
+    const i = candidates.findIndex((c) => c.scan_id === Number(m[1]))
+    const [c] = candidates.splice(i, 1)
+    if (body.approve) samples[c.food_id].unshift({ sha1: sha(), group: `scan-${c.scan_id}`, created_at: new Date().toISOString() })
+    return { scan_id: c.scan_id, training_status: body.approve ? 'approved' : 'rejected' }
+  }
+  throw fail(404, '404 page not found')
+}
+
+/** Ảnh nhỏ mẫu: sticker món của app */
+export async function demoBlob(path) {
+  const id = path.match(/^\/admin\/foods\/(\d+)\//)?.[1]
+  return (await fetch(`/san/food_${sticker[id] ?? 'pho'}.webp`)).blob()
+}

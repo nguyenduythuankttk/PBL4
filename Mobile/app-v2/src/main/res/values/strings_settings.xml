@@ -14,6 +14,7 @@
     <string name="settings_new_email">Email mới</string>
     <string name="settings_send_code">Gửi mã</string>
     <string name="settings_email_changed">Đã đổi email.</string>
+    <string name="settings_password_changed">Đã đổi mật khẩu.</string>
     <string name="settings_rotate_title">Tạo lại khóa?</string>
     <string name="settings_rotate_body">Khóa cũ sẽ ngừng hoạt động ngay.</string>
     <string name="settings_rotate_confirm">Tạo lại</string>

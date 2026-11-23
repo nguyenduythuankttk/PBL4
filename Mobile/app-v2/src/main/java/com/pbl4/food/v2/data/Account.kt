@@ -12,6 +12,8 @@ data class Me(
     val avatarUrl: String?,
     /** Dạng E.164 (+84...), null = chưa có */
     val phone: String? = null,
+    /** user (khách hàng) | seller (chủ quán, dùng được mọi tính năng khách hàng) */
+    val role: String = "user",
 )
 
 internal fun parseMe(o: JSONObject, id: String) = Me(
@@ -21,6 +23,7 @@ internal fun parseMe(o: JSONObject, id: String) = Me(
     emailVerified = o.optBoolean("email_verified", true),
     avatarUrl = o.stringOrNull("avatar_url")?.takeIf { it.isNotBlank() },
     phone = o.stringOrNull("phone")?.takeIf { it.isNotBlank() },
+    role = o.optString("role", "user"),
 )
 
 /**
@@ -49,24 +52,36 @@ fun phoneForInput(e164: String?): String = when {
     else -> e164
 }
 
-/** Tài khoản đang đăng nhập: hồ sơ, đổi email qua OTP (Trang 19). Chưa có API đổi mật khẩu (Cần backend). */
+/** Tài khoản đang đăng nhập: hồ sơ; đổi email, SĐT, mật khẩu đều qua OTP gửi tới email (Trang 19). */
 class AccountRepository(private val auth: AuthRepository) {
     suspend fun me(): Me = parseMe(auth.authed("GET", "/users/me") as JSONObject, auth.currentUserId().orEmpty())
 
-    /** Gửi mã 6 số tới email MỚI (POST /users/me/email/otp). */
-    suspend fun sendEmailOtp(newEmail: String) {
-        auth.authed("POST", "/users/me/email/otp", JSONObject().put("email", newEmail.trim()))
+    /** Đổi email bước 2: gửi mã 6 số tới email MỚI (POST /users/me/email/otp), kèm mã email hiện tại đã kiểm. */
+    suspend fun sendEmailOtp(newEmail: String, currentOtp: String) {
+        auth.authed("POST", "/users/me/email/otp", JSONObject().put("email", newEmail.trim()).put("current_otp", currentOtp))
     }
 
-    /**
-     * Sửa hồ sơ (PATCH /users/me): chỉ gửi trường có thay đổi. [username] 3–255 ký tự; [phoneE164] dạng E.164.
-     * Server KHÔNG xoá được số điện thoại (bỏ trống = không đổi). Số đã có người dùng -> 409 "phone already in use".
-     */
-    suspend fun updateProfile(username: String?, phoneE164: String?): Me {
-        val body = JSONObject()
-        username?.let { body.put("username", it.trim()) }
-        phoneE164?.let { body.put("phone", it) }
-        return parseMe(auth.authed("PATCH", "/users/me", body) as JSONObject, auth.currentUserId().orEmpty())
+    /** Sửa tên (PATCH /users/me, 3–255 ký tự). SĐT không đổi ở đây nữa: server đòi OTP, dùng [changePhone]. */
+    suspend fun updateName(username: String): Me =
+        parseMe(auth.authed("PATCH", "/users/me", JSONObject().put("username", username.trim())) as JSONObject, auth.currentUserId().orEmpty())
+
+    /** Gửi mã 6 số tới email HIỆN TẠI (POST /users/me/otp) trước khi đổi email / mật khẩu / SĐT. */
+    suspend fun sendAccountOtp() {
+        auth.authed("POST", "/users/me/otp")
+    }
+
+    /** Kiểm mã email hiện tại (POST /users/me/otp/verify, 204), mã chưa bị dùng: đúng thì app mới cho nhập email / mật khẩu mới. */
+    suspend fun verifyAccountOtp(otp: String) {
+        auth.authed("POST", "/users/me/otp/verify", JSONObject().put("otp", otp))
+    }
+
+    /** Thêm / đổi SĐT (POST /users/me/phone, dạng E.164). Số đã có người dùng -> 409 "phone already in use". Server không xoá được số. */
+    suspend fun changePhone(phoneE164: String, otp: String): Me =
+        parseMe(auth.authed("POST", "/users/me/phone", JSONObject().put("phone", phoneE164).put("otp", otp)) as JSONObject, auth.currentUserId().orEmpty())
+
+    /** Đổi mật khẩu (POST /users/me/password, 204). Tài khoản Google chưa có mật khẩu thì đây là đặt lần đầu. */
+    suspend fun changePassword(password: String, otp: String) {
+        auth.authed("POST", "/users/me/password", JSONObject().put("password", password).put("otp", otp))
     }
 
     /** Đổi ảnh đại diện (PUT /users/me/avatar, multipart trường "image", ≤ 5MB) -> hồ sơ mới. */
@@ -79,9 +94,9 @@ class AccountRepository(private val auth: AuthRepository) {
         auth.forgetSession()
     }
 
-    /** Đổi email bằng mã vừa nhận (POST /users/me/email). */
-    suspend fun changeEmail(newEmail: String, otp: String) {
-        auth.authed("POST", "/users/me/email", JSONObject().put("email", newEmail.trim()).put("otp", otp))
+    /** Đổi email (POST /users/me/email): [otp] = mã của email mới, [currentOtp] = mã email hiện tại; server dùng hết cả 2. */
+    suspend fun changeEmail(newEmail: String, otp: String, currentOtp: String) {
+        auth.authed("POST", "/users/me/email", JSONObject().put("email", newEmail.trim()).put("otp", otp).put("current_otp", currentOtp))
     }
 }
 

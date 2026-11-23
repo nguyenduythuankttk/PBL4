@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.core.content.ContextCompat
@@ -88,6 +89,14 @@ sealed interface Route {
     data object Qr : Route
     /** Tab chuông (mockup bump-man-thieu-1) */
     data object Notifications : Route
+    /** Gợi ý món (Menu ☰, hoặc Tìm kiếm không ra món: [prefill] = từ khoá) */
+    data class FoodSuggest(val prefill: String? = null) : Route
+    /** Quán của tôi (chủ quán: Menu ☰, Sửa hồ sơ) */
+    data object MyStore : Route
+    /** Thêm quán mới ([edit] = false) / sửa quán của tôi */
+    data class StoreForm(val edit: Boolean) : Route
+    /** Nhận quán có sẵn (Thẻ quán, nút "Đây là quán của tôi") */
+    data class ClaimStore(val storeId: Long, val storeName: String) : Route
 }
 
 /**
@@ -116,6 +125,15 @@ fun BumpAppRoot() {
     fun push(route: Route) = stack.add(route)
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun resetTo(route: Route) { stack.clear(); stack.add(route) }
+    // claim "role" của access token: đổi khi gia hạn token (vd vừa thành chủ quán)
+    val isSeller = remember(session) { AppGraph.auth.currentRole() == "seller" }
+
+    // Đăng nhập Google vừa tạo tài khoản mới: hỏi khách hàng hay chủ quán (giống đăng ký email)
+    val needsRole by AppGraph.auth.needsRole.collectAsStateWithLifecycle()
+    if (needsRole) {
+        RoleAfterGoogle(onSeller = { push(Route.MyStore) })
+        return
+    }
     val onTab: (BumpTab) -> Unit = { tab ->
         when (tab) {
             BumpTab.Home -> resetTo(Route.Home)
@@ -202,7 +220,10 @@ fun BumpAppRoot() {
             onStore = { push(Route.StoreCard(it)) },
         )
 
-        is Route.StoreCard -> StoreCardRoute(route.storeId, onBack = ::pop, onDish = { push(Route.Detail(it)) }, alreadyCheckedIn = route.alreadyCheckedIn)
+        is Route.StoreCard -> StoreCardRoute(
+            route.storeId, onBack = ::pop, onDish = { push(Route.Detail(it)) }, alreadyCheckedIn = route.alreadyCheckedIn,
+            onClaim = if (isSeller) { store -> push(Route.ClaimStore(store.id, store.name)) } else null,
+        )
 
         Route.Home -> HomeRoute(
             onMenu = openMenu,
@@ -226,7 +247,19 @@ fun BumpAppRoot() {
             onEditProfile = { push(Route.ProfileEdit) },
         )
 
-        Route.ProfileEdit -> ProfileEditRoute(onBack = ::pop)
+        Route.ProfileEdit -> ProfileEditRoute(onBack = ::pop, onMyStore = { push(Route.MyStore) })
+
+        Route.MyStore -> com.pbl4.food.v2.ui.seller.MyStoreRoute(
+            onBack = ::pop,
+            onCreate = { push(Route.StoreForm(edit = false)) },
+            onEdit = { push(Route.StoreForm(edit = true)) },
+            onOpenCard = { push(Route.StoreCard(it)) },
+            onSuggestFood = { push(Route.FoodSuggest()) },
+        )
+
+        is Route.StoreForm -> com.pbl4.food.v2.ui.seller.StoreFormRoute(route.edit, onBack = ::pop, onSaved = ::pop)
+
+        is Route.ClaimStore -> com.pbl4.food.v2.ui.seller.ClaimStoreRoute(route.storeId, route.storeName, onBack = ::pop, onSent = ::pop)
 
         Route.Community -> CommunityRoute(onMenu = openMenu, onTab = onTab, onOpen = { push(Route.PostDetail(it)) })
 
@@ -240,7 +273,10 @@ fun BumpAppRoot() {
             onFood = { push(Route.Detail(it)) },
             onStore = { push(Route.StoreCard(it)) },
             onScanQr = { push(Route.Qr) },
+            onSuggest = { push(Route.FoodSuggest(it)) },
         )
+
+        is Route.FoodSuggest -> com.pbl4.food.v2.ui.suggest.FoodSuggestRoute(route.prefill, onBack = ::pop)
 
         Route.Qr -> QrRoute(onBack = ::pop, onStore = { id, already -> push(Route.StoreCard(id, already)) }, onCamera = { push(Route.Scan) })
 
@@ -250,12 +286,14 @@ fun BumpAppRoot() {
     val current = stack.last()
     MenuDrawer(
         open = menuOpen,
+        items = if (isSeller) MenuItem.entries else MenuItem.entries - MenuItem.MyStore,
         selected = when (current) {
             Route.Home -> MenuItem.Map
             Route.Regions -> MenuItem.Regions
             Route.Profile -> MenuItem.Profile
             Route.Community -> MenuItem.Community
             Route.Settings -> MenuItem.Settings
+            Route.MyStore -> MenuItem.MyStore
             else -> null
         },
         onPick = { item ->
@@ -266,6 +304,8 @@ fun BumpAppRoot() {
                 MenuItem.Profile -> resetTo(Route.Profile)
                 MenuItem.Community -> resetTo(Route.Community)
                 MenuItem.Settings -> if (current != Route.Settings) push(Route.Settings)
+                MenuItem.Suggest -> if (current !is Route.FoodSuggest) push(Route.FoodSuggest())
+                MenuItem.MyStore -> if (current != Route.MyStore) push(Route.MyStore)
                 MenuItem.About -> toast(context, R.string.common_not_supported) // chưa có mockup màn Giới thiệu
             }
         },
@@ -394,8 +434,46 @@ private fun StoresRoute(route: Route.Stores, onBack: () -> Unit, onTab: (BumpTab
  * Trang 9. Tim = yêu thích quán (API). Ruy băng = sưu tầm thẻ: CHƯA có API, chỉ nhớ trong lúc mở app.
  * "Chỉ đường": mở ứng dụng bản đồ trên máy (geo:), máy không có thì mở Google Maps trên trình duyệt.
  */
+/**
+ * Sau khi đăng nhập Google tạo tài khoản mới: chọn khách hàng (giữ nguyên) hoặc chủ quán (POST /users/me/seller rồi mở
+ * Quán của tôi). Bấm ← = khách hàng.
+ */
 @Composable
-private fun StoreCardRoute(storeId: Long, onBack: () -> Unit, onDish: (Long) -> Unit, alreadyCheckedIn: Boolean = false) {
+private fun RoleAfterGoogle(onSeller: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    val asCustomer = { AppGraph.auth.needsRole.value = false }
+    BackHandler(onBack = asCustomer)
+    com.pbl4.food.v2.ui.auth.RoleChoiceScreen(
+        onBack = asCustomer,
+        busy = busy,
+        errorRes = error,
+        onPick = { seller ->
+            if (!seller) asCustomer()
+            else {
+                busy = true
+                error = null
+                scope.launch {
+                    runCatching { AppGraph.auth.becomeSeller() }
+                        .onSuccess { onSeller(); AppGraph.auth.needsRole.value = false }
+                        .onFailure { error = com.pbl4.food.v2.data.ErrorMessages.of(it) }
+                    busy = false
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun StoreCardRoute(
+    storeId: Long,
+    onBack: () -> Unit,
+    onDish: (Long) -> Unit,
+    alreadyCheckedIn: Boolean = false,
+    /** khác null (chủ quán): quán chưa có chủ thì hiện nút "Đây là quán của tôi" */
+    onClaim: ((Store) -> Unit)? = null,
+) {
     val vm: StoreCardViewModel = viewModel(key = "store-$storeId")
     LaunchedEffect(storeId) { vm.load(storeId) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -417,6 +495,7 @@ private fun StoreCardRoute(storeId: Long, onBack: () -> Unit, onDish: (Long) -> 
             onDirections = { openDirections(context, store) },
             onToggleCollect = { collected = !collected },
             onDish = { onDish(it.foodId) },
+            onClaim = onClaim?.takeIf { !store.hasOwner }?.let { claim -> { claim(store) } },
         )
         state.loading -> StatusScreen(title, null, loading = true, onBack = onBack)
         else -> StatusScreen(title, state.errorRes?.let { stringResource(it) }, onBack = onBack, onRetry = { vm.load(storeId, force = true) })

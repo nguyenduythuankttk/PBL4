@@ -4,12 +4,13 @@ import { api, errorMessage, isApiError } from '../shared/api.js'
 import { alertBox, btn, field, formValues, h, icon, imageUploader, loadingBlock, render, setBusy, showError, showFieldErrors, tagInput, trackDirty } from '../shared/ui.js'
 
 /**
- * food: món đang sửa (không có = tạo mới, kèm chọn kích cỡ và ảnh).
+ * food: món đang sửa (không có = tạo mới, kèm chọn kích cỡ và ảnh); initial: giá trị điền sẵn khi tạo mới (món người dùng gợi ý).
  * onSubmit(values) ném ApiError 409 thì báo trùng label ngay tại ô nhập.
  * values: { name, label, search_key, description, sizes, image_urls }
  */
-export function foodForm(container, { food, submitLabel, onSubmit, onCancel }) {
+export function foodForm(container, { food, initial, submitLabel, onSubmit, onCancel }) {
   const creating = !food
+  const start = food ?? initial
   render(
     container,
     h`<form novalidate class="space-y-5">
@@ -35,12 +36,12 @@ export function foodForm(container, { food, submitLabel, onSubmit, onCancel }) {
   )
   const form = container.querySelector('form')
   const submit = form.querySelector('[type=submit]')
-  form.elements.name.value = food?.name ?? ''
-  form.elements.label.value = food?.label ?? ''
-  form.elements.description.value = food?.description ?? ''
+  form.elements.name.value = start?.name ?? ''
+  form.elements.label.value = start?.label ?? ''
+  form.elements.description.value = start?.description ?? ''
   const tags = tagInput(form.querySelector('[data-tags]'), {
     id: 'food-search-key',
-    value: food?.search_key ?? [],
+    value: start?.search_key ?? [],
     placeholder: 'pho, pho bo, bun pho…',
     onChange: () => dirty?.update(),
   })
@@ -49,7 +50,7 @@ export function foodForm(container, { food, submitLabel, onSubmit, onCancel }) {
   let dirty
   let images
   if (creating) {
-    images = imageUploader(form.querySelector('[data-images]'), { id: 'food-images' })
+    images = imageUploader(form.querySelector('[data-images]'), { id: 'food-images', value: initial?.image_urls ?? [] })
     const sizesEl = form.querySelector('[data-sizes]')
     submit.disabled = true
     const loadSizes = async () => {

@@ -63,7 +63,7 @@ import vn.vietmap.vietmapsdk.geometry.LatLng as VmLatLng
 internal val hasVietmapKey: Boolean get() = BuildConfig.VIETMAP_API_KEY.isNotEmpty()
 
 // style vector của Vietmap (như tab Bản đồ app cũ): tile đã mã hoá, chỉ SDK Vietmap đọc được; lớp nào cũng tô lại được
-private const val STYLE_URL = "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey="
+internal const val STYLE_URL = "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey="
 private const val TRAIL_RADIUS_M = 200.0 // spec 1.8: vệt bán kính 150–300 m
 private val DANANG = VmLatLng(16.0544, 108.2022) // chưa có vị trí lẫn quán: mở ở Đà Nẵng (nơi demo)
 
@@ -173,7 +173,7 @@ internal fun HomeVietmap(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Uni
                 drawTrail(Offset(p.x, p.y), r, trailColor(t.region, c), (t.lat * 1e4 + t.lng * 7e3).toInt())
             }
         }
-        // nhóm đầu (quán gần nhất / đánh giá cao nhất) vẽ sau cùng để nằm trên; ghim nhóm đứng ở quán đầu nhóm
+        // nhóm đầu vẽ sau cùng để nằm trên; ghim nhóm đứng ở quán đầu nhóm
         groups.asReversed().forEach { g ->
             val pin = g.first()
             key(pin.storeId, pin.foodName) {

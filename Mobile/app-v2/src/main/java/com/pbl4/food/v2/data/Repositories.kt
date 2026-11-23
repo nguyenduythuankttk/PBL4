@@ -63,21 +63,19 @@ class DeviceRepository(private val auth: AuthRepository) {
 
 /**
  * Quán: danh sách, chi tiết, menu công khai (không cần đăng nhập); yêu thích cần đăng nhập.
- * Server trả tối đa 30 quán / trang; demo chỉ đọc trang đầu (đủ cho số quán của nhóm).
+ * Server trả tối đa 30 quán / trang (xếp theo store_id) nên [list] đọc lần lượt mọi trang.
  */
 class StoreRepository(private val http: HttpClient, private val auth: AuthRepository) {
+    /** Mọi quán đang hiện. ponytail: tối đa MAX_PAGES × 30 quán, gọi tuần tự; nhiều hơn thì cần API trả theo khung bản đồ. */
     suspend fun list(): List<Store> {
-        val items = (http.call("GET", "/stores?page=1&size=$PAGE_SIZE") as JSONObject).optJSONArray("items") ?: return emptyList()
-        return (0 until items.length()).map { parseStore(items.getJSONObject(it)) }
-    }
-
-    /**
-     * Quán quanh 1 điểm, gần trước (GET /stores/nearby không có food_id, cần đăng nhập, server #45): mọi quán cách
-     * không quá [radiusM] mét, tối đa [limit] quán. Mỗi phần tử có đủ field như GET /stores/:id.
-     */
-    suspend fun nearby(latitude: Double, longitude: Double, radiusM: Int = 5000, limit: Int = PAGE_SIZE): List<Store> {
-        val arr = auth.authed("GET", "/stores/nearby?latitude=$latitude&longitude=$longitude&radius_m=$radiusM&limit=$limit") as JSONArray
-        return (0 until arr.length()).map { parseStore(arr.getJSONObject(it)) }
+        val all = mutableListOf<Store>()
+        for (page in 1..MAX_PAGES) {
+            val body = http.call("GET", "/stores?page=$page&size=$PAGE_SIZE") as JSONObject
+            val items = body.items()
+            all += items.map(::parseStore)
+            if (items.size < PAGE_SIZE || all.size >= body.optLong("total")) break
+        }
+        return all
     }
 
     suspend fun get(id: Long): Store = parseStore(http.call("GET", "/stores/$id") as JSONObject)
@@ -124,5 +122,26 @@ class StoreRepository(private val http: HttpClient, private val auth: AuthReposi
 
     companion object {
         const val PAGE_SIZE = 30
+        private const val MAX_PAGES = 20
     }
+}
+
+/** 1 hàng bảng gợi ý món: các gợi ý cùng tên bỏ dấu đã gom lại ([key] dạng label, vd "bun_cha"); [mine] = tài khoản này đã gợi ý. */
+data class FoodSuggestion(val key: String, val name: String, val count: Int, val mine: Boolean)
+
+/** Gợi ý món chưa có trong danh mục (GET / POST /food-suggestions, cần đăng nhập). Admin thêm món trên web. */
+class FoodSuggestionRepository(private val auth: AuthRepository) {
+    suspend fun list(): List<FoodSuggestion> {
+        val arr = auth.authed("GET", "/food-suggestions") as? JSONArray ?: return emptyList()
+        return (0 until arr.length()).map { parse(arr.getJSONObject(it)) }
+    }
+
+    /** Gửi gợi ý, hoặc "Cũng muốn" 1 hàng có sẵn (gửi lại đúng tên). Đã gợi ý rồi thì server không đếm thêm. */
+    suspend fun suggest(name: String, description: String? = null): FoodSuggestion {
+        val body = JSONObject().put("name", name.trim())
+        if (!description.isNullOrBlank()) body.put("description", description.trim())
+        return parse(auth.authed("POST", "/food-suggestions", body) as JSONObject)
+    }
+
+    private fun parse(o: JSONObject) = FoodSuggestion(o.getString("key"), o.getString("name"), o.optInt("count"), o.optBoolean("mine"))
 }

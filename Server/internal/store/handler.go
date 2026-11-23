@@ -20,8 +20,13 @@ func NewHandler(svc *Service, images *upload.Uploader) (*Handler){
 }
 func respondError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ErrStoreNotFound), errors.Is(err, ErrImageNotFound), errors.Is(err, ErrSuggestionNotFound):
+	case errors.Is(err, ErrStoreNotFound), errors.Is(err, ErrImageNotFound), errors.Is(err, ErrSuggestionNotFound),
+		errors.Is(err, ErrClaimNotFound), errors.Is(err, ErrNoStore):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrNotSeller):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrAlreadyOwner), errors.Is(err, ErrStoreOwned), errors.Is(err, ErrClaimPending):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		c.JSON(http.StatusConflict, gin.H{"error": "place_id already exists"})
 	default:
@@ -147,6 +152,8 @@ func (h *Handler) AddImages(c *gin.Context) {
 	} else if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.BindError(c, err)
 		return
+	} else if c.GetString(middleware.ContextRole) != "admin" && !h.images.RequireOwned(c, req.URLs) {
+		return // chủ quán (POST /users/me/store/images) chỉ gửi link ảnh đã tải lên qua /uploads
 	}
 	res, err := h.svc.AddImages(id, uploaderID, &req)
 	if err != nil {

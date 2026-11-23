@@ -25,11 +25,14 @@ func NewHandler(svc *Service, images *upload.Uploader) *Handler {
 
 func respondError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ErrFoodNotFound), errors.Is(err, ErrImageNotFound):
+	case errors.Is(err, ErrFoodNotFound), errors.Is(err, ErrImageNotFound), errors.Is(err, ErrSuggestionNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrUnknownSize), errors.Is(err, ErrLastImage),
-		errors.Is(err, ErrUnsupportedLang), errors.Is(err, ErrInvalidAllergen), errors.Is(err, ErrNameRequired):
+		errors.Is(err, ErrUnsupportedLang), errors.Is(err, ErrInvalidAllergen), errors.Is(err, ErrNameRequired),
+		errors.Is(err, ErrSuggestionName):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrFoodExists):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		c.JSON(http.StatusConflict, gin.H{"error": "label already exists"})
 	default:

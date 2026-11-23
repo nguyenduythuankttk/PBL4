@@ -13,6 +13,10 @@
     <string name="forgot_title">パスワードを忘れた</string>
     <string name="forgot_body">メールアドレスを入力してコードを受け取る</string>
     <string name="forgot_back_login">ログインに戻る</string>
+    <string name="login_forgot">Quên mật khẩu?</string>
+    <string name="reset_title">Đặt mật khẩu mới</string>
+    <string name="reset_body">Nhập mật khẩu mới cho tài khoản</string>
+    <string name="reset_done">Đã đổi mật khẩu, hãy đăng nhập lại.</string>
     <string name="phone_scan_title">料理をスキャン</string>
     <plurals name="phone_scan_left">
         <item quantity="other">残り%1$d秒</item>

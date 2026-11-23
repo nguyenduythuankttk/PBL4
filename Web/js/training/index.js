@@ -1,0 +1,597 @@
+// Trang Huấn luyện AI: thu ảnh cho món, duyệt ảnh từ scan, train lại lớp cuối, chọn version model.
+// CHỈ có giao diện: các API /admin/training-*, /admin/models, /admin/devices/:id/collect chưa có ở backend.
+// Hợp đồng JSON + cách nối: docs/huong-dan-noi-endpoint-retrain.txt. Xem thử với dữ liệu mẫu: /training/?demo=1
+import { Camera, Check, CirclePlay, Film, FolderOpen, ImagePlus, RotateCcw, Trash2, X } from 'lucide'
+import { api as realApi, apiBlob as realBlob, errorMessage, isApiError } from '../shared/api.js'
+import { initAdmin } from '../shared/layout.js'
+import { alertBox, badge, btn, confirmDialog, emptyState, formatDateTime, h, icon, loadingBlock, render, setBusy, showError, thumb, toast } from '../shared/ui.js'
+import { demoApi, demoBlob } from './demo.js'
+
+initAdmin('training')
+
+const DEMO = new URLSearchParams(location.search).has('demo')
+const api = DEMO ? demoApi : realApi
+const apiBlob = DEMO ? demoBlob : realBlob
+const DOC = 'docs/huong-dan-noi-endpoint-retrain.txt'
+
+// số khớp kế hoạch (docs/ke-hoach-them-mon-train-lai-ai.md mục 3.2, 4.2): cạnh ngắn 320px JPEG q90, gửi 20 ảnh / lần, video 3 khung/giây tối đa 90 khung
+const SHORT_SIDE = 320
+const QUALITY = 0.9
+const BATCH = 20
+const VIDEO_FPS = 3
+const VIDEO_MAX_FRAMES = 90
+const GRID_STEP = 40
+
+if (DEMO)
+  render('#demo-note', alertBox(h`Đang xem bằng dữ liệu mẫu trong trình duyệt, không gọi server. <a href="/training/" class="font-semibold underline">Tắt dữ liệu mẫu</a>`, 'info', 'Chế độ xem thử'))
+
+// ================= chung =================
+
+const section = (el, title, description, body, actions = '') =>
+  render(
+    el,
+    h`<div class="flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-6">
+      <div class="min-w-0">
+        <h2 class="text-[1.375rem] leading-tight text-fg">${title}</h2>
+        ${description && h`<p class="mt-1 max-w-3xl text-sm leading-relaxed text-muted">${description}</p>`}
+      </div>
+      ${actions && h`<div class="flex shrink-0 flex-wrap items-center gap-2">${actions}</div>`}
+    </div>
+    <div class="p-5 sm:p-6" data-body>${body}</div>`,
+  )
+
+/** 404 mặc định của Gin ("404 page not found") = backend chưa có route này */
+const notWired = (err) => isApiError(err, 404) && /page not found/i.test(err.code)
+
+function failed(el, err, endpoint, retry) {
+  if (!notWired(err)) return showError(el, err, retry)
+  render(
+    el,
+    alertBox(
+      h`Backend chưa có <code class="font-mono">${endpoint}</code>. Cách nối xem <code class="font-mono">${DOC}</code>. Muốn xem giao diện trước: <a href="?demo=1" class="font-semibold underline">mở bằng dữ liệu mẫu</a>.`,
+      'warning',
+      'Chưa nối backend',
+    ),
+  )
+}
+
+const percent = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
+
+// ================= model đang dùng + nút Train lại =================
+
+const trainEl = document.getElementById('train')
+const STATUS = {
+  Pending: ['Đang chờ', 'neutral'],
+  Running: ['Đang train', 'info'],
+  Done: ['Xong', 'success'],
+  Failed: ['Không đạt', 'danger'],
+}
+const statusBadge = (s) => badge(STATUS[s]?.[0] ?? s, STATUS[s]?.[1] ?? 'neutral')
+
+let models = null
+let jobs = null
+let pollTimer = 0
+
+async function loadModels() {
+  try {
+    models = await api('/admin/models')
+  } catch (err) {
+    models = { error: err }
+  }
+  drawTrain()
+  drawVersions()
+}
+
+async function loadJobs() {
+  clearTimeout(pollTimer)
+  const wasRunning = running()
+  try {
+    jobs = await api('/admin/training-jobs')
+  } catch (err) {
+    jobs = { error: err }
+  }
+  drawTrain()
+  drawJobs()
+  // lượt đang chạy: hỏi lại mỗi 3 giây; vừa xong thì tải lại version
+  if (running()) pollTimer = setTimeout(loadJobs, 3000)
+  else if (wasRunning) loadModels()
+}
+
+const running = () => (Array.isArray(jobs) ? jobs.find((j) => j.status === 'Pending' || j.status === 'Running') : null)
+
+function drawTrain() {
+  const body = (() => {
+    if (!models) return loadingBlock('Đang tải model…', 'py-8')
+    if (models.error) return h`<div data-error></div>`
+    const cur = models.versions.find((v) => v.version === models.current)
+    const job = running()
+    return h`<div class="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
+      <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div><dt class="text-xs text-muted">Version</dt><dd class="font-display text-3xl font-black text-fg tabular">v${models.current}</dd></div>
+        <div><dt class="text-xs text-muted">Nguồn</dt><dd class="mt-1.5 text-sm font-semibold text-fg">${cur?.source === 'kaggle' ? 'Kaggle (cả model)' : 'Hệ thống (lớp cuối)'}</dd></div>
+        <div><dt class="text-xs text-muted">Top-1 trên 30 món gốc</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${percent(cur?.base_top1)}</dd></div>
+        <div><dt class="text-xs text-muted">Món mới đã học</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${cur?.foods.length ?? 0}</dd></div>
+      </dl>
+      <div class="flex flex-col items-start gap-2 lg:items-end">
+        <button type="button" class="${btn('primary')}" data-train ${job ? h`disabled` : ''}>${icon(CirclePlay)}${job ? 'Đang train…' : 'Train lại'}</button>
+        <p class="text-xs text-muted" role="status">${job ? h`Lượt #${job.job_id}: ${statusBadge(job.status)}` : 'Gửi mọi món đang có + ảnh đã thu, chạy vài giây.'}</p>
+      </div>
+    </div>`
+  })()
+  section(trainEl, 'Model đang dùng', 'Train lại chỉ học lại lớp cuối (backbone giữ nguyên). Món chưa đủ 30 ảnh / 3 nhóm sẽ bị bỏ qua và ghi vào kết quả.', body)
+  if (models?.error) failed(trainEl.querySelector('[data-error]'), models.error, 'GET /admin/models', loadModels)
+  trainEl.querySelector('[data-train]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget
+    setBusy(b, true)
+    try {
+      const job = await api('/admin/training-jobs', { method: 'POST' })
+      toast(`Đã bắt đầu lượt train #${job.job_id}`)
+      loadJobs()
+    } catch (err) {
+      toast(notWired(err) ? `Backend chưa có POST /admin/training-jobs (xem ${DOC})` : errorMessage(err), 'danger')
+      setBusy(b, false)
+    }
+  })
+}
+
+// ================= lượt train =================
+
+const jobsEl = document.getElementById('jobs')
+
+function jobResult(j) {
+  if (j.status === 'Failed') return h`<p class="text-danger">${j.error ?? 'Không rõ lý do'}</p>`
+  if (j.status !== 'Done') return h`<p class="text-muted">—</p>`
+  return h`<p class="text-fg">Lên <strong>v${j.version}</strong> · 30 món gốc ${percent(j.metrics?.base_top1)}</p>
+    ${j.metrics?.foods?.length > 0 && h`<p class="mt-0.5 text-xs text-muted">${j.metrics.foods.map((f) => `${f.name} ${percent(f.top1)}`).join(' · ')}</p>`}`
+}
+
+function drawJobs() {
+  if (!jobs) return section(jobsEl, 'Lượt train', '', loadingBlock('Đang tải…', 'py-8'))
+  if (jobs.error) {
+    section(jobsEl, 'Lượt train', '', '')
+    return failed(jobsEl.querySelector('[data-body]'), jobs.error, 'GET /admin/training-jobs', loadJobs)
+  }
+  section(
+    jobsEl,
+    'Lượt train',
+    '20 lượt gần nhất. Lượt "Không đạt" không đổi model đang dùng.',
+    !jobs.length
+      ? h`<p class="text-sm text-muted">Chưa có lượt train nào.</p>`
+      : h`<div class="-mx-5 overflow-x-auto sm:-mx-6"><table class="w-full min-w-[40rem] text-left text-sm [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
+          <thead class="border-y border-line text-[13px] whitespace-nowrap text-muted"><tr>
+            <th scope="col" class="px-4 py-3 font-medium">Lượt</th><th scope="col" class="px-4 py-3 font-medium">Bắt đầu</th>
+            <th scope="col" class="px-4 py-3 font-medium">Trạng thái</th><th scope="col" class="px-4 py-3 font-medium">Kết quả</th>
+          </tr></thead>
+          <tbody class="divide-y divide-line">${jobs.map(
+            (j) => h`<tr class="align-top">
+              <td class="px-4 py-3 font-semibold whitespace-nowrap text-fg tabular">#${j.job_id}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-muted">${formatDateTime(j.created_at)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${statusBadge(j.status)}</td>
+              <td class="px-4 py-3">${jobResult(j)}${j.skipped?.length > 0 && h`<p class="mt-0.5 text-xs text-muted">Bỏ qua: ${j.skipped.map((s) => `${s.name} (${s.images} ảnh / ${s.groups} nhóm)`).join(', ')}</p>`}</td>
+            </tr>`,
+          )}</tbody></table></div>`,
+  )
+}
+
+// ================= version model =================
+
+const versionsEl = document.getElementById('versions')
+
+function drawVersions() {
+  if (!models) return section(versionsEl, 'Version model', '', loadingBlock('Đang tải…', 'py-8'))
+  if (models.error) {
+    section(versionsEl, 'Version model', '', '')
+    return failed(versionsEl.querySelector('[data-body]'), models.error, 'GET /admin/models', loadModels)
+  }
+  section(
+    versionsEl,
+    'Version model',
+    'Mỗi lượt train đạt kiểm định tạo 1 version. Version mới nhận sai nhiều hơn thì dùng lại version cũ (nạp lại ngay, không khởi động lại AI).',
+    h`<div class="-mx-5 overflow-x-auto sm:-mx-6"><table class="w-full min-w-[44rem] text-left text-sm [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
+      <thead class="border-y border-line text-[13px] whitespace-nowrap text-muted"><tr>
+        <th scope="col" class="px-4 py-3 font-medium">Version</th><th scope="col" class="px-4 py-3 font-medium">Tạo lúc</th>
+        <th scope="col" class="px-4 py-3 font-medium">30 món gốc</th><th scope="col" class="px-4 py-3 font-medium">Món mới (top-1 trên ảnh kiểm tra)</th>
+        <th scope="col" class="px-4 py-3"><span class="sr-only">Thao tác</span></th>
+      </tr></thead>
+      <tbody class="divide-y divide-line">${models.versions.map(
+        (v, i) => h`<tr class="align-top">
+          <td class="px-4 py-3 whitespace-nowrap"><span class="font-semibold text-fg tabular">v${v.version}</span> <span class="text-xs text-muted">${v.source === 'kaggle' ? 'Kaggle' : 'Hệ thống'}</span></td>
+          <td class="px-4 py-3 whitespace-nowrap text-muted">${formatDateTime(v.created_at)}</td>
+          <td class="px-4 py-3 whitespace-nowrap tabular">${percent(v.base_top1)}</td>
+          <td class="px-4 py-3">${v.foods.length ? v.foods.map((f) => h`<span class="mr-1 mb-1 inline-block">${badge(`${f.name} ${percent(f.top1)}`, f.top1 >= 0.8 ? 'success' : 'warning')}</span>`) : h`<span class="text-muted">—</span>`}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">${
+            v.version === models.current ? badge('Đang dùng', 'primary') : h`<button type="button" class="${btn('secondary', 'sm')}" data-activate="${i}">${icon(RotateCcw)}Dùng version này</button>`
+          }</td>
+        </tr>`,
+      )}</tbody></table></div>`,
+  )
+  versionsEl.querySelectorAll('[data-activate]').forEach((b) => {
+    const v = models.versions[Number(b.dataset.activate)]
+    b.addEventListener('click', () =>
+      confirmDialog({
+        title: `Dùng lại v${v.version}?`,
+        confirmLabel: 'Đổi version',
+        body: `AI sẽ nhận diện bằng v${v.version} ngay. Món chỉ có ở version mới hơn sẽ không còn được nhận ra.`,
+        onConfirm: async () => {
+          await api(`/admin/models/${v.version}/activate`, { method: 'POST' })
+          toast(`Đang dùng v${v.version}`)
+          loadModels()
+        },
+      }),
+    )
+  })
+}
+
+// ================= ảnh huấn luyện của 1 món =================
+
+const samplesEl = document.getElementById('samples')
+let foods = []
+let devices = []
+let foodId = Number(new URLSearchParams(location.search).get('food')) || 0
+let samples = null
+let shown = GRID_STEP
+const thumbUrls = new Map() // sha1 -> object URL (ảnh cần token nên không gắn thẳng vào <img src>)
+
+/** Mọi món (GET /foods tối đa 30 / trang) */
+async function allFoods() {
+  const out = []
+  for (let page = 1; ; page++) {
+    const r = await realApi('/foods', { query: { page, size: 30 }, auth: false })
+    out.push(...r.items)
+    if (out.length >= r.total || !r.items.length) return out
+  }
+}
+
+async function initSamples() {
+  section(samplesEl, 'Ảnh huấn luyện', '', loadingBlock('Đang tải danh sách món…', 'py-8'))
+  try {
+    ;[foods, devices] = await Promise.all([
+      DEMO ? demoApi('/foods') : allFoods(),
+      api('/admin/devices', { query: { page: 1, size: 30 } }).then((r) => r.items, () => []),
+    ])
+  } catch (err) {
+    return showError(samplesEl.querySelector('[data-body]'), err, initSamples)
+  }
+  if (!foods.some((f) => f.food_id === foodId)) foodId = foods[0]?.food_id ?? 0
+  drawSamplesShell()
+  loadSamples()
+}
+
+function drawSamplesShell() {
+  section(
+    samplesEl,
+    'Ảnh huấn luyện',
+    'Ảnh được thu nhỏ trong trình duyệt (cạnh ngắn 320px, JPEG) trước khi gửi. Ảnh trùng hoặc gần trùng bị bỏ. Mỗi ảnh lẻ là 1 nhóm, mỗi video hoặc mỗi lượt thu trên kiosk là 1 nhóm.',
+    h`<div class="space-y-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div class="flex min-w-0 flex-col gap-1.5 sm:w-80">
+          <label for="sample-food" class="label">Món</label>
+          <select id="sample-food" class="input">${foods.map((f) => h`<option value="${f.food_id}" ${f.food_id === foodId ? h`selected` : ''}>${f.name} (${f.label})</option>`)}</select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input type="file" accept="image/*" multiple hidden data-pick-images>
+          <input type="file" accept="image/*" multiple webkitdirectory hidden data-pick-folder>
+          <input type="file" accept="video/*" multiple hidden data-pick-video>
+          <button type="button" class="${btn()}" data-open="images">${icon(ImagePlus)}Chọn ảnh</button>
+          <button type="button" class="${btn()}" data-open="folder">${icon(FolderOpen)}Chọn thư mục</button>
+          <button type="button" class="${btn()}" data-open="video">${icon(Film)}Chọn video</button>
+        </div>
+      </div>
+      <div data-progress class="empty:hidden" role="status" aria-live="polite"></div>
+      <div class="rounded-tile border border-line p-4">
+        <p class="text-sm font-semibold text-fg">Thu trên kiosk</p>
+        <p class="mt-0.5 text-xs text-muted">Bấm Thu rồi bấm "Quét" trên kiosk và xoay đĩa. Ảnh đúng camera, ánh sáng của kiosk thật nên nhận tốt nhất.</p>
+        ${
+          devices.length
+            ? h`<div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <select class="input sm:w-64" aria-label="Kiosk" data-device>${devices.map((d) => h`<option value="${d.device_id}">${d.name}</option>`)}</select>
+                <select class="input sm:w-32" aria-label="Thời gian thu" data-seconds><option value="30">30 giây</option><option value="60">60 giây</option></select>
+                <button type="button" class="${btn('secondary')}" data-collect>${icon(Camera)}Thu</button>
+                <p class="text-sm text-muted" data-collect-status role="status"></p>
+              </div>`
+            : h`<p class="mt-2 text-sm text-muted">Chưa có kiosk nào. Thêm ở trang <a href="/devices/" class="text-primary hover:underline">Thiết bị ESP</a>.</p>`
+        }
+      </div>
+      <div data-grid></div>
+    </div>`,
+  )
+  samplesEl.querySelector('#sample-food').addEventListener('change', (e) => {
+    foodId = Number(e.target.value)
+    const q = new URLSearchParams(location.search)
+    q.set('food', foodId)
+    history.replaceState(null, '', `?${q}`)
+    shown = GRID_STEP
+    loadSamples()
+  })
+  for (const kind of ['images', 'folder', 'video']) {
+    const input = samplesEl.querySelector(`[data-pick-${kind}]`)
+    samplesEl.querySelector(`[data-open="${kind}"]`).addEventListener('click', () => input.click())
+    input.addEventListener('change', () => {
+      const files = [...input.files]
+      input.value = ''
+      if (files.length) addFiles(kind, files)
+    })
+  }
+  samplesEl.querySelector('[data-collect]')?.addEventListener('click', collect)
+}
+
+async function loadSamples() {
+  const grid = samplesEl.querySelector('[data-grid]')
+  if (!foodId) return render(grid, emptyState({ art: 'bowl', title: 'Chưa có món nào', description: 'Thêm món ở trang Món ăn trước.' }))
+  render(grid, loadingBlock('Đang tải ảnh…', 'py-8'))
+  const id = foodId
+  try {
+    samples = await api(`/admin/foods/${id}/training-samples`)
+  } catch (err) {
+    return failed(grid, err, 'GET /admin/foods/:id/training-samples', loadSamples)
+  }
+  if (id === foodId) drawGrid()
+}
+
+function drawGrid() {
+  const grid = samplesEl.querySelector('[data-grid]')
+  const s = samples
+  const enough = s.count >= s.min_images && s.groups >= s.min_groups
+  render(
+    grid,
+    h`<div class="flex flex-wrap items-center gap-2 text-sm">
+      <span class="font-semibold text-fg tabular">${s.count} ảnh · ${s.groups} nhóm</span>
+      ${enough ? badge('Đủ để train', 'success') : badge(`Cần ≥ ${s.min_images} ảnh và ≥ ${s.min_groups} nhóm`, 'warning')}
+    </div>
+    ${
+      !s.samples.length
+        ? h`<p class="mt-3 text-sm text-muted">Món này chưa có ảnh huấn luyện.</p>`
+        : h`<ul class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-10">${s.samples.slice(0, shown).map(
+            (x, i) => h`<li class="group relative overflow-hidden rounded-tile ring-1 ring-edge">
+              <div class="aspect-square bg-subtle" data-thumb="${i}"></div>
+              <button type="button" class="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-ink/70 text-paper opacity-100 hover:bg-ink/90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100" data-remove="${i}" aria-label="Xoá ảnh ${i + 1}">${icon(X, 'size-3.5')}</button>
+            </li>`,
+          )}</ul>
+          ${s.samples.length > shown && h`<button type="button" class="${btn('secondary', 'sm', 'mt-3')}" data-more>Hiện thêm (${s.samples.length - shown} ảnh)</button>`}`
+    }`,
+  )
+  grid.querySelector('[data-more]')?.addEventListener('click', () => {
+    shown += GRID_STEP
+    drawGrid()
+  })
+  grid.querySelectorAll('[data-remove]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const x = s.samples[Number(b.dataset.remove)]
+      setBusy(b, true)
+      try {
+        await api(`/admin/foods/${foodId}/training-samples/${x.sha1}`, { method: 'DELETE' })
+        loadSamples()
+      } catch (err) {
+        toast(errorMessage(err), 'danger')
+        setBusy(b, false)
+      }
+    }),
+  )
+  fillThumbs(grid)
+}
+
+/** Ảnh nhỏ tải lần lượt bằng phiên admin (GET .../training-samples/:sha1.jpg) */
+async function fillThumbs(grid) {
+  const id = foodId
+  for (const el of grid.querySelectorAll('[data-thumb]')) {
+    const x = samples.samples[Number(el.dataset.thumb)]
+    if (!thumbUrls.has(x.sha1)) {
+      try {
+        thumbUrls.set(x.sha1, URL.createObjectURL(await apiBlob(`/admin/foods/${id}/training-samples/${x.sha1}.jpg`)))
+      } catch {
+        continue
+      }
+    }
+    if (id !== foodId || !el.isConnected) return
+    render(el, thumb(thumbUrls.get(x.sha1), `Ảnh huấn luyện, nhóm ${x.group}`, 'size-full'))
+  }
+}
+
+// ---- thu nhỏ ảnh / tách khung video trong trình duyệt ----
+
+function shrink(source, w, h) {
+  const k = Math.min(1, SHORT_SIDE / Math.min(w, h))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(w * k)
+  canvas.height = Math.round(h * k)
+  canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('Không nén được ảnh'))), 'image/jpeg', QUALITY))
+}
+
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  try {
+    return await shrink(bmp, bmp.width, bmp.height)
+  } finally {
+    bmp.close()
+  }
+}
+
+/** Khung đều nhau trên cả video: 3 khung/giây, tối đa 90 khung */
+async function videoFrames(file, onFrame) {
+  const video = document.createElement('video')
+  video.muted = true
+  video.preload = 'auto'
+  video.src = URL.createObjectURL(file)
+  try {
+    await new Promise((ok, fail) => {
+      video.onloadeddata = ok
+      video.onerror = () => fail(new Error(`Trình duyệt không đọc được “${file.name}”. Video iPhone (HEVC) hãy quay ở chế độ Tương thích nhất (H.264).`))
+    })
+    if (!Number.isFinite(video.duration) || !video.videoWidth) throw new Error(`Không đọc được độ dài video “${file.name}”.`)
+    const n = Math.max(1, Math.min(VIDEO_MAX_FRAMES, Math.floor(video.duration * VIDEO_FPS)))
+    const out = []
+    for (let i = 0; i < n; i++) {
+      video.currentTime = ((i + 0.5) * video.duration) / n
+      await new Promise((ok) => video.addEventListener('seeked', ok, { once: true }))
+      out.push(await shrink(video, video.videoWidth, video.videoHeight))
+      onFrame(i + 1, n)
+    }
+    return out
+  } finally {
+    URL.revokeObjectURL(video.src)
+  }
+}
+
+const progressEl = () => samplesEl.querySelector('[data-progress]')
+const showProgress = (text, done = 0, total = 0) =>
+  render(
+    progressEl(),
+    h`<div class="rounded-tile bg-subtle p-3 text-sm text-fg">
+      <p>${text}</p>
+      ${total > 0 && h`<progress class="mt-2 h-2 w-full accent-[var(--color-moss)]" max="${total}" value="${done}"></progress>`}
+    </div>`,
+  )
+
+let busy = false
+
+async function addFiles(kind, files) {
+  if (busy) return toast('Đang gửi ảnh, đợi lượt trước xong.', 'danger')
+  busy = true
+  const id = foodId
+  const food = foods.find((f) => f.food_id === id)
+  const buttons = samplesEl.querySelectorAll('[data-open], #sample-food')
+  buttons.forEach((b) => (b.disabled = true))
+  const sum = { added: 0, duplicate: 0, near_duplicate: 0, failed: 0 }
+  try {
+    // mỗi phần = 1 lượt gửi: ảnh lẻ không có group (mỗi ảnh 1 nhóm), mỗi video 1 group
+    const parts = []
+    if (kind === 'video') {
+      for (const [vi, f] of files.entries()) {
+        const blobs = await videoFrames(f, (i, n) => showProgress(`Đang tách khung video ${vi + 1}/${files.length}: ${i}/${n}`, i, n))
+        parts.push({ blobs, group: `video-${Date.now()}-${vi}` })
+      }
+    } else {
+      const images = files.filter((f) => f.type.startsWith('image/'))
+      if (!images.length) throw new Error('Không có file ảnh nào trong lựa chọn.')
+      const blobs = []
+      for (const [i, f] of images.entries()) {
+        showProgress(`Đang thu nhỏ ảnh ${i + 1}/${images.length}`, i + 1, images.length)
+        try {
+          blobs.push(await shrinkImage(f))
+        } catch {
+          sum.failed++ // vd HEIC: Chrome không giải mã được
+        }
+      }
+      parts.push({ blobs, group: undefined })
+    }
+    const total = parts.reduce((n, p) => n + p.blobs.length, 0)
+    let sent = 0
+    for (const p of parts) {
+      for (let i = 0; i < p.blobs.length; i += BATCH) {
+        const form = new FormData()
+        p.blobs.slice(i, i + BATCH).forEach((b, j) => form.append('image', b, `${i + j}.jpg`))
+        const r = await api(`/admin/foods/${id}/training-samples`, { method: 'POST', body: form, query: { group: p.group } })
+        sum.added += r.added
+        sum.duplicate += r.duplicate
+        sum.near_duplicate += r.near_duplicate
+        sent += Math.min(BATCH, p.blobs.length - i)
+        showProgress(`Đang gửi ${sent}/${total} · thêm ${sum.added} · trùng ${sum.duplicate + sum.near_duplicate}`, sent, total)
+      }
+    }
+    showProgress(
+      `Xong cho “${food?.name}”: thêm ${sum.added} ảnh, bỏ ${sum.duplicate} trùng, ${sum.near_duplicate} gần trùng${sum.failed ? `, ${sum.failed} không đọc được` : ''}.`,
+    )
+    if (id === foodId) loadSamples()
+  } catch (err) {
+    render(progressEl(), alertBox(notWired(err) ? `Backend chưa có POST /admin/foods/:id/training-samples (xem ${DOC}).` : errorMessage(err), 'danger'))
+  }
+  buttons.forEach((b) => (b.disabled = false))
+  busy = false
+}
+
+// ---- thu trên kiosk ----
+
+async function collect() {
+  const b = samplesEl.querySelector('[data-collect]')
+  const status = samplesEl.querySelector('[data-collect-status]')
+  const deviceId = samplesEl.querySelector('[data-device]').value
+  const id = foodId
+  setBusy(b, true)
+  try {
+    let st = await api(`/admin/devices/${deviceId}/collect`, { method: 'POST', body: { food_id: id, seconds: Number(samplesEl.querySelector('[data-seconds]').value) } })
+    while (st.active) {
+      const left = Math.max(0, Math.round((new Date(st.until) - Date.now()) / 1000))
+      render(status, `Đang thu: ${st.saved} khung · còn ${left} giây. Bấm "Quét" trên kiosk.`)
+      await new Promise((ok) => setTimeout(ok, 1000))
+      st = await api(`/admin/devices/${deviceId}/collect`)
+    }
+    render(status, `Đã thu ${st.saved} khung.`)
+    if (id === foodId) loadSamples()
+  } catch (err) {
+    render(status, notWired(err) ? 'Backend chưa có /admin/devices/:id/collect.' : errorMessage(err))
+  }
+  setBusy(b, false)
+}
+
+// ================= duyệt ảnh từ scan người dùng đã xác nhận =================
+
+const candEl = document.getElementById('candidates')
+const CAND_SIZE = 12
+let cand = { items: [], total: 0, page: 0 }
+
+async function loadCandidates(more = false) {
+  if (!more) {
+    cand = { items: [], total: 0, page: 0 }
+    section(candEl, 'Duyệt ảnh từ scan', '', loadingBlock('Đang tải ảnh scan…', 'py-8'))
+  }
+  try {
+    const r = await api('/admin/training-candidates', { query: { page: cand.page + 1, size: CAND_SIZE } })
+    cand = { items: [...cand.items, ...r.items], total: r.total, page: cand.page + 1 }
+  } catch (err) {
+    return failed(candEl.querySelector('[data-body]'), err, 'GET /admin/training-candidates', () => loadCandidates())
+  }
+  drawCandidates()
+}
+
+function drawCandidates() {
+  section(
+    candEl,
+    `Duyệt ảnh từ scan${cand.total ? ` (${cand.total})` : ''}`,
+    'Ảnh người dùng đã xác nhận món. Nhận thì ảnh thành ảnh huấn luyện của món đó; ảnh sai món, mờ hoặc không có đĩa thì bỏ.',
+    !cand.items.length
+      ? h`<p class="text-sm text-muted">Không còn ảnh scan nào chờ duyệt.</p>`
+      : h`<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${cand.items.map(
+          (c, i) => h`<li class="overflow-hidden rounded-tile ring-1 ring-edge">
+            ${thumb(c.image_url, `Scan #${c.scan_id}: ${c.food_name}`, 'aspect-[4/3]')}
+            <div class="space-y-2 p-3">
+              <div><p class="truncate font-display font-bold text-fg">${c.food_name}</p><p class="text-xs text-muted">#${c.scan_id} · ${c.source} · ${formatDateTime(c.confirmed_at)}</p></div>
+              <div class="flex gap-2">
+                <button type="button" class="${btn('danger-ghost', 'sm', 'flex-1')}" data-judge="${i}" data-approve="0">${icon(Trash2)}Bỏ</button>
+                <button type="button" class="${btn('primary', 'sm', 'flex-1')}" data-judge="${i}" data-approve="1">${icon(Check)}Nhận</button>
+              </div>
+            </div>
+          </li>`,
+        )}</ul>
+        ${cand.items.length < cand.total && h`<button type="button" class="${btn('secondary', 'sm', 'mt-4')}" data-more>Tải thêm</button>`}`,
+  )
+  candEl.querySelector('[data-more]')?.addEventListener('click', (e) => {
+    setBusy(e.currentTarget, true)
+    loadCandidates(true)
+  })
+  candEl.querySelectorAll('[data-judge]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const c = cand.items[Number(b.dataset.judge)]
+      const approve = b.dataset.approve === '1'
+      setBusy(b, true)
+      try {
+        await api(`/admin/training-candidates/${c.scan_id}`, { method: 'POST', body: { approve } })
+        cand.items = cand.items.filter((x) => x !== c)
+        cand.total--
+        drawCandidates()
+        if (approve && c.food_id === foodId) loadSamples()
+      } catch (err) {
+        toast(errorMessage(err), 'danger')
+        setBusy(b, false)
+      }
+    }),
+  )
+}
+
+drawTrain()
+drawJobs()
+drawVersions()
+loadModels()
+loadJobs()
+initSamples()
+loadCandidates()

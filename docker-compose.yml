@@ -1,7 +1,7 @@
 # Cả hệ thống: MySQL + MongoDB + server Go + AI + web admin. Mọi cấu hình nằm trong .env (mẫu: .env.example).
 #   docker compose up -d --build     bật / cập nhật
 #   docker compose logs -f api       xem log server
-# Database chỉ mở trong mạng Docker. Lần đầu (volume còn trống) MySQL nạp db/mysql/*.sql.gz, MongoDB nạp
+# MySQL, MongoDB, AI chỉ mở cho chính máy này (127.0.0.1) để server chạy ngoài Docker (Server/.env) và công cụ xem DB dùng. Lần đầu (volume còn trống) MySQL nạp db/mysql/*.sql.gz, MongoDB nạp
 # db/mongo/pbl4.archive.gz nếu có. Nạp lại từ đầu: docker compose down -v (XOÁ hết dữ liệu trong Docker).
 name: pbl4
 
@@ -18,6 +18,8 @@ services:
     volumes:
       - mysql:/var/lib/mysql
       - ./db/mysql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3308}:3306"
     healthcheck:
       # ping qua TCP: lúc đang nạp dump MySQL chỉ mở socket, ping socket báo sẵn sàng quá sớm
       test: mysqladmin ping -h 127.0.0.1 --silent
@@ -33,6 +35,8 @@ services:
     volumes:
       - mongo:/data/db
       - ./db/mongo:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
     healthcheck:
       test: mongosh --quiet --eval 'db.runCommand({ping:1})'
       interval: 5s
@@ -41,6 +45,8 @@ services:
   ai:
     build: AI/ai-service
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AI_PORT:-8001}:8001"
 
   api:
     build: Server

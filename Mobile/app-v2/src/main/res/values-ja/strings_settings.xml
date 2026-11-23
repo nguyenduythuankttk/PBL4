@@ -13,6 +13,7 @@
     <string name="settings_new_email">新しいメールアドレス</string>
     <string name="settings_send_code">コードを送信</string>
     <string name="settings_email_changed">メールアドレスを変更しました。</string>
+    <string name="settings_password_changed">Đã đổi mật khẩu.</string>
     <string name="settings_rotate_title">キーを再発行しますか？</string>
     <string name="settings_rotate_body">古いキーはすぐに使えなくなります。</string>
     <string name="settings_rotate_confirm">再発行</string>

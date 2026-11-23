@@ -30,6 +30,9 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 		a.POST("/login", h.Login)
 		a.POST("/refresh", h.Refresh)
 		a.POST("/logout", h.Logout)
+		a.POST("/password/otp", h.SendResetOTP)
+		a.POST("/password/otp/verify", h.VerifyResetOTP)
+		a.POST("/password/reset", h.ResetPassword)
 
 		a.GET("/oauth/:provider/login", h.OAuthLogin)
 		a.GET("/oauth/:provider/callback", h.OAuthCallback)
@@ -41,4 +44,11 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	email := rg.Group("/users/me/email", middleware.RequireAuth(cfg), requireActiveUser(db))
 	email.POST("/otp", h.SendEmailChangeOTP)
 	email.POST("", h.ChangeEmail)
+
+	// SĐT, mật khẩu (và bước đầu của đổi email): mã gửi tới email hiện tại (internal/auth/password.go)
+	me := rg.Group("/users/me", middleware.RequireAuth(cfg), requireActiveUser(db))
+	me.POST("/otp", h.SendAccountOTP)
+	me.POST("/otp/verify", h.VerifyAccountOTP)
+	me.POST("/phone", h.ChangePhone)
+	me.POST("/password", h.ChangePassword)
 }

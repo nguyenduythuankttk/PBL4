@@ -20,18 +20,30 @@ import java.security.SecureRandom
  * [session] = null nghĩa là chưa đăng nhập: giao diện quay về màn đăng nhập.
  */
 /** Đọc "sub" từ phần giữa JWT (base64url). Sai định dạng trả null. */
-internal fun jwtSubject(token: String): String? = runCatching {
+internal fun jwtSubject(token: String): String? = jwtClaim(token, "sub")
+
+/** Đọc 1 claim chuỗi trong phần giữa JWT (base64url), vd "role". Sai định dạng trả null. */
+internal fun jwtClaim(token: String, name: String): String? = runCatching {
     val payload = token.split(".")[1]
     // android.util.Base64 (java.util.Base64 cần API 26, app chạy từ API 24)
     val bytes = android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
     val json = String(bytes, Charsets.UTF_8)
-    JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
+    JSONObject(json).optString(name).takeIf { it.isNotBlank() }
 }.getOrNull()
 
 class AuthRepository(private val http: HttpClient, private val store: TokenStore) {
     private val tokens = MutableStateFlow(store.load())
     val session: StateFlow<Tokens?> = tokens.asStateFlow()
     private val mutex = Mutex()
+
+    /**
+     * true: đăng nhập Google vừa tạo tài khoản mới mà chưa biết khách hàng hay chủ quán -> BumpAppRoot hiện màn chọn.
+     * Chỉ giữ trong RAM: app bị tắt trước khi chọn thì tài khoản là khách hàng, đổi sau được ở Sửa hồ sơ.
+     */
+    val needsRole = MutableStateFlow(false)
+
+    /** Vai trò đã chọn trước khi bấm Google ở màn Đăng ký ("user" | "seller"); null = bấm từ Đăng nhập, hỏi sau. */
+    private var oauthRole: String? = null
 
     suspend fun login(email: String, password: String) {
         val res = http.call("POST", "/auth/login", JSONObject().put("email", email.trim()).put("password", password))
@@ -42,7 +54,8 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
      * Đăng nhập Google (PKCE, server internal/auth/mobile.go): mở URL này trong trình duyệt; server đưa về
      * `pbl4food://oauth?code=…`, MainActivity gọi [finishOAuth]. Verifier lưu máy tới lúc đổi code.
      */
-    fun oauthUrl(provider: String): String {
+    fun oauthUrl(provider: String, role: String? = null): String {
+        oauthRole = role
         val verifier = b64url(ByteArray(32).also(SecureRandom()::nextBytes))
         store.oauthVerifier = verifier
         val challenge = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
@@ -53,8 +66,27 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
     suspend fun finishOAuth(code: String) {
         val verifier = store.oauthVerifier ?: throw ApiException(401, "invalid or expired code")
         store.oauthVerifier = null
-        save(http.call("POST", "/auth/oauth/exchange", JSONObject().put("code", code).put("code_verifier", verifier)) as JSONObject)
+        val res = http.call("POST", "/auth/oauth/exchange", JSONObject().put("code", code).put("code_verifier", verifier)) as JSONObject
+        save(res)
+        val role = oauthRole.also { oauthRole = null }
+        if (!res.optBoolean("is_new")) return
+        when (role) {
+            null -> needsRole.value = true
+            "seller" -> becomeSeller()
+        }
     }
+
+    /**
+     * Khách hàng thành chủ quán (POST /users/me/seller), rồi gia hạn token để claim "role" trong JWT thành "seller"
+     * ([currentRole] đọc từ đó: Menu hiện "Quán của tôi", Thẻ quán hiện nút nhận quán).
+     */
+    suspend fun becomeSeller() {
+        authed("POST", "/users/me/seller")
+        refresh(tokens.value ?: throw ApiException(401, ErrorMessages.SESSION_EXPIRED))
+    }
+
+    /** "user" | "seller" | "admin" theo access token hiện tại; null = chưa đăng nhập. */
+    fun currentRole(): String? = tokens.value?.access?.let { jwtClaim(it, "role") }
 
     private fun b64url(bytes: ByteArray): String =
         android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
@@ -71,13 +103,29 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
     }
 
     /** Đăng ký bước 2 (POST /auth/register): thành công thì server trả token, app vào thẳng như đã đăng nhập. */
-    suspend fun register(username: String, email: String, password: String, otp: String) {
+    suspend fun register(username: String, email: String, password: String, otp: String, role: String = "user") {
         val body = JSONObject()
             .put("username", username.trim())
             .put("email", email.trim())
             .put("password", password)
             .put("otp", otp)
+            .put("role", role)
         save(http.call("POST", "/auth/register", body) as JSONObject)
+    }
+
+    /** Quên mật khẩu bước 1 (POST /auth/password/otp): email không có tài khoản server vẫn trả 204 (không lộ ai đã đăng ký). */
+    suspend fun sendResetOtp(email: String) {
+        http.call("POST", "/auth/password/otp", JSONObject().put("email", email.trim()))
+    }
+
+    /** Bước 2: kiểm mã trước khi cho đặt mật khẩu mới (POST /auth/password/otp/verify), mã chưa bị dùng. */
+    suspend fun verifyResetOtp(email: String, otp: String) {
+        http.call("POST", "/auth/password/otp/verify", JSONObject().put("email", email.trim()).put("otp", otp))
+    }
+
+    /** Bước 3 (POST /auth/password/reset): đổi mật khẩu, server đăng xuất mọi máy -> người dùng đăng nhập lại. */
+    suspend fun resetPassword(email: String, otp: String, password: String) {
+        http.call("POST", "/auth/password/reset", JSONObject().put("email", email.trim()).put("otp", otp).put("password", password))
     }
 
     /** Đăng xuất ở máy trước, thu hồi refresh token ở server sau (lỗi mạng thì bỏ qua). */
@@ -140,20 +188,22 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
         } catch (e: ApiException) {
             if (e.status != 401) throw e
         }
-        val fresh = mutex.withLock {
-            val now = tokens.value ?: throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
-            if (now.access != used.access) return@withLock now // request khác vừa gia hạn
-            try {
-                save(http.call("POST", "/auth/refresh", JSONObject().put("refresh_token", now.refresh)) as JSONObject)
-            } catch (e: ApiException) {
-                if (e.status == 400 || e.status == 401) {
-                    clear()
-                    throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
-                }
-                throw e
+        return http.call(method, path, body, refresh(used).access)
+    }
+
+    /** Gia hạn token (POST /auth/refresh) nếu [used] vẫn là token hiện tại; request khác vừa gia hạn thì dùng luôn token đó. */
+    private suspend fun refresh(used: Tokens): Tokens = mutex.withLock {
+        val now = tokens.value ?: throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
+        if (now.access != used.access) return@withLock now
+        try {
+            save(http.call("POST", "/auth/refresh", JSONObject().put("refresh_token", now.refresh)) as JSONObject)
+        } catch (e: ApiException) {
+            if (e.status == 400 || e.status == 401) {
+                clear()
+                throw ApiException(401, ErrorMessages.SESSION_EXPIRED)
             }
+            throw e
         }
-        return http.call(method, path, body, fresh.access)
     }
 
     private fun save(o: JSONObject): Tokens {
@@ -166,5 +216,6 @@ class AuthRepository(private val http: HttpClient, private val store: TokenStore
     private fun clear() {
         store.clear()
         tokens.value = null
+        needsRole.value = false
     }
 }
