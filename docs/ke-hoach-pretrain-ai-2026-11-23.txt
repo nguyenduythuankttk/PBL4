@@ -1,0 +1,150 @@
+KẾ HOẠCH PRETRAIN / TRAIN LẠI MODEL AI NHẬN DIỆN MÓN (23/11/2026)
+================================================================
+
+Bản đầy đủ, chi tiết từng API: docs/ke-hoach-them-mon-train-lai-ai.md (21/11). File .md bị .gitignore nên chỉ có trên
+máy đã viết. File này là bản tóm tắt để cả nhóm đọc trên git.
+Hợp đồng API giữa trang web /training/ và Go: docs/huong-dan-noi-endpoint-retrain.txt.
+
+Trạng thái: hướng đi đã chốt, 2 phép thử đã chạy (mục 3). Phần code (bước 1–6, mục 6) CHƯA làm, trừ giao diện web
+/training/ (chạy thử bằng ?demo=1).
+
+
+1. HIỆN TRẠNG MODEL
+-------------------
+  Pretrain     ResNet50 "resnet50.a1_in1k" (thư viện timm): trọng số đã pretrain sẵn trên ImageNet-1k.
+  Fine-tune    Toàn bộ model trên Kaggle (GPU) với 30VNFoods: train 17581 / val 2515 / test 5040 ảnh, 30 món.
+               Lượt tốt nhất "rn50_strong": 10 epoch, lr 3e-4, label smoothing 0.1, tăng cường dữ liệu mạnh, ảnh 224px.
+  Kết quả      val top-1 87.28%, top-5 97.73%; test top-1 88.19%, top-5 98.02%.
+               Ngưỡng confidence 0.5: giữ lại 88.7% ảnh, đúng 93.43% trong số đó (threshold_table.csv).
+  File chạy    AI/ai-service/model/food30.onnx (94 MB, không lên git) + labels.json. ~39 ms/ảnh CPU (đo trên Kaggle).
+
+Vấn đề:
+  - Muốn thêm món phải tự gom ảnh, train lại trên Kaggle, tải file về, chép đè, build lại image Docker.
+  - Máy chủ không có GPU: fine-tune lại toàn bộ trên CPU mất cả ngày.
+  - Train chỉ bằng ảnh món mới thì model quên 30 món cũ. Lượt nào cũng phải có dữ liệu mọi món.
+  - Dockerfile COPY thư mục model/ vào image: model train trong container sẽ mất khi build lại.
+
+
+2. HƯỚNG ĐÃ CHỌN: 2 TẦNG
+------------------------
+Giữ nguyên phần backbone đã pretrain + fine-tune, chỉ học lại lớp cuối trong hệ thống. Kaggle lo phần nặng.
+
+                     Tầng nhanh (trong hệ thống)            Tầng nặng (Kaggle, thỉnh thoảng)
+  Train gì           Chỉ lớp cuối 2048 -> N món             Toàn bộ model, như cách đang làm
+  Ở đâu              Luồng nền trong AI service, CPU        Notebook Kaggle, GPU
+  Bao lâu            Vài giây (đặc trưng tính sẵn)          Vài giờ
+  Khi nào            Admin thêm món / ảnh, bấm "Train lại"   Có khoảng ≥ 5–10 món mới, hoặc món mới mãi không qua
+                                                            cổng kiểm định
+  Dữ liệu            Đặc trưng 30VNFoods (tính 1 lần)        30VNFoods + ảnh 320px đã thu, xuất bằng script
+                     + đặc trưng ảnh admin thu
+  Ra file            models/v{n}/head.npz                   backbone.onnx + head.npz mới
+
+Cả hai tầng ra cùng dạng file và qua cùng một cổng kiểm định (mục 4) trước khi được dùng.
+
+Giới hạn tầng nhanh: backbone đã học để phân biệt 30 món cũ. Món mới giống món cũ (vd bún chả với bún thịt nướng)
+có thể tách kém khi chỉ học lớp cuối; món đó không qua cổng và phải chờ lượt Kaggle.
+
+Cố ý KHÔNG dùng: Redis/Celery, MLflow, server GPU, lưu ảnh huấn luyện lên R2. Mỗi lần chỉ 1 lượt train vài giây,
+một luồng nền là đủ.
+
+
+3. ĐÃ KIỂM CHỨNG (21/11)
+------------------------
+3.1 Tách model không làm đổi kết quả
+  Cuối đồ thị food30.onnx: GlobalAveragePool -> Flatten (2048 số) -> Gemm(fc.weight 30x2048, fc.bias) -> logits.
+  Cắt tại đầu ra Flatten được backbone.onnx (ảnh -> 2048 số); fc.weight / fc.bias làm lớp cuối.
+  đặc_trưng · Wᵀ + b khớp logits model gốc, sai số lớn nhất ~1e-6. Backbone ~20 ms/ảnh CPU (Mac dev).
+
+3.2 Ảnh lưu nhỏ đến đâu (40 ảnh scan thật: 31 ESP32, 9 điện thoại)
+  Cách lưu                  Dung lượng TB   Top-1 giống ảnh gốc
+  JPEG q85 giữ kích thước   31 KB           40/40
+  320px JPEG q90 (CHỌN)     27 KB           40/40
+  256px JPEG q85            16 KB           39/40
+  Model chỉ nhìn ảnh 256px (resize 256, crop 224), nên ảnh gốc 2–4 MB là thừa.
+  Ước tính: 200 ảnh/món × (27 KB ảnh + 4 KB đặc trưng) ≈ 6 MB/món; 100 món ≈ 600 MB trên ổ máy chủ.
+
+
+4. LUỒNG KHI ADMIN THÊM MÓN
+---------------------------
+  1) Thêm món như hiện nay (POST /admin/foods). Chưa train thì AI chưa trả món này, không lỗi gì.
+  2) Thu ảnh huấn luyện, 3 cách, cùng đổ về samples/<food_id>/ trong volume AI:
+       A. Chọn thư mục ảnh: trình duyệt thu về 320px JPEG q90 bằng canvas, gửi từng đợt 20 ảnh.
+       B. Quay video 20–30 giây quanh đĩa: trình duyệt tách 3 khung/giây (≈ 60–90 ảnh/video). Cần ≥ 3 video
+          ở chỗ / ánh sáng khác nhau.
+       C. Thu trên kiosk ESP32 (nên dùng nhất): chọn kiosk + món, "Thu 30 giây". AI lưu khung thay vì chốt kết quả;
+          ảnh đúng camera, ánh sáng thật của kiosk.
+       + Ảnh scan người dùng đã xác nhận: admin duyệt Nhận/Bỏ rồi mới vào (người dùng có thể xác nhận sai).
+     Mỗi ảnh: tính đặc trưng ngay, bỏ nếu trùng hash hoặc gần trùng (cosine > 0.98). Ảnh chia theo "nhóm"
+     (1 video, 1 lượt thu kiosk, 1 scan, 1 ảnh lẻ = 1 nhóm).
+  3) Bấm "Train lại": Go tạo training_jobs, gửi AI danh sách món {food_id, label}. AI ghép base_features (30VNFoods)
+     với đặc trưng ảnh đã thu, train softmax regression bằng numpy (có trọng số lớp, khởi đầu từ W, b đang dùng).
+     Món chưa đủ ≥ 30 ảnh và ≥ 3 nhóm thì bỏ qua và ghi lý do.
+  4) Cổng kiểm định. Chỉ nhận model mới khi:
+       - top-1 trên val 30 món gốc giảm không quá 1.5 điểm so với model đang chạy;
+       - mỗi món mới đạt top-1 ≥ 80% trên phần kiểm tra (≥ 10 ảnh).
+     Phần kiểm tra của món mới = ~20% số NHÓM (không chia theo ảnh, để các khung cùng video không nằm cả 2 phía
+     làm điểm cao giả). Không đạt -> job Failed kèm lý do, model cũ vẫn chạy.
+  5) Lên version: models/v{n}/head.npz + metrics.json (độ chính xác từng món, ma trận nhầm, bảng ngưỡng mới).
+     models/current trỏ sang v{n}, AI nạp lại trong RAM, không khởi động lại. Rollback = chọn version cũ trên web.
+
+
+5. THAY ĐỔI TỪNG PHẦN
+---------------------
+AI service (AI/ai-service):
+  - model/ thành Docker named volume (không COPY đè nữa); Dockerfile chown cho user nobody.
+  - classifier.py: backbone.onnx + logits = f @ W.T + b bằng numpy; reload() đổi W, b, labels dưới lock.
+  - API mới: /samples/<food_id> (thêm / xem / xoá ảnh), /collect/<device_id>, /train, /train/<job_id>, /models,
+    /models/<v>/activate. Không có xác thực: AI chỉ mở 127.0.0.1:8001 + mạng Docker, giữ nguyên như vậy.
+  - Script build_base_features.py (chạy 1 lần, ~6 phút CPU cho 17.5k ảnh), train_head.py + test_train_head.py.
+  - requirements.txt không thêm gì (numpy, OpenCV, Pillow đã có).
+Go server:
+  - training_jobs thêm vào AutoMigrate (hiện CHƯA có trong internal/app/migrate.go), thêm cột Version, Metrics.
+  - scans thêm cột TrainingStatus (approved | rejected | NULL).
+  - API admin chỉ kiểm quyền rồi chuyển sang AI: training-samples, devices/:id/collect, training-candidates,
+    training-jobs, models. Go KHÔNG lưu ảnh huấn luyện. Ghi vào openapi.yaml + Postman.
+Web admin:
+  - Trang /training/: ĐÃ CÓ giao diện (Train lại, trạng thái lượt, bảng job, bảng version, rollback).
+  - Còn thiếu: tab "Ảnh huấn luyện" ở chi tiết món (thư mục / video / thu trên kiosk) và mục "Duyệt ảnh từ scan".
+
+
+6. THỨ TỰ LÀM
+-------------
+  #  Việc                                                        Xong khi
+  1  Tách model, classifier.py dùng backbone + head v1,          Top-5 giống food30.onnx; test_server.py pass;
+     model/ thành volume                                         build lại image mà model vẫn còn
+  2  build_base_features.py + train_head.py + cổng kiểm định     Train lại chỉ 30 món gốc ra top-1 val ≈ 87%;
+     + test. Thử 1 món thật (~100 ảnh, vài video)                món thử qua cổng ≥ 80%
+  3  API AI + API Go + training_jobs                             Postman: gửi ảnh -> job Done -> quét ra đúng món mới
+  4  Web: tab Ảnh huấn luyện + nối trang /training/              Admin làm trọn luồng trên web, rollback được
+  5  Thu trên kiosk + duyệt ảnh từ scan                          Thu 30 giây trên kiosk thật ra ≈ 90 khung đúng món
+  6  Script xuất dữ liệu cho Kaggle + notebook xuất               Một lượt Kaggle nạp vào được như 1 version mới
+     backbone.onnx + head.npz + metrics.json
+
+Bước 2 là điểm quyết định: nếu món thử không đạt 80% khi chỉ học lớp cuối, tầng nhanh chỉ dùng được cho món khác hẳn
+món cũ, và phải đẩy bước 6 (Kaggle) lên sớm.
+Giới hạn Kaggle (kiểm lại vì họ hay đổi): khoảng 30 giờ GPU/tuần, mỗi lượt tối đa ~12 giờ.
+
+
+7. NÂNG CẤP BACKBONE PRETRAIN (TUỲ CHỌN, CHƯA THỬ)
+--------------------------------------------------
+Chỉ cân nhắc sau bước 2, nếu tầng nhanh tách món mới kém. Làm ở tầng nặng (Kaggle), không đụng hệ thống:
+  - Thử checkpoint pretrain khác của timm, fine-tune với đúng split 30VNFoods và cùng cách tăng cường dữ liệu.
+    So 2 số: val top-1 và ms/ảnh trên CPU (mốc hiện tại 87.28% và ~39 ms). Chỉ đổi nếu hơn rõ mà CPU không chậm đi nhiều.
+  - Thêm ảnh kiosk đã thu (cách C) vào lượt fine-tune toàn bộ để model quen ánh sáng / góc camera thật
+    (capture_eval.py đã cho thấy ảnh camera thật khác ảnh mạng).
+  - Đổi backbone thì phải tính lại toàn bộ base_features và samples/*/feats.npz (được, vì đã giữ ảnh 320px).
+
+
+8. RỦI RO, VIỆC CHƯA QUYẾT
+--------------------------
+  - Ảnh huấn luyện và mọi version model chỉ nằm trong volume AI. "docker compose down -v" xoá sạch.
+    Sao lưu cùng lúc với dump MySQL / Mongo:
+      docker compose exec -T ai tar czf - -C /app/model . > db/ai-model.tgz
+    (db/ai-model.tgz hiện chưa bị .gitignore, phải thêm.)
+  - Cần tải 30VNFoods 1 lần (hoặc chạy build_base_features.py trên Kaggle rồi tải base_features.npz ~80 MB về).
+  - Không tính đặc trưng trên tập test 30VNFoods: giữ 1 tập chưa từng dùng để chấm khi báo cáo.
+  - Video iPhone thường là HEVC (.mov), Chrome trên Windows có thể không đọc được: quay chế độ H.264.
+  - Thêm lớp làm đổi phân bố confidence: sau mỗi version xem bảng ngưỡng trong metrics.json rồi chỉnh
+    AI_MIN_CONFIDENCE (Go) / CONF_THRESHOLD (AI) bằng tay.
+  - Trạng thái lượt train / lượt thu nằm trong RAM của AI: AI khởi động lại giữa chừng thì job Failed, bấm lại.
+  - Các ngưỡng 30 ảnh, 3 nhóm, 0.98 cosine, 1.5 điểm, 80% là số khởi điểm, chỉnh sau bước 2.
