@@ -50,12 +50,19 @@
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
                   <label for="profile-email" class="label">Email<span class="ml-0.5 text-danger" aria-hidden="true">*</span></label>
-                  <input id="profile-email" name="email" type="email" autocomplete="email" class="input" />
+                  <div class="flex gap-2">
+                    <input id="profile-email" name="email" type="email" autocomplete="email" class="input min-w-0 flex-1 read-only:text-muted" readonly aria-describedby="email-hint" />
+                    <button type="button" id="email-unlock" class="btn btn-secondary shrink-0">Đổi email</button>
+                  </div>
                   <p class="field-error" data-error="email" role="alert"></p>
+                  <p id="email-hint" class="hint">Bấm "Đổi email" và nhập mã gửi tới email hiện tại thì mới sửa được (SĐT cũng vậy).</p>
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
                   <label for="profile-phone" class="label">Số điện thoại</label>
-                  <input id="profile-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+84…" class="input" />
+                  <div class="flex gap-2">
+                    <input id="profile-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+84…" class="input min-w-0 flex-1 read-only:text-muted" readonly />
+                    <button type="button" id="phone-unlock" class="btn btn-secondary shrink-0">Đổi SĐT</button>
+                  </div>
                   <p class="field-error" data-error="phone" role="alert"></p>
                   <p class="hint">Định dạng quốc tế E.164, ví dụ +84901234567.</p>
                 </div>

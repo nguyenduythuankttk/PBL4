@@ -1,5 +1,5 @@
 // Khung chung của các trang quản trị: kiểm tra đăng nhập, header 3 khối SAN, sidebar, menu tài khoản, trạng thái API
-import { Activity, ChartColumn, ChevronDown, Cpu, LayoutDashboard, LogOut, Menu, QrCode, ScanEye, Soup, Store, UserRound, X } from 'lucide'
+import { Activity, BrainCircuit, ChartColumn, ChevronDown, Cpu, LayoutDashboard, Lightbulb, LogOut, Menu, QrCode, ScanEye, Soup, Store, UserRound, X } from 'lucide'
 import { API_ORIGIN, adminClaims, api, isApiError, logout } from './api.js'
 import { avatar, btn, h, icon, render, toast } from './ui.js'
 
@@ -49,6 +49,8 @@ const NAV = [
       { key: 'home', href: '/', label: 'Tổng quan', icon: LayoutDashboard },
       { key: 'live', href: '/live/', label: 'Camera nhận diện', icon: ScanEye },
       { key: 'foods', href: '/foods/', label: 'Món ăn', icon: Soup },
+      { key: 'suggestions', href: '/suggestions/', label: 'Món đề xuất', icon: Lightbulb },
+      { key: 'training', href: '/training/', label: 'Huấn luyện AI', icon: BrainCircuit },
       { key: 'stores', href: '/stores/', label: 'Quán ăn & menu', icon: Store },
       { key: 'devices', href: '/devices/', label: 'Thiết bị ESP', icon: Cpu },
       { key: 'qr', href: '/stores/qr.html', label: 'In mã QR quán', icon: QrCode },

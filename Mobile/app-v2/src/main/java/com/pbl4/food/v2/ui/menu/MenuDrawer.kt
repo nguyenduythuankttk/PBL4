@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -48,13 +50,16 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.components.scaled
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
-/** 6 mục của Menu ☰ theo mockup. */
+/** 6 mục của Menu ☰ theo mockup + "Gợi ý món" (không có trong mockup, thêm 22/11). */
 enum class MenuItem(val label: Int) {
     Map(R.string.menu_map),
     Regions(R.string.menu_regions),
     Profile(R.string.menu_profile),
+    /** chỉ hiện với chủ quán */
+    MyStore(R.string.menu_my_store),
     Community(R.string.menu_community),
     Settings(R.string.menu_settings),
+    Suggest(R.string.menu_suggest),
     About(R.string.menu_about),
 }
 
@@ -65,7 +70,7 @@ enum class MenuItem(val label: Int) {
  * Icon "Giới thiệu" = `ic_info` (lượt E, chữ i trong tròn vàng nghệ).
  */
 @Composable
-fun MenuDrawer(open: Boolean, selected: MenuItem?, onPick: (MenuItem) -> Unit, onDismiss: () -> Unit) {
+fun MenuDrawer(open: Boolean, selected: MenuItem?, onPick: (MenuItem) -> Unit, onDismiss: () -> Unit, items: List<MenuItem> = MenuItem.entries) {
     val c = BumpTheme.colors
     if (open) BackHandler(onBack = onDismiss)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -98,8 +103,9 @@ fun MenuDrawer(open: Boolean, selected: MenuItem?, onPick: (MenuItem) -> Unit, o
                         modifier = Modifier.padding(start = w * 0.035f),
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(w * 0.03f)) {
-                    MenuItem.entries.forEach { item ->
+                // 7 dòng cao hơn máy 16:9 (360x640dp): cho cuộn
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(w * 0.03f)) {
+                    items.forEach { item ->
                         MenuRow(item, item == selected, w) { onPick(item) }
                     }
                 }
@@ -146,8 +152,10 @@ private fun MenuIcon(item: MenuItem, size: Dp) {
             FoodSticker("", size = size * 0.55f, food = "mi_quang", modifier = Modifier.align(Alignment.BottomEnd))
         }
         MenuItem.Profile -> ColorIcon(BumpIcons.Person, size, fill = c.turmeric)
+        MenuItem.MyStore -> ColorIcon(BumpIcons.Storefront, size, fill = c.turmeric)
         MenuItem.Community -> ColorIcon(BumpIcons.ChatDouble, size, fill = c.turmeric)
         MenuItem.Settings -> ColorIcon(BumpIcons.Settings, size, fill = c.turmeric)
+        MenuItem.Suggest -> ColorIcon(BumpIcons.Bulb, size, fill = c.sun)
         // icon i vẽ tay (lượt E, ảnh màu sẵn, không tô lại); ảnh cắt sát nên thu 0,9 cho cùng cỡ nhìn với icon khác
         MenuItem.About -> androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(size * 0.9f),

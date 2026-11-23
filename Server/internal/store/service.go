@@ -67,14 +67,17 @@ func toResponse(st *Store) *Response {
 		IsOpen:      IsOpen(st.OpenTime, st.CloseTime, time.Now()),
 		Rating:      st.Rating,
 		RatingCount: st.RatingCount,
+		HasOwner:    st.OwnerID != nil,
+		Hidden:      st.HiddenAt != nil,
 	}
 }
-func (svc *Service) CreateStore(req *CreateRequest) (*Response, error) {
+// newStore: uploader = người tải ảnh lên (chủ quán), nil khi admin tạo
+func newStore(req *CreateRequest, uploader *uuid.UUID) *Store {
 	images := make([]StoreImage, 0, len(req.ImageURLs))
 	for i, url := range req.ImageURLs {
-		images = append(images, StoreImage{URL: url, IsCover: i == 0, SortOrder: i})
+		images = append(images, StoreImage{UploaderID: uploader, URL: url, IsCover: i == 0, SortOrder: i})
 	}
-	st := &Store{
+	return &Store{
 		PlaceID:     nullable(req.PlaceID),
 		Name:        req.Name,
 		Address:     req.Address,
@@ -87,6 +90,10 @@ func (svc *Service) CreateStore(req *CreateRequest) (*Response, error) {
 		CloseTime:   *req.CloseTime,
 		OpenTime:    *req.OpenTime,
 	}
+}
+
+func (svc *Service) CreateStore(req *CreateRequest) (*Response, error) {
+	st := newStore(req, nil)
 	err := svc.repo.Create(st)
 	if err != nil {
 		return nil, err
@@ -126,7 +133,7 @@ func (svc *Service) GetStore(storeID uint) (*Response,error){
 	return toResponse(st), nil
 }
 func (svc *Service) ListStore(q ListQuery) (*ListResponse, error) {
-	stores, total, err := svc.repo.List(strings.TrimSpace(q.Q), (q.Page-1)*q.Size, q.Size)
+	stores, total, err := svc.repo.List(strings.TrimSpace(q.Q), nil, (q.Page-1)*q.Size, q.Size)
 	if err != nil {
 		return nil, err
 	}

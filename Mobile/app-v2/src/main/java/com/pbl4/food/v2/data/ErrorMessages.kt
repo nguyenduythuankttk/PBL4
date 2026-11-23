@@ -28,6 +28,7 @@ object ErrorMessages {
         "otp requested too recently" to R.string.error_otp_too_soon,
         "password must be at most 72 bytes" to R.string.error_password_too_long,
         "email change requires verification" to R.string.error_otp_invalid,
+        "phone change requires verification" to R.string.error_otp_invalid,
         // HOP-DONG-API mục 2, 4 (đề xuất): chuỗi lỗi tiếng Anh của server giữ nguyên, chỉ dịch ở đây
         "too far from store" to R.string.error_too_far,
         "invalid qr token" to R.string.error_qr_invalid,
@@ -41,6 +42,18 @@ object ErrorMessages {
         "too many requests" to R.string.error_too_many_requests,
         "malformed request" to R.string.error_malformed_request,
         "translation unavailable" to R.string.error_translation_unavailable,
+        // gợi ý món (POST /food-suggestions)
+        "food already exists" to R.string.error_food_exists,
+        "name must contain letters or digits" to R.string.error_suggest_name,
+        // chủ quán (Server/internal/store/owner.go, claim.go; menu)
+        "seller role required" to R.string.error_not_seller,
+        "you already have a store" to R.string.error_already_owner,
+        "store claim already pending" to R.string.error_claim_pending,
+        "store already has an owner" to R.string.error_store_owned,
+        "you have no store" to R.string.error_no_store,
+        "owners cannot review their own store" to R.string.error_review_own_store,
+        "menu item already exists" to R.string.error_menu_exists,
+        "price must be greater than 0" to R.string.error_price,
     )
 
     /** raw nội bộ khi gia hạn token thất bại (không phải chuỗi của server) */

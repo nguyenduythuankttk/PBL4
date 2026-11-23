@@ -104,15 +104,22 @@ func (s *otpStore) drop(email string) {
 }
 
 // check đúng mã thì xoá luôn (mỗi mã dùng 1 lần). Mã bị khoá vẫn giữ lại tới hết hạn để không né được thời gian chờ gửi lại.
-func (s *otpStore) check(email, code string, now time.Time) bool {
+func (s *otpStore) check(key, code string, now time.Time) bool { return s.match(key, code, now, true) }
+
+// peek như check nhưng đúng mã thì giữ lại (quên mật khẩu: kiểm mã trước, bước đặt mật khẩu mới mới dùng mã). Sai vẫn tính lượt.
+func (s *otpStore) peek(key, code string, now time.Time) bool { return s.match(key, code, now, false) }
+
+func (s *otpStore) match(key, code string, now time.Time, consume bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e, ok := s.m[email]
+	e, ok := s.m[key]
 	if !ok || e.attempts >= otpMaxAttempts || now.Sub(e.sentAt) > otpTTL {
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(e.code), []byte(code)) == 1 {
-		delete(s.m, email)
+		if consume {
+			delete(s.m, key)
+		}
 		return true
 	}
 	e.attempts++
@@ -151,12 +158,12 @@ func (s *Service) sendLoop() {
 func sendOTPMail(m config.SMTPConfig, to, code string) error {
 	msg := "From: " + m.From + "\r\n" +
 		"To: " + to + "\r\n" +
-		"Subject: " + mime.QEncoding.Encode("utf-8", "Mã xác thực email") + "\r\n" +
+		"Subject: " + mime.QEncoding.Encode("utf-8", "Mã xác thực BUMP") + "\r\n" +
 		"MIME-Version: 1.0\r\n" +
 		"Content-Type: text/plain; charset=UTF-8\r\n" +
 		"Content-Transfer-Encoding: 8bit\r\n\r\n" +
 		"Mã xác thực của bạn là " + code + ". Mã có hiệu lực trong 10 phút.\r\n" +
-		"Nếu bạn không yêu cầu mã này, hãy bỏ qua email này.\r\n" // dùng chung cho đăng ký và đổi email
+		"Nếu bạn không yêu cầu mã này, hãy bỏ qua email này.\r\n" // dùng chung: đăng ký, đổi email/SĐT/mật khẩu, quên mật khẩu
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(m.Host, m.Port), smtpDialTimeout)
 	if err != nil {
 		return err

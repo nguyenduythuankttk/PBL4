@@ -116,6 +116,9 @@ func (s *Service) Register(req *RegisterRequest) (*TokenResponse, error) {
 		Role:            "user",
 		EmailVerifiedAt: &verifiedAt,
 	}
+	if req.Role == "seller" {
+		u.Role = "seller"
+	}
 	if err := s.users.Create(u); err != nil {
 		return nil, err
 	}
@@ -198,44 +201,50 @@ func (s *Service) OAuthCallback(ctx context.Context, providerName, code, verifie
 		return nil, ErrEmailNotVerified
 	}
 
-	u, err := s.findOrCreateUser(p.Name(), info)
+	u, created, err := s.findOrCreateUser(p.Name(), info)
 	if err != nil {
 		return nil, err
 	}
 	if u.Role == "admin" {
 		return nil, ErrAdminOAuth
 	}
-	return s.issueTokens(u)
+	res, err := s.issueTokens(u)
+	if res != nil {
+		res.IsNew = created
+	}
+	return res, err
 }
 
-func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user.User, error) {
+// findOrCreateUser: created = vừa tạo tài khoản (role user, app hỏi tiếp có muốn làm chủ quán không)
+func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user.User, bool, error) {
 	acc, err := s.repo.FindOAuthAccount(provider, info.ProviderUserID)
 	if err == nil {
-		return s.users.FindByID(acc.UserID)
+		u, err := s.users.FindByID(acc.UserID)
+		return u, false, err
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
+		return nil, false, err
 	}
 	acc = &OAuthAccount{Provider: provider, ProviderUserID: info.ProviderUserID}
 
 	u, err := s.users.FindByEmail(info.Email)
 	if err == nil {
 		if u.Role == "admin" {
-			return nil, ErrAdminOAuth
+			return nil, false, ErrAdminOAuth
 		}
 		// Chỉ gắn Google/Facebook vào tài khoản đã chứng minh email là của mình. Tài khoản chưa xác thực
 		// có thể do người khác tạo với email của nạn nhân: gắn vào là nạn nhân đăng nhập thẳng vào tài khoản của kẻ đó.
 		if u.EmailVerifiedAt == nil {
-			return nil, ErrEmailTaken
+			return nil, false, ErrEmailTaken
 		}
 		acc.UserID = u.UserID
 		if err := s.repo.CreateOAuthAccount(acc); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, err
+			return nil, false, err
 		}
-		return u, nil
+		return u, false, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
+		return nil, false, err
 	}
 
 	verifiedAt := time.Now() // OAuthCallback đã chặn email mà Google/Facebook chưa xác nhận
@@ -251,14 +260,15 @@ func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user
 	}
 	if err := s.repo.CreateUserWithOAuth(u, acc); err != nil {
 		if !errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, err
+			return nil, false, err
 		}
 		if acc, err2 := s.repo.FindOAuthAccount(provider, info.ProviderUserID); err2 == nil {
-			return s.users.FindByID(acc.UserID)
+			u, err := s.users.FindByID(acc.UserID)
+			return u, false, err
 		}
-		return nil, ErrEmailTaken
+		return nil, false, ErrEmailTaken
 	}
-	return u, nil
+	return u, true, nil
 }
 
 func displayName(info *oauth.UserInfo) string {

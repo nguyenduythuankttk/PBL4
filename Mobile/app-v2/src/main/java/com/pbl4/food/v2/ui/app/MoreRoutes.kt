@@ -46,8 +46,15 @@ import com.pbl4.food.v2.ui.i18n.localizedToast
 import com.pbl4.food.v2.data.FoodRegions
 import com.pbl4.food.v2.ui.auth.OtpScreen
 import com.pbl4.food.v2.ui.auth.RegisterScreen
+import com.pbl4.food.v2.ui.auth.RoleChoiceScreen
 import com.pbl4.food.v2.ui.auth.RegisterViewModel
+import com.pbl4.food.v2.ui.auth.AccountOtpViewModel
 import com.pbl4.food.v2.ui.auth.EmailChangeViewModel
+import com.pbl4.food.v2.ui.auth.ForgotPasswordScreen
+import com.pbl4.food.v2.ui.auth.ForgotPasswordViewModel
+import com.pbl4.food.v2.ui.auth.PasswordChangeViewModel
+import com.pbl4.food.v2.ui.auth.PhoneChangeViewModel
+import com.pbl4.food.v2.ui.auth.ResetPasswordScreen
 import com.pbl4.food.v2.ui.auth.WelcomeScreen
 import com.pbl4.food.v2.ui.common.StatusScreen
 import com.pbl4.food.v2.ui.community.CommentItem
@@ -85,9 +92,12 @@ import java.io.ByteArrayOutputStream
 /** Báo ngắn bằng Toast (chưa có mockup thanh thông báo): tính năng chưa có, lỗi phụ. */
 internal fun toast(context: Context, res: Int) = localizedToast(context, res)
 
-/** Mở trang đăng nhập Google trong trình duyệt; xong server đưa về pbl4food://oauth (MainActivity.handleOAuth). */
-private fun openGoogleLogin(context: Context) {
-    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(AppGraph.auth.oauthUrl("google")))) }
+/**
+ * Mở trang đăng nhập Google trong trình duyệt; xong server đưa về pbl4food://oauth (MainActivity.handleOAuth).
+ * [role]: đã chọn ở màn Đăng ký thì tài khoản Google mới nhận luôn vai trò đó; null (từ Đăng nhập) = hỏi sau.
+ */
+private fun openGoogleLogin(context: Context, role: String? = null) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(AppGraph.auth.oauthUrl("google", role)))) }
         .onFailure { toast(context, R.string.common_not_supported) }
 }
 
@@ -102,6 +112,8 @@ fun SignedOutRoot() {
     val context = LocalContext.current
     var showWelcome by rememberSaveable { mutableStateOf(!AppGraph.settings.welcomeDone) }
     var screen by rememberSaveable { mutableStateOf("login") }
+    var loginEmail by rememberSaveable { mutableStateOf("") } // đặt lại mật khẩu xong: điền sẵn email ở Đăng nhập
+    var role by rememberSaveable { mutableStateOf<String?>(null) } // Đăng ký: chọn khách hàng / chủ quán trước form
     if (showWelcome) {
         WelcomeScreen(languageSelection(), onChoose = { code ->
             AppGraph.settings.welcomeDone = true
@@ -118,18 +130,53 @@ fun SignedOutRoot() {
             remember { if (vm.state.value.done) vm.backToForm(); true }
             val state by vm.state.collectAsStateWithLifecycle()
             val otpEmail = state.otpEmail
-            if (otpEmail != null) {
-                BackHandler { vm.backToForm() }
-                OtpScreen(otpEmail, state.busy, state.errorRes, state.secondsLeft, onBack = vm::backToForm, onSubmit = vm::submit, onResend = vm::resend)
-            } else {
-                BackHandler { screen = "login" }
-                RegisterScreen(
-                    state.busy, state.errorRes,
-                    onBack = { screen = "login" },
-                    onRegister = vm::start,
-                    onGoogle = { openGoogleLogin(context) },
-                    onLogin = { screen = "login" },
-                )
+            val chosen = role
+            val toLogin = { role = null; screen = "login" }
+            when {
+                otpEmail != null -> {
+                    BackHandler { vm.backToForm() }
+                    OtpScreen(otpEmail, state.busy, state.errorRes, state.secondsLeft, onBack = vm::backToForm, onSubmit = vm::submit, onResend = vm::resend)
+                }
+                chosen == null -> {
+                    BackHandler(onBack = toLogin)
+                    RoleChoiceScreen(onBack = toLogin, onPick = { seller -> role = if (seller) "seller" else "user" })
+                }
+                else -> {
+                    BackHandler { role = null }
+                    RegisterScreen(
+                        state.busy, state.errorRes,
+                        onBack = { role = null },
+                        onRegister = { name, email, password -> vm.start(name, email, password, chosen) },
+                        onGoogle = { openGoogleLogin(context, chosen) },
+                        onLogin = toLogin,
+                    )
+                }
+            }
+        }
+        "forgot" -> {
+            val vm: ForgotPasswordViewModel = viewModel()
+            val state by vm.state.collectAsStateWithLifecycle()
+            val otpEmail = state.otpEmail
+            when {
+                otpEmail != null && state.done -> {
+                    BackHandler { vm.backToForm() }
+                    ResetPasswordScreen(otpEmail, state.busy, state.errorRes, onBack = vm::backToForm, onSave = { pw, repeat ->
+                        vm.reset(pw, repeat) { email ->
+                            toast(context, R.string.reset_done)
+                            loginEmail = email
+                            screen = "login"
+                        }
+                    })
+                }
+                otpEmail != null -> {
+                    BackHandler { vm.backToForm() }
+                    OtpScreen(otpEmail, state.busy, state.errorRes, state.secondsLeft, onBack = vm::backToForm, onSubmit = vm::submit, onResend = vm::resend)
+                }
+                else -> {
+                    val leave = { vm.backToForm(); screen = "login" }
+                    BackHandler(onBack = leave)
+                    ForgotPasswordScreen(state.busy, state.errorRes, onBack = leave, onSend = vm::start)
+                }
             }
         }
         else -> {
@@ -140,6 +187,8 @@ fun SignedOutRoot() {
                 onBack = { showWelcome = true },
                 onRegister = { screen = "register" },
                 onGoogle = { openGoogleLogin(context) },
+                onForgot = { screen = "forgot" },
+                initialEmail = loginEmail,
             )
         }
     }
@@ -250,7 +299,7 @@ fun CommunityRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onOpen: (String
 // ======================= 4b Sửa hồ sơ (mockup bump-man-g-1 / g-2) =======================
 
 @Composable
-fun ProfileEditRoute(onBack: () -> Unit) {
+fun ProfileEditRoute(onBack: () -> Unit, onMyStore: () -> Unit = {}) {
     val vm: ProfileEditViewModel = viewModel()
     LaunchedEffect(Unit) { vm.load() }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -260,6 +309,17 @@ fun ProfileEditRoute(onBack: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch { readJpeg(context, uri, maxSide = 1024)?.let(vm::uploadAvatar) }
     }
+    // SĐT: chạm ô SĐT (đang khoá) -> mã tới email hiện tại -> Trang 19 -> đúng mã thì mở ô, Lưu gửi kèm mã
+    val phoneVm: PhoneChangeViewModel = viewModel()
+    val phone by phoneVm.state.collectAsStateWithLifecycle()
+    var entered by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!entered) { phoneVm.backToForm(); entered = true } } // vào màn: khoá lại ô SĐT (ViewModel sống theo Activity)
+    phone.otpEmail?.takeIf { !phone.done }?.let { otpEmail ->
+        BackHandler { phoneVm.backToForm() }
+        OtpScreen(otpEmail, phone.busy, phone.errorRes, phone.secondsLeft, onBack = phoneVm::backToForm, onSubmit = phoneVm::submit, onResend = phoneVm::resend)
+        return
+    }
+    LaunchedEffect(phone.errorRes) { if (phone.otpEmail == null) phone.errorRes?.let { toast(context, it) } } // gửi mã lỗi (vd chờ 1 phút)
     LaunchedEffect(s.messageRes) {
         val res = s.messageRes ?: return@LaunchedEffect
         toast(context, res)
@@ -274,15 +334,44 @@ fun ProfileEditRoute(onBack: () -> Unit) {
         return
     }
     BackHandler(enabled = asking) { asking = false }
+    // vai trò: khách hàng -> "Trở thành chủ quán" (hỏi lại 1 lần); chủ quán -> "Quán của tôi"
+    val session by AppGraph.auth.session.collectAsStateWithLifecycle()
+    val isSeller = remember(session) { AppGraph.auth.currentRole() == "seller" }
+    var becoming by rememberSaveable { mutableStateOf(false) }
+    var becomeBusy by remember { mutableStateOf(false) }
+    if (becoming) {
+        com.pbl4.food.v2.ui.components.BumpDialog(
+            title = stringResource(R.string.seller_become_title),
+            onDismiss = { becoming = false },
+            confirmText = stringResource(R.string.seller_become),
+            onConfirm = {
+                if (!becomeBusy) {
+                    becomeBusy = true
+                    scope.launch {
+                        runCatching { AppGraph.auth.becomeSeller() }
+                            .onSuccess { becoming = false; toast(context, R.string.seller_now); onMyStore() }
+                            .onFailure { toast(context, com.pbl4.food.v2.data.ErrorMessages.of(it)) }
+                        becomeBusy = false
+                    }
+                }
+            },
+            dismissText = stringResource(R.string.common_cancel),
+        ) {
+            Text(stringResource(R.string.seller_become_body), style = com.pbl4.food.v2.ui.components.dialogBody(), color = com.pbl4.food.v2.ui.theme.BumpTheme.colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
     com.pbl4.food.v2.ui.profile.ProfileEditScreen(
-        com.pbl4.food.v2.ui.profile.ProfileEditUiState(s.name, s.phone, s.avatarUrl, s.saving, s.uploading, s.nameError, s.phoneError),
+        com.pbl4.food.v2.ui.profile.ProfileEditUiState(s.name, s.phone, s.avatarUrl, s.saving, s.uploading, s.nameError, s.phoneError, phoneLocked = !phone.done),
         onBack = onBack,
         onName = vm::setName,
         onPhone = vm::setPhone,
         onPickAvatar = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        onSave = { focus.clearFocus(); vm.save() },
+        onSave = { focus.clearFocus(); vm.save(phoneVm.otp.takeIf { phone.done }, phoneVm::backToForm) },
         // bỏ focus trước khi mở hộp: không thì đóng hộp xong ô đang nhập lấy lại focus và bàn phím tự bật lên
         onDelete = { focus.clearFocus(); asking = true },
+        onUnlockPhone = { if (s.email.isNotEmpty()) phoneVm.start(s.email) },
+        sellerLabel = stringResource(if (isSeller) R.string.mystore_title else R.string.seller_become),
+        onSeller = { focus.clearFocus(); if (isSeller) onMyStore() else becoming = true },
     )
     if (asking) {
         com.pbl4.food.v2.ui.profile.DeleteAccountDialog(
@@ -295,7 +384,7 @@ fun ProfileEditRoute(onBack: () -> Unit) {
 }
 
 /** Đọc ảnh đã chọn, thu nhỏ cạnh dài ≤ [maxSide] px, nén JPEG 85% (ảnh điện thoại vài MB, server giới hạn 5MB). */
-private suspend fun readJpeg(context: Context, uri: Uri, maxSide: Int = 1600): ByteArray? = withContext(Dispatchers.IO) {
+internal suspend fun readJpeg(context: Context, uri: Uri, maxSide: Int = 1600): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -341,15 +430,25 @@ fun PostDetailRoute(postId: String, onBack: () -> Unit) {
     )
 }
 
-// ======================= Trang 15 Cài đặt (+ Trang 19 đổi email) =======================
+// ======================= Trang 15 Cài đặt (+ Trang 19 đổi email / mật khẩu) =======================
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
     val vm: SettingsViewModel = viewModel()
-    val emailVm: EmailChangeViewModel = viewModel()
-    LaunchedEffect(Unit) { vm.load() }
+    // đổi email / đổi mật khẩu: mã tới email HIỆN TẠI trước (Trang 19), đúng mã mới mở hộp nhập email / mật khẩu mới
+    val gate: AccountOtpViewModel = viewModel()          // đổi email bước 1
+    val emailVm: EmailChangeViewModel = viewModel()      // đổi email bước 2: mã tới email mới
+    val passwordVm: PasswordChangeViewModel = viewModel()
+    var entered by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        vm.load()
+        // vào màn: bỏ luồng đổi email / mật khẩu dở dang của lần trước (ViewModel sống theo Activity)
+        if (!entered) { gate.backToForm(); emailVm.backToForm(); passwordVm.backToForm(); entered = true }
+    }
     val s by vm.state.collectAsStateWithLifecycle()
+    val current by gate.state.collectAsStateWithLifecycle()
     val email by emailVm.state.collectAsStateWithLifecycle()
+    val password by passwordVm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -359,17 +458,27 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
         if (email.done) {
             toast(context, R.string.settings_email_changed)
             emailVm.backToForm()
+            gate.backToForm()
             vm.load()
         }
     }
-    // đã gửi mã đổi email -> đóng hộp "Email mới" (trước đây đổi xong hộp tự mở lại vì dialog vẫn = "email")
-    LaunchedEffect(email.otpEmail) { if (email.otpEmail != null && dialog == "email") dialog = null }
-    // đã gửi mã đổi email -> Trang 19
-    val otpEmail = email.otpEmail
-    if (otpEmail != null) {
+    // gửi mã bước 1 lỗi (vd vừa xin mã, chờ 1 phút): chưa có màn nào để hiện lỗi -> toast
+    LaunchedEffect(current.errorRes) { if (current.otpEmail == null) current.errorRes?.let { toast(context, it) } }
+    LaunchedEffect(password.errorRes) { if (password.otpEmail == null) password.errorRes?.let { toast(context, it) } }
+    // Trang 19: mã tới email mới (← về hộp "Email mới", sửa email gõ nhầm)
+    email.otpEmail?.let { to ->
         BackHandler { emailVm.backToForm() }
-        OtpScreen(otpEmail, email.busy, email.errorRes, email.secondsLeft, onBack = emailVm::backToForm, onSubmit = emailVm::submit, onResend = emailVm::resend)
+        OtpScreen(to, email.busy, email.errorRes, email.secondsLeft, onBack = emailVm::backToForm, onSubmit = emailVm::submit, onResend = emailVm::resend)
         return
+    }
+    // Trang 19: mã tới email hiện tại, chưa nhập đúng
+    for ((otpVm, st) in listOf(gate to current, passwordVm to password)) {
+        val to = st.otpEmail
+        if (to != null && !st.done) {
+            BackHandler { otpVm.backToForm() }
+            OtpScreen(to, st.busy, st.errorRes, st.secondsLeft, onBack = otpVm::backToForm, onSubmit = otpVm::submit, onResend = otpVm::resend)
+            return
+        }
     }
 
     val language = languageSelection()
@@ -383,8 +492,8 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
         onBack = onBack,
         onLanguage = { dialog = "language" },
         onRotateKey = { dialog = "rotate" },
-        onChangeEmail = { dialog = "email" },
-        onChangePassword = { dialog = "password" },
+        onChangeEmail = { s.me?.email?.let(gate::start) },
+        onChangePassword = { s.me?.email?.let(passwordVm::start) },
         onLogout = { dialog = "logout" },
         onSelectTab = onTab,
     )
@@ -394,10 +503,18 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
             AppLanguage.set(context, code)
         }, onDismiss = { dialog = null })
         "rotate" -> RotateKeyDialog(onConfirm = { dialog = null; vm.rotateKey() }, onDismiss = { dialog = null })
-        "email" -> NewEmailDialog(email.busy, email.errorRes, onSend = { emailVm.start(it) }, onDismiss = { dialog = null })
-        // Cần backend: chưa có API đổi mật khẩu -> kiểm 2 ô khớp nhau rồi báo "chưa có"
-        "password" -> ChangePasswordDialog(null, onSave = { _, _ -> dialog = null; toast(context, R.string.common_not_supported) }, onDismiss = { dialog = null })
         "logout" -> LogoutDialog(onLogout = { dialog = null; scope.launch { AppGraph.auth.logout() } }, onDismiss = { dialog = null })
+    }
+    // đã nhập đúng mã email hiện tại
+    if (current.done) {
+        NewEmailDialog(email.busy, email.errorRes, onSend = { emailVm.start(it, gate.otp) }, onDismiss = { emailVm.backToForm(); gate.backToForm() })
+    }
+    if (password.done) {
+        ChangePasswordDialog(
+            password.busy, password.errorRes,
+            onSave = { pw, repeat -> passwordVm.save(pw, repeat) { toast(context, R.string.settings_password_changed) } },
+            onDismiss = passwordVm::backToForm,
+        )
     }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     s.newKey?.let { key ->
@@ -408,7 +525,7 @@ fun SettingsRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit) {
 // ======================= Trang 16 Tìm kiếm =======================
 
 @Composable
-fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> Unit, onStore: (Long) -> Unit, onScanQr: () -> Unit) {
+fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> Unit, onStore: (Long) -> Unit, onScanQr: () -> Unit, onSuggest: (String) -> Unit = {}) {
     val vm: SearchViewModel = viewModel()
     val context = LocalContext.current
     LaunchedEffect(Unit) { vm.locate(context); vm.loadRecent() }
@@ -439,6 +556,7 @@ fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> 
         onScanQr = onScanQr,
         onSelectTab = onTab,
         onClearRecent = vm::clearRecent,
+        onSuggest = onSuggest,
     )
 }
 

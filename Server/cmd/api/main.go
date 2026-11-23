@@ -17,6 +17,7 @@ import (
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/app"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/routes"
 )
@@ -48,6 +49,8 @@ func main() {
 	if err := app.Migrate(context.Background(), db, mdb, cfg); err != nil {
 		log.Fatalf("Migrate loi: %v", err)
 	}
+
+	go store.ScanWeekly(db) // ẩn quán điểm thấp, 3 giờ sáng thứ Hai
 
 	r := gin.Default()
 	r.Use(middleware.CORS(cfg.AdminWebURLs))

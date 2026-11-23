@@ -22,6 +22,14 @@ type Store struct {
 	// Mã bí mật in trong QR dán tại quán (san://store/<id>?t=<token>), dùng cho POST /checkins.
 	// Không đưa vào Response công khai; admin xem/tạo lại ở /admin/stores/:id/qr-token.
 	QRToken     *string     `gorm:"type:varchar(32)" json:"-"`
+	// Chủ quán (role seller), mỗi người tối đa 1 quán. OwnerCreated: chủ tự tạo quán (bỏ quán thì xoá hẳn),
+	// false = nhận quán có sẵn qua admin duyệt (bỏ quán chỉ gỡ chủ).
+	OwnerID      *uuid.UUID `gorm:"type:char(36);uniqueIndex"`
+	OwnerCreated bool       `gorm:"not null;default:false"`
+	// HiddenAt: bị ẩn khỏi bản đồ / tìm kiếm / gợi ý vì điểm thấp (lowrating.go). Admin mở lại thì được
+	// miễn quét tới ScanExemptUntil.
+	HiddenAt        *time.Time
+	ScanExemptUntil *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Images      []StoreImage `gorm:"foreignKey:StoreID;references:StoreID;constraint:OnDelete:CASCADE"`

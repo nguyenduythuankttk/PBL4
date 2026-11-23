@@ -174,6 +174,11 @@ data class Store(
     val isOpen: Boolean,
     val rating: Float,
     val ratingCount: Int,
+    val phone: String? = null,
+    /** false: chủ quán nhận được (nút "Đây là quán của tôi" ở Thẻ quán) */
+    val hasOwner: Boolean = true,
+    /** bị ẩn khỏi bản đồ vì điểm thấp (chỉ chủ quán thấy, qua GET /users/me/store) */
+    val hidden: Boolean = false,
 )
 
 /** Một dòng menu của quán (GET /stores/:id/menu). Cùng 1 món có thể có nhiều dòng theo cỡ (size). */
@@ -193,6 +198,9 @@ internal fun parseStore(o: JSONObject): Store {
         isOpen = o.optBoolean("is_open", true),
         rating = o.optDouble("rating", 0.0).toFloat(),
         ratingCount = o.optInt("rating_count", 0),
+        phone = o.stringOrNull("phone")?.takeIf { it.isNotBlank() },
+        hasOwner = o.optBoolean("has_owner", true),
+        hidden = o.optBoolean("hidden", false),
     )
 }
 

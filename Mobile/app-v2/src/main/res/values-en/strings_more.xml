@@ -13,6 +13,10 @@
     <string name="forgot_title">Forgot password</string>
     <string name="forgot_body">Enter your email to get a code</string>
     <string name="forgot_back_login">Back to log in</string>
+    <string name="login_forgot">Quên mật khẩu?</string>
+    <string name="reset_title">Đặt mật khẩu mới</string>
+    <string name="reset_body">Nhập mật khẩu mới cho tài khoản</string>
+    <string name="reset_done">Đã đổi mật khẩu, hãy đăng nhập lại.</string>
     <string name="phone_scan_title">Scan a dish</string>
     <plurals name="phone_scan_left">
         <item quantity="one">%1$d second left</item>

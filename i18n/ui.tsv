@@ -137,6 +137,8 @@ strings_home.xml	cd_sheet_expand	Mở bảng xe đẩy và thẻ quán	Open the 
 strings_home.xml	cd_sheet_collapse	Thu bảng xe đẩy và thẻ quán	Close the cart and store card panel	屋台とお店カードのパネルを閉じる		app		0	
 strings_home.xml	cd_my_location	Vị trí của tôi	My location	現在地		app		0	
 strings_home.xml	cd_map_placeholder	Bản đồ quán quanh đây	Map of nearby stores	近くのお店のマップ		app		0	
+strings_home.xml	home_filter_all	Tất cả quán				app	lọc ghim trên bản đồ Trang chủ	0	
+strings_home.xml	home_filter_near	Trong 5 km				app	lọc ghim: chỉ quán cách vị trí của tôi ≤ 5 km	0	
 strings_more.xml	#!	 Chuỗi các màn thêm theo bump-man-thieu-1..5 (Thông báo, Menu, Quên mật khẩu). Bản gốc tiếng Việt. 							
 strings_more.xml	notifications_title	Thông báo	Notifications	お知らせ		app		0	
 strings_more.xml	notifications_empty	Chưa có thông báo nào.	No notifications yet.	お知らせはまだありません。		app		0	
@@ -150,6 +152,10 @@ strings_more.xml	menu_about	Giới thiệu	About	アプリについて		app		0
 strings_more.xml	forgot_title	Quên mật khẩu	Forgot password	パスワードを忘れた		app		0	
 strings_more.xml	forgot_body	Nhập email để nhận mã	Enter your email to get a code	メールアドレスを入力してコードを受け取る		app		0	
 strings_more.xml	forgot_back_login	Quay lại đăng nhập	Back to log in	ログインに戻る		app		0	
+strings_more.xml	login_forgot	Quên mật khẩu?				app		0	
+strings_more.xml	reset_title	Đặt mật khẩu mới				app		0	
+strings_more.xml	reset_body	Nhập mật khẩu mới cho tài khoản				app		0	
+strings_more.xml	reset_done	Đã đổi mật khẩu, hãy đăng nhập lại.				app		0	
 strings_more.xml	phone_scan_title	Quét món	Scan a dish	料理をスキャン		app		0	
 strings_more.xml	phone_scan_left#one		%1$d second left			app		0	
 strings_more.xml	phone_scan_left#other	Còn %1$d giây	%1$d seconds left	残り%1$d秒		app		0	
@@ -235,6 +241,7 @@ strings_profile.xml	cd_stat_posts#other	%1$d bài đã đăng	%1$d posts	投稿 
 strings_profile.xml	#	 4b Sửa hồ sơ (spec 1.19 Q6, mockup bump-man-g-1 / g-2) 							
 strings_profile.xml	profile_edit_title	Sửa hồ sơ	Edit profile	プロフィール編集		app		0	
 strings_profile.xml	profile_phone_hint	0901 234 567	0901 234 567	0901 234 567		app	D1: số VN mẫu, giữ nguyên	0	
+strings_profile.xml	profile_phone_change	Chạm để đổi số (cần mã gửi tới email)				app		0	
 strings_profile.xml	profile_delete	Xoá tài khoản	Delete account	アカウントを削除		app		0	
 strings_profile.xml	profile_delete_title	Xoá tài khoản?	Delete account?	アカウントを削除しますか？		app		0	
 strings_profile.xml	profile_delete_body	Bạn sẽ bị đăng xuất và không thể dùng lại tài khoản này.	You'll be logged out and can't use this account again.	ログアウトされ、このアカウントは二度と使えなくなります。		app		0	
@@ -314,6 +321,7 @@ strings_settings.xml	settings_logout_confirm	Đăng xuất?	Log out?	ログア�
 strings_settings.xml	settings_new_email	Email mới	New email	新しいメールアドレス		app		0	
 strings_settings.xml	settings_send_code	Gửi mã	Send code	コードを送信		app		0	
 strings_settings.xml	settings_email_changed	Đã đổi email.	Email changed.	メールアドレスを変更しました。		app		0	
+strings_settings.xml	settings_password_changed	Đã đổi mật khẩu.				app		0	
 strings_settings.xml	settings_rotate_title	Tạo lại khóa?	Create a new key?	キーを再発行しますか？		app		0	
 strings_settings.xml	settings_rotate_body	Khóa cũ sẽ ngừng hoạt động ngay.	The old key will stop working right away.	古いキーはすぐに使えなくなります。		app		0	
 strings_settings.xml	settings_rotate_confirm	Tạo lại	Create new	再発行		app		0	
@@ -344,7 +352,7 @@ strings_store_card.xml	cd_unfavorite_store	Bỏ yêu thích quán	Remove store f
 strings_store_card.xml	cd_collect_store	Sưu tầm thẻ quán	Collect store card	お店カードを集める		app		0	
 strings_store_card.xml	cd_uncollect_store	Bỏ sưu tầm thẻ quán	Remove store card	お店カードを外す		app		0	
 strings_store_card.xml	cd_store_photo	Ảnh quán %1$s	Photo of %1$s	%1$sの写真		app		0	
-strings_store_card.xml	cd_store_qr_placeholder	Mã QR của quán, chưa có	Store QR code, not available yet	お店のQRコード（未発行）		app		0	
+strings_store_card.xml	cd_store_qr	Mã QR của quán				app		0	
 strings_store_card.xml	store_sold_out	Tạm hết	Sold out	品切れ		app		0	
 strings_stores.xml	#!	 Chuỗi Trang 8 Quán gần đây, Trang 9 Thẻ quán. Bản gốc tiếng Việt. 							
 strings_stores.xml	stores_title	Quán gần đây	Nearby stores	近くのお店		app		0	
@@ -381,6 +389,107 @@ strings_allergens.xml	allergen_gluten	Lúa mì (gluten)	Wheat (gluten)	小麦	24
 strings_allergens.xml	allergen_soy	Đậu nành	Soy	大豆	24	app,web,kiosk		0	
 strings_allergens.xml	allergen_sesame	Mè	Sesame	ごま	24	app,web,kiosk		0	
 strings_allergens.xml	allergen_fish_sauce	Nước mắm	Fish sauce	ヌクマム（魚醤）	24	app,web,kiosk		0	
+strings_suggest.xml	#!	 Gợi ý món: người dùng gợi ý món chưa có (gom trùng tên), admin thêm món trên web. Bản gốc tiếng Việt, EN/JA dịch lúc chạy. 							
+strings_suggest.xml	menu_suggest	Gợi ý món				app		0	
+strings_suggest.xml	suggest_title	Gợi ý món				app		0	
+strings_suggest.xml	suggest_intro	Chưa có món bạn muốn? Gợi ý để SAN thêm vào.				app		0	
+strings_suggest.xml	suggest_name	Tên món				app		0	
+strings_suggest.xml	suggest_description	Mô tả (không bắt buộc)				app		0	
+strings_suggest.xml	suggest_send	Gửi				app		0	
+strings_suggest.xml	suggest_sent	Đã gửi gợi ý “%1$s”.				app		0	
+strings_suggest.xml	suggest_already	Bạn đã gợi ý “%1$s” rồi.				app		0	
+strings_suggest.xml	suggest_name_required	Nhập tên món.				app		0	
+strings_suggest.xml	suggest_list_title	Mọi người đang gợi ý				app		0	
+strings_suggest.xml	suggest_count	%1$d người gợi ý				app		0	
+strings_suggest.xml	suggest_col_food	Món				app		0	
+strings_suggest.xml	suggest_col_people	Số người				app		0	
+strings_suggest.xml	suggest_me_too	Cũng muốn				app		0	
+strings_suggest.xml	suggest_mine	Đã gợi ý				app		0	
+strings_suggest.xml	suggest_empty	Chưa có gợi ý nào. Bạn gợi ý món đầu tiên nhé!				app		0	
+strings_suggest.xml	search_suggest	Gợi ý thêm món này				app		0	
+strings_suggest.xml	error_food_exists	Món này đã có trong SAN, thử tìm lại nhé.				app		0	
+strings_suggest.xml	error_suggest_name	Tên món phải có chữ hoặc số.				app		0	
+strings_seller.xml	#!	 Chủ quán (role seller): chọn vai trò khi đăng ký, Quán của tôi, thêm / sửa quán, menu, mã QR, nhận quán có sẵn. Bản gốc tiếng Việt, EN/JA dịch lúc chạy. 							
+strings_seller.xml	menu_my_store	Quán tôi				app		0	
+strings_seller.xml	role_title	Bạn là ai?				app		0	
+strings_seller.xml	role_intro	Chọn cách bạn dùng SAN. Chủ quán vẫn dùng được mọi tính năng của khách hàng.				app		0	
+strings_seller.xml	role_customer	Khách hàng				app		0	
+strings_seller.xml	role_customer_desc	Tìm món, xem quán gần, đánh giá và chia sẻ.				app		0	
+strings_seller.xml	role_seller	Chủ quán				app		0	
+strings_seller.xml	role_seller_desc	Đưa quán của bạn lên bản đồ, chọn món và quản lý menu.				app		0	
+strings_seller.xml	seller_become	Trở thành chủ quán				app		0	
+strings_seller.xml	seller_become_title	Trở thành chủ quán?				app		0	
+strings_seller.xml	seller_become_body	Bạn sẽ thêm được quán của mình lên bản đồ và quản lý menu. Mọi tính năng khách hàng vẫn giữ nguyên.				app		0	
+strings_seller.xml	seller_now	Bạn đã là chủ quán.				app		0	
+strings_seller.xml	mystore_title	Quán của tôi				app		0	
+strings_seller.xml	mystore_not_seller	Tài khoản của bạn đang là khách hàng. Trở thành chủ quán để thêm quán lên bản đồ.				app		0	
+strings_seller.xml	mystore_empty	Bạn chưa có quán. Thêm quán mới, quán hiện lên bản đồ ngay.				app		0	
+strings_seller.xml	mystore_create	Thêm quán mới				app		0	
+strings_seller.xml	mystore_claim_hint	Quán của bạn đã có trên bản đồ? Mở thẻ quán đó rồi bấm “Đây là quán của tôi” để gửi yêu cầu nhận quán.				app		0	
+strings_seller.xml	mystore_claim_pending	Đang chờ admin duyệt yêu cầu nhận quán “%1$s”.				app		0	
+strings_seller.xml	mystore_rating	★ %1$.1f · %2$d đánh giá				app		0	
+strings_seller.xml	mystore_hidden	Quán đang bị ẩn khỏi bản đồ vì điểm đánh giá dưới 3.5. Liên hệ admin để mở lại.				app		0	
+strings_seller.xml	mystore_edit	Sửa quán				app		0	
+strings_seller.xml	mystore_qr	Mã QR				app		0	
+strings_seller.xml	mystore_view_card	Xem thẻ quán				app		0	
+strings_seller.xml	mystore_menu	Menu				app		0	
+strings_seller.xml	mystore_menu_empty	Chưa có món nào. Bấm “Thêm món” để chọn món từ danh mục.				app		0	
+strings_seller.xml	mystore_add_dish	Thêm món				app		0	
+strings_seller.xml	mystore_available	Còn bán				app		0	
+strings_seller.xml	mystore_sold_out	Hết món				app		0	
+strings_seller.xml	mystore_remove	Xoá				app		0	
+strings_seller.xml	mystore_add	Thêm				app		0	
+strings_seller.xml	mystore_pick_other	Chọn món khác				app		0	
+strings_seller.xml	mystore_search_food	Tìm món				app		0	
+strings_seller.xml	mystore_food_missing	Không thấy món? Gợi ý món				app		0	
+strings_seller.xml	mystore_price	Giá (đồng)				app		0	
+strings_seller.xml	mystore_qr_title	Mã QR check-in				app		0	
+strings_seller.xml	mystore_qr_hint	In mã này dán tại quán. Khách quét để check-in.				app		0	
+strings_seller.xml	mystore_qr_save	Lưu ảnh				app		0	
+strings_seller.xml	mystore_qr_saved	Đã lưu vào Ảnh / SAN.				app		0	
+strings_seller.xml	mystore_leave	Bỏ quán				app		0	
+strings_seller.xml	mystore_leave_title	Bỏ quán?				app		0	
+strings_seller.xml	mystore_leave_delete	Quán do bạn tạo sẽ bị xoá hẳn cùng menu, ảnh và đánh giá.				app		0	
+strings_seller.xml	mystore_leave_release	Bạn sẽ không quản lý quán này nữa. Quán vẫn ở trên bản đồ.				app		0	
+strings_seller.xml	mystore_left	Đã bỏ quán.				app		0	
+strings_seller.xml	storeform_create_title	Thêm quán				app		0	
+strings_seller.xml	storeform_edit_title	Sửa quán				app		0	
+strings_seller.xml	storeform_name	Tên quán				app		0	
+strings_seller.xml	storeform_address	Địa chỉ				app		0	
+strings_seller.xml	storeform_phone	Số điện thoại (không bắt buộc)				app		0	
+strings_seller.xml	storeform_open	Mở cửa				app		0	
+strings_seller.xml	storeform_close	Đóng cửa				app		0	
+strings_seller.xml	storeform_hours_hint	Trái: giờ mở cửa, phải: giờ đóng cửa, dạng 06:00. Giờ đóng nhỏ hơn giờ mở = mở qua đêm.				app		0	
+strings_seller.xml	storeform_location	Vị trí quán				app		0	
+strings_seller.xml	storeform_location_hint	Kéo bản đồ cho ghim nằm đúng chỗ quán.				app		0	
+strings_seller.xml	storeform_location_no_map	Bản build này chưa có bản đồ: dùng vị trí của tôi khi đứng tại quán.				app		0	
+strings_seller.xml	storeform_my_location	Vị trí của tôi				app		0	
+strings_seller.xml	storeform_photos	Ảnh quán				app		0	
+strings_seller.xml	storeform_add_photo	Thêm ảnh				app		0	
+strings_seller.xml	storeform_create	Thêm quán				app		0	
+strings_seller.xml	storeform_created	Đã thêm quán, quán đã hiện trên bản đồ.				app		0	
+strings_seller.xml	storeform_saved	Đã lưu quán.				app		0	
+strings_seller.xml	storeform_name_required	Nhập tên quán.				app		0	
+strings_seller.xml	storeform_address_required	Nhập địa chỉ quán.				app		0	
+strings_seller.xml	storeform_time_invalid	Giờ mở / đóng cửa phải dạng 06:00.				app		0	
+strings_seller.xml	claim_button	Đây là quán của tôi				app		0	
+strings_seller.xml	claim_title	Nhận quán				app		0	
+strings_seller.xml	claim_intro	Bạn là chủ “%1$s”? Gửi số điện thoại và ảnh giấy tờ để admin xác minh.				app		0	
+strings_seller.xml	claim_phone	Số điện thoại liên hệ				app		0	
+strings_seller.xml	claim_note	Ghi chú cho admin (không bắt buộc)				app		0	
+strings_seller.xml	claim_photos	Ảnh xác minh				app		0	
+strings_seller.xml	claim_photos_hint	1–3 ảnh: biển hiệu, giấy phép kinh doanh…				app		0	
+strings_seller.xml	claim_photo_required	Thêm ít nhất 1 ảnh xác minh.				app		0	
+strings_seller.xml	claim_send	Gửi yêu cầu				app		0	
+strings_seller.xml	claim_sent	Đã gửi yêu cầu nhận quán, chờ admin duyệt.				app		0	
+strings_seller.xml	error_not_seller	Chỉ chủ quán làm được việc này. Trở thành chủ quán trong Sửa hồ sơ.				app		0	
+strings_seller.xml	error_already_owner	Bạn đã có quán rồi.				app		0	
+strings_seller.xml	error_claim_pending	Bạn đang có yêu cầu nhận quán chờ duyệt.				app		0	
+strings_seller.xml	error_store_owned	Quán này đã có chủ.				app		0	
+strings_seller.xml	error_no_store	Bạn chưa có quán.				app		0	
+strings_seller.xml	error_review_own_store	Chủ quán không đánh giá quán của mình.				app		0	
+strings_seller.xml	error_menu_exists	Món này (cỡ này) đã có trong menu.				app		0	
+strings_seller.xml	error_price	Nhập giá lớn hơn 0.				app		0	
 	kiosk_scan_button	QUÉT\nMÓN	SCAN	スキャン	12	kiosk	nút lớn màn Chờ | D1: VI theo chuoi.h (2 dòng, nút 100×130)	0	
 	kiosk_place_dish	Đặt món vào giữa khay	Place the dish on the tray	料理を中央に置いてください	32	kiosk	màn Đang quét	0	
 	kiosk_cancel	Hủy	Cancel	キャンセル	10	kiosk	nút màn Đang quét | D1: VI theo chuoi.h (Hủy)	0	

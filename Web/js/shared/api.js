@@ -39,6 +39,9 @@ const KNOWN_ERRORS = {
   'email or phone already in use': 'Email hoặc số điện thoại đã được sử dụng.',
   'duplicated key not allowed': 'Dữ liệu bị trùng (email hoặc số điện thoại đã được sử dụng).',
   'password must be at most 72 bytes': 'Mật khẩu quá dài (tối đa 72 byte).',
+  'invalid or expired otp': 'Mã xác thực sai hoặc đã hết hạn.',
+  'otp requested too recently': 'Vừa gửi mã rồi, đợi 1 phút rồi gửi lại.',
+  'too many requests': 'Thử quá nhiều lần, vui lòng đợi một lúc.',
   'user not found': 'Không tìm thấy tài khoản.',
   'food not found': 'Không tìm thấy món ăn.',
   'provide either food_name or food_id': 'Vui lòng nhập tên món ăn.',
@@ -64,6 +67,12 @@ const KNOWN_ERRORS = {
   'provide score, comment or image_urls': 'Nhập điểm, nội dung hoặc ảnh cần thay đổi.',
   'images must be uploaded via /uploads': 'Ảnh phải được tải lên từ máy, không dùng link ngoài.',
   'suggestion not found': 'Đề nghị này đã được duyệt hoặc từ chối.',
+  // chủ quán nhận quán có sẵn (Server/internal/store/claim.go)
+  'claim not found': 'Yêu cầu này đã được duyệt hoặc từ chối.',
+  'store already has an owner': 'Quán này đã có chủ. Từ chối yêu cầu này.',
+  'you already have a store': 'Người gửi đã có quán khác. Từ chối yêu cầu này.',
+  'food already exists': 'Món này đã có trong danh mục.',
+  'name must contain letters or digits': 'Tên món phải có chữ hoặc số.',
   'internal server error': 'Máy chủ gặp lỗi, vui lòng thử lại sau.',
   // N2 đa ngôn ngữ (HOP-DONG-DA-NGON-NGU mục 4.3)
   'unsupported language': 'Ngôn ngữ không hỗ trợ (chỉ có vi, en, ja).',

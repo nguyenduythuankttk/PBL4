@@ -122,8 +122,12 @@ class ProfileEditViewModel : ViewModel() {
     fun setName(v: String) = _state.update { it.copy(name = v, nameError = null) }
     fun setPhone(v: String) = _state.update { it.copy(phone = v, phoneError = null) }
 
-    /** Kiểm ở máy trước (như app cũ), chỉ gửi trường có đổi; không đổi gì thì báo đã lưu luôn. */
-    fun save() {
+    /**
+     * Kiểm ở máy trước (như app cũ), chỉ gửi trường có đổi; không đổi gì thì báo đã lưu luôn. Tên: PATCH /users/me.
+     * SĐT chỉ sửa được sau khi nhập đúng mã gửi tới email hiện tại (ô SĐT mở khoá): [phoneOtp] = mã đó, gửi kèm
+     * POST /users/me/phone. Đổi SĐT xong gọi [onPhoneSaved] (khoá lại ô, mã đã dùng).
+     */
+    fun save(phoneOtp: String?, onPhoneSaved: () -> Unit) {
         val m = me ?: return
         if (_state.value.saving) return
         val name = _state.value.name.trim()
@@ -140,18 +144,23 @@ class ProfileEditViewModel : ViewModel() {
             return
         }
         val newName = name.takeIf { it != m.username }
-        val newPhone = e164?.takeIf { it != m.phone }
+        val newPhone = e164?.takeIf { it != m.phone && phoneOtp != null }
         if (newName == null && newPhone == null) {
             _state.update { it.copy(messageRes = R.string.profile_saved) }
             return
         }
         _state.update { it.copy(saving = true, errorRes = null) }
+        val typedPhone = _state.value.phone // show() điền lại SĐT cũ của server: đổi SĐT lỗi thì giữ số vừa gõ để sửa
         viewModelScope.launch {
             try {
-                show(AppGraph.account.updateProfile(newName, newPhone))
+                if (newName != null) show(AppGraph.account.updateName(newName))
+                if (newPhone != null && phoneOtp != null) {
+                    show(AppGraph.account.changePhone(newPhone, phoneOtp))
+                    onPhoneSaved()
+                }
                 _state.update { it.copy(saving = false, messageRes = R.string.profile_saved) }
             } catch (e: Exception) {
-                _state.update { it.copy(saving = false, errorRes = ErrorMessages.of(e)) }
+                _state.update { it.copy(saving = false, phone = typedPhone, errorRes = ErrorMessages.of(e)) }
             }
         }
     }

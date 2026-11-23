@@ -61,7 +61,7 @@ func Migrate(ctx context.Context, db *gorm.DB, mdb *mongo.Database, cfg *config.
 	if err := db.AutoMigrate(
 		&favorite.FavoriteStore{}, &favorite.FavoriteFood{},
 		&history.SearchHistory{},
-		&store.Suggestion{},
+		&store.Suggestion{}, &store.Claim{}, &food.Suggestion{},
 		&device.Device{}, &device.DeviceMember{},
 		&scan.Scan{}, &scan.ScanResult{},
 		&checkin.Checkin{},

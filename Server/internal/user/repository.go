@@ -70,3 +70,23 @@ func (r *Repository) SetEmail(id uuid.UUID, email string, verifiedAt time.Time) 
 	}
 	return nil
 }
+
+// SetPhone / SetPassword: chỉ ghi 1 cột (như SetEmail), gọi sau khi chủ tài khoản đã nhập đúng OTP.
+func (r *Repository) SetPhone(id uuid.UUID, phone string) error {
+	return r.setColumn(id, "phone", phone)
+}
+
+func (r *Repository) SetPassword(id uuid.UUID, hash string) error {
+	return r.setColumn(id, "password_hash", hash)
+}
+
+func (r *Repository) setColumn(id uuid.UUID, col string, v any) error {
+	res := r.db.Model(&User{}).Where("user_id = ?", id).Update(col, v)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

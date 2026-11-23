@@ -31,7 +31,9 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrDuplicatedKey): // tài khoản khác lấy mất ngay sau bước kiểm tra
 		c.JSON(http.StatusConflict, gin.H{"error": "email or phone already in use"})
-	case errors.Is(err, ErrEmailNeedsOTP):
+	case errors.Is(err, ErrRoleChange):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrEmailNeedsOTP), errors.Is(err, ErrPhoneNeedsOTP):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		log.Printf("user: %v", err)
@@ -103,6 +105,21 @@ func (h *Handler) UpdateAvatar(c *gin.Context) {
 	p, err := h.svc.UpdateMe(id, UpdateRequest{AvatarURL: &urls[0]})
 	if err != nil {
 		h.images.Discard(c, urls)
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// BecomeSeller: POST /users/me/seller, trả hồ sơ mới (role "seller")
+func (h *Handler) BecomeSeller(c *gin.Context) {
+	id, ok := middleware.UserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	p, err := h.svc.BecomeSeller(id)
+	if err != nil {
 		respondError(c, err)
 		return
 	}

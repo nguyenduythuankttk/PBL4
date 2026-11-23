@@ -13,18 +13,28 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
 )
 
-// Đổi email của tài khoản đang đăng nhập, 2 bước như đăng ký:
+// Đổi email của tài khoản đang đăng nhập:
 //
-//	POST /users/me/email/otp {"email"}         gửi mã 6 số tới email MỚI           -> 204
-//	POST /users/me/email     {"email","otp"}   đúng mã thì đổi email               -> 200 hồ sơ mới
+//	POST /users/me/otp + /users/me/otp/verify {"otp"}      mã tới email HIỆN TẠI (password.go), app kiểm rồi mới cho nhập email mới
+//	POST /users/me/email/otp {"email","current_otp"}       gửi mã 6 số tới email MỚI                          -> 204
+//	POST /users/me/email     {"email","otp","current_otp"} đúng cả 2 mã thì đổi email, dùng hết cả 2 mã      -> 200 hồ sơ mới
+//
+// current_otp: người cầm được access token (máy bị mượn, token lộ) vẫn không đổi được email nếu không đọc được
+// hộp thư hiện tại. Mã email mới thì chứng minh email mới là của mình (gõ nhầm email không khoá mất tài khoản).
 //
 // PATCH /users/me không đổi được email nữa: trước đây đổi thẳng không cần chứng minh, nên ai cũng gán được
 // cho mình email của người khác rồi chờ người đó đăng nhập Google/Facebook (bị gắn vào tài khoản của kẻ đó).
 // Gửi email đang dùng cũng được: nhập đúng mã thì tài khoản được đánh dấu đã xác thực email.
 
+type SendEmailChangeOTPRequest struct {
+	Email      string `json:"email" binding:"required,email,max=255"`
+	CurrentOTP string `json:"current_otp" binding:"required,len=6,numeric"` // mã gửi qua POST /users/me/otp
+}
+
 type ChangeEmailRequest struct {
-	Email string `json:"email" binding:"required,email,max=255"`
-	OTP   string `json:"otp" binding:"required,len=6,numeric"` // mã gửi qua POST /users/me/email/otp
+	Email      string `json:"email" binding:"required,email,max=255"`
+	OTP        string `json:"otp" binding:"required,len=6,numeric"`         // mã gửi qua POST /users/me/email/otp
+	CurrentOTP string `json:"current_otp" binding:"required,len=6,numeric"` // mã gửi qua POST /users/me/otp
 }
 
 // Mã gắn với cả tài khoản lẫn email: mã xin để đăng ký, hoặc mã của tài khoản khác, không dùng được ở đây.
@@ -32,7 +42,10 @@ func emailChangeKey(userID uuid.UUID, email string) string {
 	return "change:" + userID.String() + ":" + strings.ToLower(email)
 }
 
-func (s *Service) SendEmailChangeOTP(userID uuid.UUID, email string) error {
+func (s *Service) SendEmailChangeOTP(userID uuid.UUID, email, currentOTP string) error {
+	if !s.otps.peek(accountKey(userID), currentOTP, time.Now()) {
+		return ErrInvalidOTP
+	}
 	taken, err := s.users.EmailTaken(email, userID)
 	if err != nil {
 		return err
@@ -57,13 +70,15 @@ func (s *Service) ChangeEmail(userID uuid.UUID, req *ChangeEmailRequest) (*user.
 		return nil, ErrEmailTaken
 	}
 	now := time.Now()
-	if !s.otps.check(emailChangeKey(userID, req.Email), req.OTP, now) {
+	// mã email hiện tại chỉ kiểm (chưa dùng) để mã email mới gõ sai không đốt mất nó; đổi xong mới huỷ
+	if !s.otps.peek(accountKey(userID), req.CurrentOTP, now) || !s.otps.check(emailChangeKey(userID, req.Email), req.OTP, now) {
 		return nil, ErrInvalidOTP
 	}
 	// tài khoản khác lấy mất email ngay sau bước kiểm tra: unique index chặn, respondError trả 409
 	if err := s.users.SetEmail(userID, req.Email, now); err != nil {
 		return nil, err
 	}
+	s.otps.drop(accountKey(userID))
 	u, err := s.users.FindByID(userID)
 	if err != nil {
 		return nil, err
@@ -78,12 +93,12 @@ func (h *Handler) SendEmailChangeOTP(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	var req SendOTPRequest
+	var req SendEmailChangeOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.BindError(c, err)
 		return
 	}
-	if err := h.svc.SendEmailChangeOTP(userID, req.Email); err != nil {
+	if err := h.svc.SendEmailChangeOTP(userID, req.Email, req.CurrentOTP); err != nil {
 		respondError(c, err)
 		return
 	}

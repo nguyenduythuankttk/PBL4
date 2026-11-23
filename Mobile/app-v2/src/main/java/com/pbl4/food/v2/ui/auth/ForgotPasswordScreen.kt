@@ -19,6 +19,7 @@ import com.pbl4.food.v2.ui.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.pbl4.food.v2.R
@@ -34,7 +35,7 @@ import com.pbl4.food.v2.ui.theme.BumpTheme
 /**
  * Quên mật khẩu (mockup bump-man-thieu-3.png màn trái): header ← "Quên mật khẩu"; ổ khóa vàng nghệ 0,34W; câu
  * "Nhập email để nhận mã"; ô Email (phong bì); nút "Gửi mã"; link "Quay lại đăng nhập".
- * Server CHƯA có API quên mật khẩu (Cần backend) -> [onSend] ở app thật báo "chưa có".
+ * Gửi mã: POST /auth/password/otp -> Trang 19 -> [ResetPasswordScreen] (ForgotPasswordViewModel, MoreRoutes.SignedOutRoot).
  * Khối nội dung dồn lên trên như mockup (đáy link ≈ 0,68H), không trải tới đáy như Trang 14.
  */
 @Composable
@@ -62,12 +63,67 @@ fun ForgotPasswordScreen(busy: Boolean, errorRes: Int?, onBack: () -> Unit, onSe
                 keyboardActions = KeyboardActions(onSend = { onSend(email) }), seed = 171,
             )
             ErrorLine(errorRes)
-            BumpButton(stringResource(R.string.settings_send_code), { if (!busy) onSend(email) }, Modifier.fillMaxWidth())
+            BumpButton(stringResource(R.string.settings_send_code), { if (!busy) onSend(email) }, Modifier.fillMaxWidth(), loading = busy)
             BumpTextLink(stringResource(R.string.forgot_back_login), onBack)
         }
         Spacer(Modifier.height(androidx.compose.ui.unit.Dp(1f))) // AuthScaffold xếp SpaceBetween: khối trên dồn lên đầu
     }
 }
+
+/**
+ * Đặt mật khẩu mới (sau Trang 19 của luồng quên mật khẩu): cùng bố cục màn Quên mật khẩu — ổ khóa vàng nghệ 0,34W,
+ * câu "Nhập mật khẩu mới cho tài khoản" + email che bớt, 2 ô mật khẩu (như hộp Đổi mật khẩu ở Cài đặt), nút "Đổi mật khẩu".
+ */
+@Composable
+fun ResetPasswordScreen(
+    email: String,
+    busy: Boolean,
+    errorRes: Int?,
+    onBack: () -> Unit,
+    onSave: (password: String, repeat: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = BumpTheme.colors
+    var password by rememberSaveable { mutableStateOf("") }
+    var repeat by rememberSaveable { mutableStateOf("") }
+    AuthScaffold(R.string.reset_title, onBack, modifier) { w ->
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(w * 0.05f),
+        ) {
+            Spacer(Modifier.height(w * 0.04f))
+            ColorIcon(BumpIcons.Lock, w * 0.3f, fill = c.turmeric)
+            Text(
+                stringResource(R.string.reset_body),
+                style = scaled(BumpScale.row(), FontWeight.SemiBold),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+            )
+            Text(maskEmail(email), style = scaled(BumpScale.row(), FontWeight.Bold), color = c.ink) // riêng dòng: không đưa vào dịch máy
+            BumpTextField(
+                password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.settings_password_new),
+                icon = BumpIcons.Lock, iconFill = c.turmeric,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                visualTransformation = PasswordVisualTransformation(), seed = 172,
+            )
+            BumpTextField(
+                repeat, { repeat = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.settings_password_repeat),
+                icon = BumpIcons.Lock, iconFill = c.turmeric,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onSave(password, repeat) }),
+                visualTransformation = PasswordVisualTransformation(), seed = 173,
+            )
+            ErrorLine(errorRes)
+            BumpButton(stringResource(R.string.settings_change_password), { if (!busy) onSave(password, repeat) }, Modifier.fillMaxWidth(), loading = busy)
+        }
+        Spacer(Modifier.height(androidx.compose.ui.unit.Dp(1f)))
+    }
+}
+
+@Preview(name = "Đặt mật khẩu mới 360×800", widthDp = 360, heightDp = 800)
+@Composable
+private fun ResetPreview() = BumpTheme { ResetPasswordScreen("minhanh@gmail.com", false, R.string.settings_password_mismatch, {}, { _, _ -> }) }
 
 @Preview(name = "Quên mật khẩu 360×800", widthDp = 360, heightDp = 800)
 @Composable

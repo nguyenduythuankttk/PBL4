@@ -83,7 +83,7 @@ import com.pbl4.food.v2.ui.unknown.UnknownScreen
  * Trang 11–19 (dữ liệu giả): welcome | login | register | otp | settings | search | qr | profile (bấm tab đổi) | community
  * (bấm bài -> post). Thanh dưới: nhà -> home, la bàn -> regions, chat -> community, người -> profile.
  * 15 màn thêm theo bump-man-thieu-1..5: notifications | menu | compose | profile-footprints | profile-saved | profile-reposts |
- * search-none | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
+ * search-none | suggest | forgot | login-error | error | loading | dlg-language | dlg-email | dlg-password | dlg-rotate | dlg-key |
  * dlg-logout | community-empty. A4: community (bài Minh Anh có ⋯) | post-mine.
  * Phần 2 (HOP-DONG-API mục 6, dữ liệu giả): phone-scan (camera thật + phiên giả chốt món) | phone-scan-fail (phiên giả
  * hết giờ -> Trang 7) | phone-mid (trạng thái giữa phiên, không bật camera) | phone-ask | phone-ask-many | checkin-moment |
@@ -242,7 +242,7 @@ class DebugScreensActivity : ComponentActivity() {
                         )
                     }
                     "welcome" -> WelcomeScreen(languageSelection(), onChoose = { AppLanguage.set(this@DebugScreensActivity, it); screen = "login" })
-                    "login" -> LoginScreen(LoginUiState(), "http://192.168.1.19:8080", { _, _ -> }, onBack = { screen = "welcome" }, onRegister = { screen = "register" })
+                    "login" -> LoginScreen(LoginUiState(), "http://192.168.1.19:8080", { _, _ -> }, onBack = { screen = "welcome" }, onRegister = { screen = "register" }, onForgot = { screen = "forgot" })
                     "register" -> {
                         BackHandler { screen = "login" }
                         RegisterScreen(false, null, onBack = { screen = "login" }, onRegister = { _, _, _ -> screen = "otp" }, onGoogle = {}, onLogin = { screen = "login" })
@@ -271,6 +271,7 @@ class DebugScreensActivity : ComponentActivity() {
                     }
                     // ---------- 15 màn thêm (bump-man-thieu-1..5) ----------
                     "notifications" -> NotificationsScreen(PreviewNotifications, onMenu = { screen = "menu" }, onOpen = {}, onSelectTab = debugTab)
+                    "suggest" -> com.pbl4.food.v2.ui.suggest.FoodSuggestPreviewScreen()
                     "menu" -> {
                         HomeScreen(PreviewHome, onMenu = {}, onNotifications = {}, onSearch = {}, onPin = {}, onCart = {}, onStore = {}, onSelectTab = debugTab, hasNewNotification = true)
                         MenuDrawer(open = true, selected = MenuItem.Map, onPick = { screen = "home" }, onDismiss = { screen = "home" })
@@ -284,7 +285,8 @@ class DebugScreensActivity : ComponentActivity() {
                     "search-none" -> SearchScreen(SearchUiState("phở cuốn chiên", searched = true), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
                     // 4d: ô tìm trống + chip "Gần đây"
                     "search-recent" -> SearchScreen(SearchUiState("", recent = listOf("bún bò", "phở", "mì quảng", "bánh xèo", "cao lầu")), onBack = { screen = "home" }, onQuery = {}, onToggleFoods = {}, onToggleStores = {}, onFood = {}, onStore = {}, onScanQr = {}, onSelectTab = debugTab)
-                    "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = {})
+                    "forgot" -> ForgotPasswordScreen(false, null, onBack = { screen = "login" }, onSend = { screen = "reset" })
+                    "reset" -> com.pbl4.food.v2.ui.auth.ResetPasswordScreen("minhanh@gmail.com", false, null, onBack = { screen = "forgot" }, onSave = { _, _ -> screen = "login" })
                     "login-error" -> LoginScreen(
                         LoginUiState(busy = true, errorRes = com.pbl4.food.v2.R.string.error_invalid_login), "", { _, _ -> },
                         onBack = { screen = "welcome" }, onRegister = { screen = "register" }, initialEmail = "minhanh@gmail.com", initialPassword = "minhanh123",
@@ -297,7 +299,7 @@ class DebugScreensActivity : ComponentActivity() {
                         when (screen) {
                             "dlg-language" -> LanguageDialog(languageSelection(), onPick = { AppLanguage.set(this@DebugScreensActivity, it); close() }, onDismiss = close)
                             "dlg-email" -> NewEmailDialog(false, null, onSend = { close() }, onDismiss = close)
-                            "dlg-password" -> ChangePasswordDialog(null, onSave = { _, _ -> close() }, onDismiss = close)
+                            "dlg-password" -> ChangePasswordDialog(false, null, onSave = { _, _ -> close() }, onDismiss = close)
                             "dlg-rotate" -> RotateKeyDialog(onConfirm = { screen = "dlg-key" }, onDismiss = close)
                             "dlg-key" -> NewKeyDialog("k3J9xP-7QmT2-a8Lw0-Zr4Vb", onCopy = {}, onDismiss = close)
                             else -> LogoutDialog(onLogout = close, onDismiss = close)

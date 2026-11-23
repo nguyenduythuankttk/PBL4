@@ -1,7 +1,7 @@
 import { Mail, Phone, ShieldCheck } from 'lucide'
 import { api, errorMessage, imageFilesError, imageForm } from '../shared/api.js'
 import { initAdmin, showUser } from '../shared/layout.js'
-import { E164_RE, EMAIL_RE, alertBox, avatar, badge, formValues, h, icon, render, setBusy, showError, showFieldErrors, toast, trackDirty } from '../shared/ui.js'
+import { E164_RE, EMAIL_RE, alertBox, avatar, badge, btn, formValues, h, icon, openModal, render, setBusy, showError, showFieldErrors, toast, trackDirty } from '../shared/ui.js'
 
 const { me } = initAdmin('profile')
 const content = document.getElementById('content')
@@ -69,6 +69,40 @@ function wireForm(profile) {
     form.elements.phone.value = p.phone ?? ''
   }
   fill(profile)
+  // Email, SĐT: phải nhập mã gửi tới email HIỆN TẠI trước rồi mới mở ô (server cũng đòi mã này). 1 mã mở được cả 2 ô.
+  let currentOtp = null
+  const verifyCurrent = async () => {
+    await api('/users/me/otp', { method: 'POST' })
+    await askOtp(original.email, async (otp) => {
+      await api('/users/me/otp/verify', { method: 'POST', body: { otp } })
+      currentOtp = otp
+    })
+  }
+  const locks = [['email', 'email-unlock'], ['phone', 'phone-unlock']].map(([name, id]) => {
+    const input = form.elements[name]
+    const button = document.getElementById(id)
+    button.addEventListener('click', async () => {
+      setBusy(button, true)
+      try {
+        if (!currentOtp) await verifyCurrent()
+        input.readOnly = false
+        button.hidden = true
+        input.focus()
+        input.select()
+      } catch (err) {
+        toast(errorMessage(err), 'danger')
+      }
+      setBusy(button, false)
+    })
+    return () => {
+      input.readOnly = true
+      button.hidden = false
+    }
+  })
+  const lockAll = () => {
+    currentOtp = null
+    locks.forEach((lock) => lock())
+  }
   const dirty = trackDirty(form, save)
   const syncReset = () => (reset.disabled = save.disabled)
   form.addEventListener('input', syncReset)
@@ -90,17 +124,28 @@ function wireForm(profile) {
       phone: v.phone && !E164_RE.test(v.phone) ? 'Dùng định dạng quốc tế, ví dụ +84901234567' : null,
     })
     if (!ok) return
-    // chỉ gửi trường đã đổi; không gửi chuỗi rỗng: backend sẽ lưu "" vào cột phone (unique) và dễ báo trùng
-    const input = {}
-    if (v.username !== original.username) input.username = v.username
-    if (v.email !== original.email) input.email = v.email
-    if (v.phone && v.phone !== (original.phone ?? '')) input.phone = v.phone
-    if (!Object.keys(input).length) return toast('Không có thay đổi nào để lưu', 'info')
+    // chỉ gửi trường đã đổi; không gửi chuỗi rỗng: backend sẽ lưu "" vào cột phone (unique) và dễ báo trùng.
+    // Tên: PATCH /users/me. SĐT, email: đã nhập mã email hiện tại lúc mở ô (currentOtp); email thêm mã gửi tới email mới.
+    const newName = v.username !== original.username
+    const newPhone = v.phone && v.phone !== (original.phone ?? '')
+    const newEmail = v.email.toLowerCase() !== original.email.toLowerCase()
+    if (!newName && !newPhone && !newEmail) return toast('Không có thay đổi nào để lưu', 'info')
 
     render('#form-error', '')
     setBusy(save, true)
     try {
-      original = await api('/users/me', { method: 'PATCH', body: input })
+      if (newName) original = await api('/users/me', { method: 'PATCH', body: { username: v.username } })
+      if (newPhone) {
+        original = await api('/users/me/phone', { method: 'POST', body: { phone: v.phone, otp: currentOtp } })
+        currentOtp = null // server đã dùng mã
+      }
+      if (newEmail) {
+        if (!currentOtp) await verifyCurrent() // vừa dùng mã cho SĐT: xin mã mới
+        const current_otp = currentOtp
+        await api('/users/me/email/otp', { method: 'POST', body: { email: v.email, current_otp } })
+        original = await askOtp(v.email, (otp) => api('/users/me/email', { method: 'POST', body: { email: v.email, otp, current_otp } }))
+      }
+      if (newPhone || newEmail) lockAll()
       drawCard(original)
       fill(original)
       setBusy(save, false)
@@ -112,6 +157,42 @@ function wireForm(profile) {
       dirty.update()
     }
     syncReset()
+  })
+}
+
+/** Hộp nhập mã 6 số gửi tới [email]; submit(otp) lỗi (sai mã) thì hiện trong hộp. Đóng hộp = huỷ (reject). */
+function askOtp(email, submit) {
+  return new Promise((resolve, reject) => {
+    let done = false
+    const m = openModal({
+      title: 'Nhập mã xác thực',
+      description: `Mã 6 số vừa được gửi tới ${email}, có hiệu lực 10 phút.`,
+      size: 'sm',
+      body: h`<form id="otp-form" class="space-y-3 pb-2">
+        <input name="otp" class="input text-center text-lg tracking-[0.5em]" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" required aria-label="Mã xác thực">
+        <div data-error></div></form>`,
+      footer: h`<button type="button" class="${btn()}" data-close>Huỷ</button>
+        <button type="submit" form="otp-form" class="${btn('primary')}" data-confirm>Xác nhận</button>`,
+      onClose: () => done || reject(new Error('Đã huỷ, thay đổi chưa được lưu.')),
+    })
+    const ok = m.dialog.querySelector('[data-confirm]')
+    m.dialog.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      m.lock(true)
+      setBusy(ok, true)
+      render(m.dialog.querySelector('[data-error]'), '')
+      try {
+        const res = await submit(e.target.elements.otp.value)
+        done = true
+        m.close()
+        resolve(res)
+      } catch (err) {
+        render(m.dialog.querySelector('[data-error]'), alertBox(errorMessage(err), 'danger'))
+        m.lock(false)
+        setBusy(ok, false)
+      }
+    })
+    m.dialog.querySelector('input').focus()
   })
 }
 

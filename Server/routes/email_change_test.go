@@ -20,8 +20,8 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/testdb"
 )
 
-// Đổi email phải nhập OTP gửi tới email MỚI: POST /users/me/email/otp rồi POST /users/me/email.
-// Mã gắn với đúng tài khoản + đúng email, dùng 1 lần; mã xin để đăng ký không dùng được ở đây.
+// Đổi email: mã tới email HIỆN TẠI (POST /users/me/otp + /otp/verify) rồi mã tới email MỚI (POST /users/me/email/otp,
+// POST /users/me/email kèm cả 2 mã). Mã gắn với đúng tài khoản + đúng email, dùng 1 lần; mã đăng ký không dùng được ở đây.
 func TestChangeEmailRequiresOTPSentToNewEmail(t *testing.T) {
 	db := testdb.Open(t)
 	if err := db.AutoMigrate(&user.User{}, &auth.RefreshToken{}, &auth.OAuthAccount{}); err != nil {
@@ -93,39 +93,61 @@ func TestChangeEmailRequiresOTPSentToNewEmail(t *testing.T) {
 		return got.Email, got.EmailVerifiedAt != nil
 	}
 
+	// bước 1: mã tới email HIỆN TẠI, app kiểm trước (chưa dùng mã) rồi mới cho nhập email mới
+	current := func(u *user.User) string {
+		t.Helper()
+		email, _ := emailOf(u)
+		expect(u, "POST", "/users/me/otp", ``, 204, "")
+		code := otpFor(email)
+		expect(u, "POST", "/users/me/otp/verify", `{"otp":"`+wrongOTP(code)+`"}`, 400, "invalid or expired otp")
+		expect(u, "POST", "/users/me/otp/verify", `{"otp":"`+code+`"}`, 204, "")
+		return code
+	}
+	body := func(email, cur string, otp ...string) string {
+		if len(otp) > 0 {
+			return `{"email":"` + email + `","current_otp":"` + cur + `","otp":"` + otp[0] + `"}`
+		}
+		return `{"email":"` + email + `","current_otp":"` + cur + `"}`
+	}
+
 	// phải đăng nhập
-	expect(nil, "POST", "/users/me/email/otp", `{"email":"new@x.vn"}`, 401, "")
-	expect(nil, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"123456"}`, 401, "")
+	expect(nil, "POST", "/users/me/otp/verify", `{"otp":"123456"}`, 401, "")
+	expect(nil, "POST", "/users/me/email/otp", body("new@x.vn", "123456"), 401, "")
+	expect(nil, "POST", "/users/me/email", body("new@x.vn", "123456", "123456"), 401, "")
+	// thiếu / sai mã email hiện tại: không gửi được mã tới email mới
+	expect(me, "POST", "/users/me/email/otp", `{"email":"new@x.vn"}`, 400, "")
+	expect(me, "POST", "/users/me/email/otp", body("new@x.vn", "123456"), 400, "invalid or expired otp")
+
+	cur := current(me)
+	expect(other, "POST", "/users/me/otp/verify", `{"otp":"`+cur+`"}`, 400, "invalid or expired otp") // mã của người khác
 	// email đã thuộc tài khoản khác, email sai định dạng
-	expect(me, "POST", "/users/me/email/otp", `{"email":"other@x.vn"}`, 409, "email already in use")
-	expect(me, "POST", "/users/me/email/otp", `{"email":"khong-phai-email"}`, 400, "")
-	// chưa xin mã mà đã đổi
-	expect(me, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"123456"}`, 400, "invalid or expired otp")
+	expect(me, "POST", "/users/me/email/otp", body("other@x.vn", cur), 409, "email already in use")
+	expect(me, "POST", "/users/me/email/otp", body("khong-phai-email", cur), 400, "")
+	// chưa xin mã email mới mà đã đổi
+	expect(me, "POST", "/users/me/email", body("new@x.vn", cur, "123456"), 400, "invalid or expired otp")
 
 	// xin mã: gửi tới email mới, xin lại ngay thì 429
-	expect(me, "POST", "/users/me/email/otp", `{"email":"new@x.vn"}`, 204, "")
+	expect(me, "POST", "/users/me/email/otp", body("new@x.vn", cur), 204, "")
 	code := otpFor("new@x.vn")
-	expect(me, "POST", "/users/me/email/otp", `{"email":"new@x.vn"}`, 429, "otp requested too recently")
+	expect(me, "POST", "/users/me/email/otp", body("new@x.vn", cur), 429, "otp requested too recently")
 
 	// mã sai
-	wrong := "000000"
-	if wrong == code {
-		wrong = "000001"
-	}
-	expect(me, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"`+wrong+`"}`, 400, "invalid or expired otp")
+	expect(me, "POST", "/users/me/email", body("new@x.vn", cur, wrongOTP(code)), 400, "invalid or expired otp")
+	// đúng mã email mới nhưng sai mã email hiện tại: không đổi, mã email mới vẫn còn
+	expect(me, "POST", "/users/me/email", body("new@x.vn", wrongOTP(cur), code), 400, "invalid or expired otp")
 	// tài khoản khác không dùng được mã của mình
-	expect(other, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"`+code+`"}`, 400, "invalid or expired otp")
+	expect(other, "POST", "/users/me/email", body("new@x.vn", cur, code), 400, "invalid or expired otp")
 	// mã của email khác không dùng được cho email này
-	expect(me, "POST", "/users/me/email", `{"email":"new2@x.vn","otp":"`+code+`"}`, 400, "invalid or expired otp")
+	expect(me, "POST", "/users/me/email", body("new2@x.vn", cur, code), 400, "invalid or expired otp")
 	// mã xin để ĐĂNG KÝ email new2@x.vn không dùng được để đổi email sang new2@x.vn
 	expect(nil, "POST", "/auth/register/otp", `{"email":"new2@x.vn"}`, 204, "")
-	expect(me, "POST", "/users/me/email", `{"email":"new2@x.vn","otp":"`+otpFor("new2@x.vn")+`"}`, 400, "invalid or expired otp")
+	expect(me, "POST", "/users/me/email", body("new2@x.vn", cur, otpFor("new2@x.vn")), 400, "invalid or expired otp")
 	if email, verified := emailOf(me); email != "me@x.vn" || verified {
 		t.Fatalf("truoc khi nhap dung ma: email=%q verified=%v, want me@x.vn false", email, verified)
 	}
 
-	// đúng mã: đổi email, đánh dấu đã xác thực, trả hồ sơ mới
-	out := expect(me, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"`+code+`"}`, 200, "")
+	// đúng cả 2 mã: đổi email, đánh dấu đã xác thực, trả hồ sơ mới
+	out := expect(me, "POST", "/users/me/email", body("new@x.vn", cur, code), 200, "")
 	if out["email"] != "new@x.vn" || out["email_verified"] != true || out["username"] != "me" {
 		t.Fatalf("ho so sau khi doi: %v", out)
 	}
@@ -135,18 +157,20 @@ func TestChangeEmailRequiresOTPSentToNewEmail(t *testing.T) {
 	if _, out := call(me, "GET", "/users/me", ""); out["email"] != "new@x.vn" || out["email_verified"] != true {
 		t.Fatalf("GET /users/me: %v", out)
 	}
-	// mỗi mã dùng 1 lần
-	expect(me, "POST", "/users/me/email", `{"email":"new@x.vn","otp":"`+code+`"}`, 400, "invalid or expired otp")
+	// cả 2 mã đều dùng 1 lần
+	expect(me, "POST", "/users/me/email", body("new@x.vn", cur, code), 400, "invalid or expired otp")
+	expect(me, "POST", "/users/me/otp/verify", `{"otp":"`+cur+`"}`, 400, "invalid or expired otp")
 	// email cũ được nhả ra, email mới đã có chủ
-	expect(other, "POST", "/users/me/email/otp", `{"email":"new@x.vn"}`, 409, "email already in use")
-	expect(other, "POST", "/users/me/email/otp", `{"email":"me@x.vn"}`, 204, "")
+	otherCur := current(other)
+	expect(other, "POST", "/users/me/email/otp", body("new@x.vn", otherCur), 409, "email already in use")
+	expect(other, "POST", "/users/me/email/otp", body("me@x.vn", otherCur), 204, "")
 
 	// tài khoản cũ chưa xác thực: xin mã cho chính email đang dùng, nhập đúng thì thành đã xác thực
 	if _, verified := emailOf(other); verified {
 		t.Fatal("other phai chua xac thuc")
 	}
-	expect(other, "POST", "/users/me/email/otp", `{"email":"other@x.vn"}`, 204, "")
-	expect(other, "POST", "/users/me/email", `{"email":"other@x.vn","otp":"`+otpFor("other@x.vn")+`"}`, 200, "")
+	expect(other, "POST", "/users/me/email/otp", body("other@x.vn", otherCur), 204, "")
+	expect(other, "POST", "/users/me/email", body("other@x.vn", otherCur, otpFor("other@x.vn")), 200, "")
 	if email, verified := emailOf(other); email != "other@x.vn" || !verified {
 		t.Fatalf("xac thuc lai email dang dung: email=%q verified=%v", email, verified)
 	}

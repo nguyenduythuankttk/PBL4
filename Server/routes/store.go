@@ -1,6 +1,10 @@
 package routes
 
 import (
+	"log"
+	"net/http"
+	"strconv"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -25,13 +29,38 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 
 	stores := admin.Group("/stores")
 	{
+		stores.GET("", h.AdminListStores) // có cả quán bị ẩn và người chủ
 		stores.POST("", h.CreateStore)
+		stores.POST("/hide-low-rated", h.HideLowRatedNow)
+		stores.POST("/:id/unhide", h.Unhide)
 		stores.PATCH("/:id", h.UpdateStore)
 		stores.DELETE("/:id", deleteReviews(reviews), h.DeleteStore)
 		stores.POST("/:id/images", h.AddImages)
 		stores.DELETE("/:id/images/:image_id", h.DeleteImage)
 		stores.GET("/:id/qr-token", h.QRToken)
 		stores.POST("/:id/qr-token", h.QRToken)
+	}
+
+	// chủ quán (role seller): 1 quán, tự tạo hoặc nhận quán có sẵn. Sửa quán, ảnh, QR dùng lại handler admin
+	// với :id = quán của mình (ownStore); menu ở routes/menu.go.
+	me := api.Group("/users/me/store", middleware.RequireAuth(cfg), requireActiveUser(db))
+	{
+		me.GET("", h.MyStore)
+		me.POST("", h.CreateMyStore)
+		own := me.Group("", ownStore(db))
+		own.PATCH("", h.UpdateStore)
+		own.DELETE("", deleteReviews(reviews), h.LeaveStore) // 204 = xoá quán thì xoá cả đánh giá
+		own.POST("/images", h.AddImages)
+		own.DELETE("/images/:image_id", h.DeleteImage)
+		own.GET("/qr-token", h.QRToken)
+		own.POST("/qr-token", h.QRToken)
+	}
+	api.POST("/stores/:id/claim", middleware.RequireAuth(cfg), requireActiveUser(db), h.ClaimStore)
+	claims := admin.Group("/store-claims")
+	{
+		claims.GET("", h.ListClaims)
+		claims.POST("/:id/approve", h.ApproveClaim)
+		claims.DELETE("/:id", h.RejectClaim)
 	}
 
 	// đề nghị quán: user gửi, admin duyệt thành quán thật hoặc từ chối
@@ -41,5 +70,60 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 		suggestions.GET("", h.ListSuggestions)
 		suggestions.POST("/:id/approve", h.ApproveSuggestion)
 		suggestions.DELETE("/:id", h.RejectSuggestion)
+	}
+}
+
+// ownStore gắn :id = quán của người gọi, để chủ quán dùng lại handler admin (sửa quán, ảnh, menu, QR)
+// mà không sửa được quán người khác. Chưa có quán thì 404.
+func ownStore(db *gorm.DB) gin.HandlerFunc {
+	repo := store.NewRepository(db)
+	return func(c *gin.Context) {
+		userID, _ := middleware.UserID(c)
+		id, err := repo.OwnedStoreID(userID)
+		if err != nil {
+			log.Printf("own store: %v", err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+			return
+		}
+		if id == 0 {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": store.ErrNoStore.Error()})
+			return
+		}
+		c.Params = append(c.Params, gin.Param{Key: "id", Value: strconv.FormatUint(uint64(id), 10)})
+		c.Next()
+	}
+}
+
+// releaseStore đặt trước handler xoá tài khoản: xoá xong (204) thì quán của người đó thành quán không chủ
+// và yêu cầu nhận quán đang chờ bị huỷ (store.ReleaseOwner).
+func releaseStore(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if c.Writer.Status() != http.StatusNoContent {
+			return
+		}
+		id, _ := middleware.UserID(c)
+		if err := store.ReleaseOwner(db, id); err != nil {
+			log.Printf("xoa tai khoan %s: go chu quan: %v", id, err)
+		}
+	}
+}
+
+// notStoreOwner: chủ quán không đánh giá (hay sửa đánh giá) quán của mình. Quán dưới 3.5 điểm bị ẩn
+// nên không cho tự nâng điểm.
+func notStoreOwner(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, _ := middleware.UserID(c)
+		var n int64
+		if err := db.Model(&store.Store{}).Where("store_id = ? AND owner_id = ?", c.Param("id"), userID).Count(&n).Error; err != nil {
+			log.Printf("review: kiem tra chu quan: %v", err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+			return
+		}
+		if n > 0 {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "owners cannot review their own store"})
+			return
+		}
+		c.Next()
 	}
 }

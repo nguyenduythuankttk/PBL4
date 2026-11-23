@@ -13,6 +13,10 @@ var (
 	ErrPhoneTaken = errors.New("phone already in use")
 	// PATCH /users/me gửi email khác email hiện tại
 	ErrEmailNeedsOTP = errors.New("email change requires verification")
+	// PATCH /users/me gửi SĐT khác SĐT hiện tại: phải qua POST /users/me/otp + /users/me/phone
+	ErrPhoneNeedsOTP = errors.New("phone change requires verification")
+	// admin không làm chủ quán; chủ quán không đổi ngược lại thành khách hàng
+	ErrRoleChange = errors.New("role cannot be changed")
 )
 
 type Service struct {
@@ -72,13 +76,14 @@ func (s *Service) UpdateMe(id uuid.UUID, req UpdateRequest) (*Profile, error) {
 		}
 		return nil, ErrEmailNeedsOTP
 	}
-	if req.Phone != nil {
+	// SĐT (thêm mới hoặc đổi) cũng cần OTP gửi tới email: POST /users/me/otp rồi POST /users/me/phone. Gửi lại SĐT hiện tại thì bỏ qua.
+	if req.Phone != nil && (u.Phone == nil || *req.Phone != *u.Phone) {
 		if taken, err := s.repo.PhoneTaken(*req.Phone, id); err != nil {
 			return nil, err
 		} else if taken {
 			return nil, ErrPhoneTaken
 		}
-		u.Phone = req.Phone
+		return nil, ErrPhoneNeedsOTP
 	}
 	if req.AvatarURL != nil {
 		u.Avatar = req.AvatarURL
@@ -86,6 +91,26 @@ func (s *Service) UpdateMe(id uuid.UUID, req UpdateRequest) (*Profile, error) {
 
 	if err := s.repo.Update(u); err != nil {
 		return nil, err
+	}
+	return toProfile(u), nil
+}
+
+// BecomeSeller: khách hàng thành chủ quán (vẫn dùng mọi tính năng khách hàng). Đã là chủ quán thì giữ nguyên.
+// Token cũ còn role "user" tới lần gia hạn: API chủ quán đọc role trong DB nên không cần đăng nhập lại.
+func (s *Service) BecomeSeller(id uuid.UUID) (*Profile, error) {
+	u, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	switch u.Role {
+	case "seller":
+	case "user":
+		if err := s.repo.setColumn(id, "role", "seller"); err != nil {
+			return nil, err
+		}
+		u.Role = "seller"
+	default:
+		return nil, ErrRoleChange
 	}
 	return toProfile(u), nil
 }

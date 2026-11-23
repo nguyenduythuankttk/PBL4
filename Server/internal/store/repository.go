@@ -18,8 +18,18 @@ func withImage(db *gorm.DB) *gorm.DB{
 func(r *Reponsitory) Create(str *Store) error{
 	return r.db.Create(str).Error
 }
-func(r *Reponsitory) filter(q string) *gorm.DB {
+// visible: quán không bị ẩn vì điểm thấp (mọi danh sách công khai)
+func visible(tx *gorm.DB) *gorm.DB { return tx.Where("hidden_at IS NULL") }
+
+// filter: hidden = nil chỉ quán đang hiện (công khai); admin truyền false = mọi quán, true = chỉ quán bị ẩn
+func(r *Reponsitory) filter(q string, hidden *bool) *gorm.DB {
 	tx := r.db.Model(&Store{})
+	switch {
+	case hidden == nil:
+		tx = visible(tx)
+	case *hidden:
+		tx = tx.Where("hidden_at IS NOT NULL")
+	}
 	if q !=""{
 		like := "%" + q + "%"
 		tx = tx.Where("name LIKE ? or address LIKE ?",like,like)
@@ -33,20 +43,20 @@ func (r *Reponsitory) FindByID(id uint) (*Store, error){
 	}
 	return &st, nil
 }
-func (r *Reponsitory) List (q string, offset int, limit int) ([] Store,int64,error){
+func (r *Reponsitory) List (q string, hidden *bool, offset int, limit int) ([] Store,int64,error){
 	var total int64
-	if err := r.filter(q).Count(&total).Error; err!=nil{
+	if err := r.filter(q, hidden).Count(&total).Error; err!=nil{
 		return nil,0,err
 	}
 	var stores []Store
-	err := withImage(r.filter(q)).Order("store_id").Offset(offset).Limit(limit).Find(&stores).Error
+	err := withImage(r.filter(q, hidden)).Order("store_id").Offset(offset).Limit(limit).Find(&stores).Error
 	return stores, total, err
 }
 
 // Nearby: mọi quán, hoặc chỉ quán có món foodID trong menu khi foodID != 0 (không xét is_available:
 // người dùng đang cầm món trên tay). Quán có nhiều size của món vẫn 1 dòng.
 func (r *Reponsitory) Nearby(foodID uint) ([]Store, error) {
-	tx := r.db.Model(&Store{})
+	tx := visible(r.db.Model(&Store{}))
 	if foodID != 0 {
 		tx = tx.Where("store_id IN (?)", r.db.Table("menus").Select("store_id").Where("food_id = ?", foodID))
 	}
@@ -55,8 +65,10 @@ func (r *Reponsitory) Nearby(foodID uint) ([]Store, error) {
 	return stores, err
 }
 
+// Update ghi thông tin quán; chủ quán, trạng thái ẩn, điểm do chỗ khác ghi riêng nên không ghi đè
+// (tool quét ẩn quán đúng lúc chủ quán đang sửa thì quán vẫn bị ẩn).
 func (r *Reponsitory) Update(st *Store) (error){
-	return r.db.Omit("Images", "Rating", "RatingCount").Save(st).Error
+	return r.db.Omit("Images", "Rating", "RatingCount", "OwnerID", "OwnerCreated", "HiddenAt", "ScanExemptUntil").Save(st).Error
 }
 
 func (r *Reponsitory) StoreExist (id uint) (bool, error){

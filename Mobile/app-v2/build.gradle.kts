@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview) // @Preview
     implementation(libs.androidx.lifecycle.viewmodel.compose) // ViewModel + StateFlow (đã duyệt 13/11)
     implementation(libs.code.scanner) // Trang 17 quét QR: Google code scanner, bản trong libs.versions.toml (đã duyệt 13/11)
+    implementation(libs.zxing.core) // vẽ mã QR check-in cho chủ quán (ui/seller)
     // Quét món bằng camera điện thoại (HOP-DONG-API mục 2): CameraX 1.6.2, đã duyệt 14/11
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)

@@ -116,6 +116,8 @@ fun SearchScreen(
     onSelectTab: (BumpTab) -> Unit,
     modifier: Modifier = Modifier,
     onClearRecent: () -> Unit = {},
+    /** Không ra món: mở Gợi ý món với từ khoá đang gõ */
+    onSuggest: (String) -> Unit = {},
 ) {
     val c = BumpTheme.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -159,7 +161,7 @@ fun SearchScreen(
                     }
                     state.errorRes != null -> Message(stringResource(state.errorRes))
                     state.searched && state.foods.isEmpty() && state.stores.isEmpty() -> NotFound(
-                        w, onQuery,
+                        w, onQuery, { onSuggest(state.query.trim()) },
                         // máy thấp (360x640dp) khối này cao hơn phần còn lại của màn -> cho cuộn
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     )
@@ -199,7 +201,7 @@ private fun Message(text: String) {
  * Kính lúp = `illus_search_none` (lượt E, đã cắt phần phích dính + xóa ✦).
  */
 @Composable
-private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, onSuggest: () -> Unit, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     Column(modifier.padding(top = w * 0.12f, bottom = w * 0.06f), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.Image(
@@ -230,6 +232,8 @@ private fun NotFound(w: androidx.compose.ui.unit.Dp, onQuery: (String) -> Unit, 
                 }
             }
         }
+        // chưa có món này trong SAN: gợi ý để admin thêm (màn Gợi ý món, điền sẵn từ khoá)
+        com.pbl4.food.v2.ui.components.BumpTextLink(stringResource(R.string.search_suggest), onSuggest, Modifier.padding(top = w * 0.06f))
     }
 }
 

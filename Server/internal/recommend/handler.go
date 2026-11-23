@@ -78,7 +78,7 @@ func (h *Handler) Recommend(c *gin.Context) {
 	err := h.db.Table("stores").
 		Select("DISTINCT stores.store_id, stores.name, stores.address, stores.latitude, stores.longitude, stores.rating, stores.rating_count, stores.open_time, stores.close_time").
 		Joins("JOIN menus ON menus.store_id = stores.store_id").
-		Where("menus.food_id = ? AND menus.is_available = ?", id, true).Scan(&cands).Error
+		Where("menus.food_id = ? AND menus.is_available = ? AND stores.hidden_at IS NULL", id, true).Scan(&cands).Error
 	if err != nil {
 		internal(c, err)
 		return

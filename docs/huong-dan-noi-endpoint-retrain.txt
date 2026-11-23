@@ -1,0 +1,190 @@
+HƯỚNG DẪN NỐI ENDPOINT CHO TRANG "HUẤN LUYỆN AI" (22/11/2026)
+==============================================================
+
+Trang web admin /training/ (Web/html/training/index.html, Web/js/training/index.js) đã có ĐỦ GIAO DIỆN nhưng
+backend CHƯA có API nào cho nó. File này liệt kê từng API mà trang gọi, đúng dạng JSON trang đang đọc, để người làm
+backend (Go + AI service) nối vào mà không phải sửa web.
+
+Kế hoạch kỹ thuật đầy đủ (tách model, train lớp cuối, cổng kiểm định, lưu ảnh trong volume AI):
+docs/ke-hoach-them-mon-train-lai-ai.md (file .md bị .gitignore, chỉ có trên máy đã viết; xin bản đó nếu thiếu).
+File này chỉ là HỢP ĐỒNG giữa web và Go.
+
+Xem thử giao diện khi chưa có backend: mở http://localhost:8000/training/?demo=1
+  -> Web/js/training/demo.js giả backend trong trình duyệt, trả đúng các JSON ở dưới. Nối xong thì bỏ ?demo=1.
+Khi backend chưa có route, Gin trả "404 page not found" và trang hiện khung vàng "Chưa nối backend: <API>".
+
+Quy ước chung (giống các API admin khác)
+----------------------------------------
+- Mọi API nằm dưới /api/v1/admin, middleware như /admin/foods: RequireAuth + RequireRole("admin") + requireActiveUser.
+  Đăng ký trong Server/routes/ bằng nhóm `admin` sẵn có trong routes.go.
+- Lỗi: {"error": "<câu tiếng Anh>"}. Web dịch theo bảng KNOWN_ERRORS ở Web/js/shared/api.js; câu mới thì thêm vào đó.
+  Câu đề xuất: "training already running" (409), "ai service unavailable" (503), "food not found" (404, đã có).
+- Thời gian: chuỗi RFC 3339 như các API khác (Go time.Time mặc định).
+- Go không lưu ảnh huấn luyện, chỉ kiểm quyền rồi chuyển sang AI service (cfg.AIURL, gói Server/pkg/aiclient).
+  AI chỉ mở 127.0.0.1:8001 + mạng Docker, không có xác thực: KHÔNG mở cổng AI ra ngoài.
+- Thêm món, gợi ý món KHÔNG kích hoạt train lại. Chỉ nút "Train lại" mới gọi POST /admin/training-jobs.
+
+
+1. Model đang dùng + danh sách version
+--------------------------------------
+GET /api/v1/admin/models
+  Go: chuyển nguyên sang AI GET /models.
+  200:
+  {
+    "current": 2,
+    "versions": [                                   // mới nhất trước
+      {
+        "version": 2,
+        "created_at": "2026-11-21T09:10:00+07:00",
+        "source": "system",                         // "system" = train lớp cuối trong hệ thống | "kaggle" = cả model
+        "job_id": 4,                                // null với version nạp từ Kaggle
+        "base_top1": 0.8692,                        // top-1 trên tập val của 30 món gốc (0..1)
+        "foods": [                                  // món MỚI (ngoài 30 món gốc) có trong version này
+          {"food_id": 31, "label": "bun_cha", "name": "Bún chả", "top1": 0.84, "test_images": 25}
+        ]
+      },
+      {"version": 1, "created_at": "...", "source": "kaggle", "job_id": null, "base_top1": 0.8728, "foods": []}
+    ]
+  }
+  Web dùng: thẻ "Model đang dùng" (version, nguồn, top-1, số món mới) và bảng "Version model".
+  "name" do Go điền từ bảng foods (AI chỉ biết food_id/label).
+
+POST /api/v1/admin/models/:version/activate
+  Go: AI POST /models/<v>/activate (đổi models/current, nạp lại lớp cuối trong RAM).
+  200: {"current": 1}       404: {"error": "model version not found"}
+  Web dùng: nút "Dùng version này" (rollback), sau đó tải lại GET /admin/models.
+
+
+2. Lượt train
+-------------
+POST /api/v1/admin/training-jobs              (body rỗng)
+  Go: tạo dòng training_jobs (Server/internal/training/model.go, NHỚ thêm vào AutoMigrate trong internal/app/migrate.go),
+      gửi AI POST /train {"job_id": 12, "foods": [{"food_id": 31, "label": "bun_cha"}, ...mọi món đang có]}.
+  201: một job (dạng như phần tử ở GET dưới), status "Running" hoặc "Pending".
+  409: {"error": "training already running"}  - đã có job Pending/Running.
+  503: {"error": "ai service unavailable"}
+  Web dùng: nút "Train lại". Bấm xong web hỏi GET /admin/training-jobs mỗi 3 giây tới khi không còn job Pending/Running,
+  rồi tải lại GET /admin/models.
+
+GET /api/v1/admin/training-jobs
+  Go: 20 job mới nhất. Job còn "Running" thì hỏi AI GET /train/<job_id> để cập nhật; AI trả 404 (AI khởi động lại giữa
+      lượt) thì đánh "Failed" với error "AI khởi động lại giữa lượt, bấm Train lại".
+  200: mảng, mới nhất trước:
+  [
+    {
+      "job_id": 5,
+      "status": "Done",                            // Pending | Running | Done | Failed (đúng StatusEnum sẵn có)
+      "created_at": "2026-11-22T11:24:00+07:00",
+      "finished_at": "2026-11-22T11:24:06+07:00",  // null khi chưa xong
+      "version": 3,                                // version mới tạo ra; null nếu Failed / chưa xong
+      "error": null,                               // Failed: lý do, vd "Bún chả chỉ đạt 71% trên 18 ảnh kiểm tra (cần ≥ 80%)"
+      "skipped": [                                 // món chưa đủ ảnh nên không vào lượt này
+        {"food_id": 32, "label": "banh_can_moi", "name": "Bánh căn", "images": 12, "groups": 1}
+      ],
+      "metrics": {                                 // null khi chưa xong / Failed
+        "base_top1": 0.868,
+        "foods": [{"food_id": 31, "name": "Bún chả", "top1": 0.893}]
+      }
+    }
+  ]
+  Bảng training_jobs hiện chỉ có JobID, StartedBy, Status, Error, CreatedAt, FinishedAt: cần thêm Version *int,
+  Skipped + Metrics (JSON, có thể dùng serializer:json như cột search_key của foods).
+
+
+3. Ảnh huấn luyện của 1 món
+---------------------------
+GET /api/v1/admin/foods/:id/training-samples
+  Go: kiểm món có tồn tại (404 "food not found"), chuyển AI GET /samples/<food_id>.
+  200:
+  {
+    "food_id": 31,
+    "count": 142,                // số ảnh
+    "groups": 5,                 // số nhóm (1 ảnh lẻ = 1 nhóm, 1 video = 1 nhóm, 1 lượt thu kiosk = 1 nhóm, 1 scan = 1 nhóm)
+    "min_images": 30,            // ngưỡng để món được vào lượt train (để trong config.py của AI)
+    "min_groups": 3,
+    "samples": [{"sha1": "3f2a...", "group": "video-1700000000-0", "created_at": "..."}]   // mới nhất trước
+  }
+  Web: dòng "142 ảnh · 5 nhóm" + nhãn "Đủ để train" / "Cần ≥ 30 ảnh và ≥ 3 nhóm", lưới ảnh nhỏ (40 ảnh mỗi lần "Hiện thêm").
+
+POST /api/v1/admin/foods/:id/training-samples[?group=<id>]
+  multipart/form-data, field "image" lặp lại 1..20 lần, mỗi file JPEG đã thu nhỏ (cạnh ngắn 320px, chất lượng 0.9).
+  Không có ?group: mỗi ảnh là 1 nhóm riêng (ảnh lẻ, chọn thư mục). Có ?group: cả đợt chung 1 nhóm (khung tách từ 1 video;
+  web gửi cùng group cho mọi đợt của video đó).
+  Go: http.MaxBytesReader 8 MB, chuyển nguyên multipart sang AI POST /samples/<food_id>?group=...
+  200: {"added": 18, "duplicate": 1, "near_duplicate": 1, "count": 160, "groups": 6}
+  Web: gửi từng đợt 20 ảnh, cộng dồn added / duplicate / near_duplicate để báo "thêm 18, bỏ 2 trùng".
+
+GET /api/v1/admin/foods/:id/training-samples/:sha1.jpg
+  Trả image/jpeg (ảnh 320px). Cần token admin, nên web tải bằng fetch + Authorization rồi tạo object URL
+  (không gắn thẳng <img src>). Go chuyển AI GET /samples/<food_id>/<sha1>.jpg.
+
+DELETE /api/v1/admin/foods/:id/training-samples/:sha1
+  204. Web: nút × trên từng ảnh.
+
+
+4. Thu ảnh trên kiosk ESP32
+---------------------------
+POST /api/v1/admin/devices/:id/collect     {"food_id": 31, "seconds": 30}
+  Go: kiểm thiết bị tồn tại (404 "device not found") và món tồn tại, gọi AI POST /collect/<device_id>.
+      Trong thời gian thu, AI nhận khung ở /frames/<device_id> như cũ nhưng lưu làm ảnh huấn luyện (≤ 3 khung/giây,
+      cả lượt là 1 nhóm) và trả "just_confirmed": false, nên Go KHÔNG phải sửa đường lưu scan.
+  200: {"device_id": 3, "food_id": 31, "until": "2026-11-22T11:30:30+07:00", "saved": 0, "active": true}
+  409: {"error": "device is collecting"} nếu kiosk đang thu cho lượt khác.
+
+GET /api/v1/admin/devices/:id/collect
+  200: cùng dạng trên; "active": false khi đã hết giờ ("saved" = số khung đã lưu).
+  Web: hỏi mỗi 1 giây, hiện "Đang thu: 42 khung · còn 12 giây", hết giờ thì tải lại lưới ảnh.
+  Danh sách kiosk lấy từ GET /admin/devices sẵn có.
+
+
+5. Duyệt ảnh từ scan người dùng đã xác nhận
+-------------------------------------------
+GET /api/v1/admin/training-candidates?page=1&size=12
+  Go: scan có confirmed_food_id, chưa duyệt (cần thêm cột scans.training_status: NULL | "approved" | "rejected"),
+      mới nhất trước.
+  200:
+  {
+    "items": [
+      {"scan_id": 381, "image_url": "https://<r2>/scans/....jpg", "food_id": 1, "food_name": "Phở", "food_label": "pho",
+       "source": "ESP32", "confirmed_at": "2026-11-22T10:20:00+07:00"}
+    ],
+    "total": 57
+  }
+  image_url là link ảnh công khai (R2) như GET /scans đang trả, web gắn thẳng <img src>.
+
+POST /api/v1/admin/training-candidates/:scan_id    {"approve": true}   hoặc {"approve": false}
+  Go: approve -> AI POST /samples/<food_id>/from-url {"url": image_url, "group": "scan-<scan_id>"}; ghi training_status.
+  200: {"scan_id": 381, "training_status": "approved"}
+  404: {"error": "scan not found"} (đã duyệt rồi hoặc scan bị xoá)
+  Web: nút "Nhận" / "Bỏ"; xong thì bỏ thẻ đó khỏi lưới, giảm tổng.
+
+
+6. Thứ tự nối đề xuất
+---------------------
+1) GET /admin/models + POST activate    -> thẻ "Model đang dùng" và bảng version hiện số thật.
+2) training-samples (GET/POST/ảnh/DELETE) -> thu ảnh bằng ảnh lẻ / thư mục / video.
+3) training-jobs (POST/GET)             -> nút "Train lại" chạy thật.
+4) collect (kiosk), training-candidates (duyệt scan).
+Mỗi bước: mở /training/ (không ?demo) và xem khung "Chưa nối backend" của phần đó biến mất.
+Thêm route nào thì ghi vào docs/openapi.yaml và Postman như các API khác.
+
+
+7. Phần đã có sẵn, KHÔNG cần nối thêm
+-------------------------------------
+- Admin thêm món: POST /admin/foods (Web/html/foods/new.html). Admin thêm quán: POST /admin/stores (stores/new.html).
+- Người dùng gợi ý món (làm 22/11, đã có endpoint + test Server/routes/food_suggestion_test.go):
+    POST /api/v1/food-suggestions        {"name", "description"?, "image_urls"?}  (cần đăng nhập)
+         201 = phiếu mới, 200 = người này đã gợi ý món này rồi (không đếm thêm), 409 "food already exists",
+         400 "name must contain letters or digits"
+    GET  /api/v1/food-suggestions        bảng đã gom: [{"key","name","count","mine","first_at","last_at"}]
+    GET  /api/v1/admin/food-suggestions  như trên + "items" (từng phiếu: user_id, name, description, images, created_at)
+    DELETE /api/v1/admin/food-suggestions/:key   xoá cả nhóm (sau khi thêm món, hoặc bỏ qua)
+  Gom trùng: key = tên viết thường, bỏ dấu, đ->d, ký tự khác chữ/số thành "_" ("Bún chả" = "bun cha" = "BÚN CHẢ"
+  -> bun_cha). "Bún chả Hà Nội" là key khác nên thành hàng riêng (chưa gom gần đúng).
+  Web: trang riêng "Món đề xuất" (/suggestions/, tách khỏi trang Món ăn và trang Huấn luyện AI): bảng mỗi món 1 hàng,
+  cột # | Món | Cách gõ khác | Số người | Mô tả | Ảnh | Gần nhất | Bỏ qua / Thêm món. "Thêm món" mở
+  foods/new.html?suggestion=<key> điền sẵn tên, label = key, từ khoá, mô tả, ảnh; tạo món (POST /admin/foods) xong thì
+  DELETE nhóm. Không train lại AI ở bước này.
+  App: Menu ☰ -> "Gợi ý món" (gửi gợi ý + bảng cột Món | Số người | "Cũng muốn" = +1);
+  Tìm kiếm không ra món -> "Gợi ý thêm món này".
+- Người dùng đề nghị quán: POST /store-suggestions, admin duyệt ở trang Quán ăn (đã có từ trước).

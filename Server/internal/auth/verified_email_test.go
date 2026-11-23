@@ -44,23 +44,27 @@ func TestOAuthLinksOnlyVerifiedEmail(t *testing.T) {
 		return n
 	}
 
-	_, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-victim", Email: "victim@x.vn", EmailVerified: true})
+	_, _, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-victim", Email: "victim@x.vn", EmailVerified: true})
 	if !errors.Is(err, ErrEmailTaken) || accounts() != 0 {
 		t.Fatalf("email chua xac thuc: err=%v, so lien ket=%d, want ErrEmailTaken va 0", err, accounts())
 	}
 
 	// email đã xác thực: gắn vào đúng tài khoản đang có, lần sau đăng nhập vẫn ra tài khoản đó
 	for i := 0; i < 2; i++ {
-		u, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-owner", Email: "owner@x.vn", EmailVerified: true})
-		if err != nil || u.UserID != owner.UserID || accounts() != 1 {
+		u, created, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-owner", Email: "owner@x.vn", EmailVerified: true})
+		if err != nil || created || u.UserID != owner.UserID || accounts() != 1 {
 			t.Fatalf("lan %d, email da xac thuc: user=%v err=%v so lien ket=%d", i+1, u, err, accounts())
 		}
 	}
 
-	// email chưa có tài khoản: tạo mới, coi là đã xác thực (Google đã xác nhận)
-	u, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-new", Email: "new@x.vn", EmailVerified: true})
-	if err != nil || u.EmailVerifiedAt == nil {
-		t.Fatalf("tai khoan moi tu Google: user=%+v err=%v, want email da xac thuc", u, err)
+	// email chưa có tài khoản: tạo mới (created = true để app hỏi khách hàng/chủ quán), coi là đã xác thực
+	u, created, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-new", Email: "new@x.vn", EmailVerified: true})
+	if err != nil || !created || u.Role != "user" || u.EmailVerifiedAt == nil {
+		t.Fatalf("tai khoan moi tu Google: user=%+v created=%v err=%v, want tai khoan user moi, email da xac thuc", u, created, err)
+	}
+	// lần sau đăng nhập lại: không còn là tài khoản mới
+	if _, created, err := svc.findOrCreateUser("google", &oauth.UserInfo{ProviderUserID: "g-new", Email: "new@x.vn", EmailVerified: true}); err != nil || created {
+		t.Fatalf("dang nhap lai: created=%v err=%v, want false", created, err)
 	}
 }
 
@@ -74,16 +78,27 @@ func TestRegisterAndSeedAdminMarkEmailVerified(t *testing.T) {
 	if _, err := svc.Register(&RegisterRequest{Username: "reg", Email: "reg@x.vn", Password: "matkhau1", OTP: code}); err != nil {
 		t.Fatal(err)
 	}
+	// đăng ký với tư cách chủ quán
+	code, err = svc.otps.issue("seller@x.vn", "seller@x.vn", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Register(&RegisterRequest{Username: "seller", Email: "seller@x.vn", Password: "matkhau1", OTP: code, Role: "seller"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := SeedAdmin(user.NewRepository(db), config.AdminSeed{Email: "admin@x.vn", Password: "matkhau1", Name: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, email := range []string{"reg@x.vn", "admin@x.vn"} {
+	for email, role := range map[string]string{"reg@x.vn": "user", "seller@x.vn": "seller", "admin@x.vn": "admin"} {
 		var u user.User
 		if err := db.First(&u, "email = ?", email).Error; err != nil {
 			t.Fatal(err)
 		}
 		if u.EmailVerifiedAt == nil {
 			t.Errorf("%s: email_verified_at dang NULL", email)
+		}
+		if u.Role != role {
+			t.Errorf("%s: role %q, want %q", email, u.Role, role)
 		}
 	}
 }
