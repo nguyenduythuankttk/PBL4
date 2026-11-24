@@ -447,6 +447,12 @@ strings_seller.xml	mystore_qr_title	Mã QR check-in				app		0
 strings_seller.xml	mystore_qr_hint	In mã này dán tại quán. Khách quét để check-in.				app		0	
 strings_seller.xml	mystore_qr_save	Lưu ảnh				app		0	
 strings_seller.xml	mystore_qr_saved	Đã lưu vào Ảnh / SAN.				app		0	
+strings_seller.xml	mystore_qr_share	Chia sẻ				app		0	
+strings_seller.xml	mystore_price_edit	Sửa giá				app		0	
+strings_seller.xml	mystore_price_size	Cỡ: %1$s				app		0	
+strings_seller.xml	poster_scan_vi	Quét để check-in				app	Poster QR (S7): in cố định 3 thứ tiếng, không dịch theo ngôn ngữ app, đọc bằng sourceString	0	translatable="false"
+strings_seller.xml	poster_scan_en	Scan to check in				app	Poster QR (S7): giá trị cột vi là chữ đích (tiếng Anh)	0	translatable="false"
+strings_seller.xml	poster_scan_ja	スキャンしてチェックイン				app	Poster QR (S7): giá trị cột vi là chữ đích (tiếng Nhật)	0	translatable="false"
 strings_seller.xml	mystore_leave	Bỏ quán				app		0	
 strings_seller.xml	mystore_leave_title	Bỏ quán?				app		0	
 strings_seller.xml	mystore_leave_delete	Quán do bạn tạo sẽ bị xoá hẳn cùng menu, ảnh và đánh giá.				app		0	
