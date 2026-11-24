@@ -10,6 +10,21 @@ fun resolveLanguage(selection: String, systemTag: String): String =
 
 data class TranslationKey(val source: String, val target: String, val text: String)
 
+/**
+ * Câu [prepared] lấy theo ngôn ngữ [target] vẫn là bản chép tiếng Việt, nên phải dịch máy?
+ * - Ngôn ngữ không có values-<lang> riêng (ngoài vi/en/ja): Android lùi về values/ tiếng Việt, luôn dịch máy như trước.
+ * - en/ja: câu giống mà không có chữ Việt có dấu ("Email", "Check-in", "%1$d m") là cố ý giống trong ui.tsv: dùng luôn,
+ *   giao diện chạy không cần mạng.
+ * ponytail: câu Việt không dấu còn trống ô en/ja ("Trong 5 km") sẽ hiện tiếng Việt tới khi điền ui.tsv, và câu cố ý
+ * giống có dấu ("Phở") vẫn đi dịch máy. Cần đúng tuyệt đối thì cho i18n_build.py sinh danh sách ô en/ja trống.
+ */
+fun isVietnameseCopy(prepared: String, source: String, target: String): Boolean = prepared == source &&
+    (hasVietnameseLetters(source) || Locale.forLanguageTag(target).language !in AppLanguage.supported)
+
+/** đ/Đ, hoặc dấu mũ, móc, thanh (tách NFD ra dấu kết hợp U+0300..U+036F). */
+fun hasVietnameseLetters(text: String): Boolean =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).any { it == 'đ' || it == 'Đ' || it in '̀'..'ͯ' }
+
 /** Protect placeholders BEFORE sending text: interpolated emails/keys never leave the app. */
 class TranslationTemplate(val original: String) {
     // No space flag: user text like "50% hôm nay" must not lose the "h" to a "% h" placeholder (no app string uses it).

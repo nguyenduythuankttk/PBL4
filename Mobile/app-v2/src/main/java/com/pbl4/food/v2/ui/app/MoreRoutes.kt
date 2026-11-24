@@ -246,7 +246,7 @@ fun ProfileRoute(
                     book = buildBook(s.foods, s.tried),
                     postcards = buildPostcards(s.checkins, s.scans, s.foods),
                     scans = s.scans.take(50).map { it.toItem() },
-                    saved = s.favoriteFoods.map { SavedItem(it.id, it.name, false) } + s.favoriteStores.map { SavedItem(it.id, it.name, true) },
+                    saved = s.favoriteFoods.map { SavedItem(it.id, it.name, false, lang = it.lang) } + s.favoriteStores.map { SavedItem(it.id, it.name, true) },
                     footprints = buildFootprints(s.checkins),
                 )
             }
@@ -537,7 +537,7 @@ fun SearchRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFood: (Long) -> 
             query = s.query,
             showFoods = s.showFoods,
             showStores = s.showStores,
-            foods = s.foods.map { SearchFood(it.id, it.name) },
+            foods = s.foods.map { SearchFood(it.id, it.name, it.lang) },
             stores = s.stores.map { (st, d) ->
                 SearchStore(st.id, st.name, d?.let { if (it < 1000) String.format(mFormat, roundTo10(it)) else String.format(kmFormat, it / 1000f) }, st.address)
             },

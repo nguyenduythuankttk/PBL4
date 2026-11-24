@@ -32,3 +32,10 @@ object FoodNames {
  */
 fun pickName(names: Map<String, String>, lang: String): String? =
     names[lang]?.takeIf { it.isNotBlank() } ?: names["vi"]?.takeIf { it.isNotBlank() }
+
+/**
+ * Tiếng của tên [pickName] chọn, để translatedText không dịch chồng. JSON quét món không có lang, và server điền tên vi
+ * vào ô en/ja còn thiếu, nên tên trùng bản vi được coi là tiếng Việt (bản dịch cố ý trùng vi thì đi dịch máy như trước).
+ */
+fun pickNameLang(names: Map<String, String>, lang: String): String =
+    if (pickName(names, lang)?.let { it != names["vi"] } == true) lang else "vi"

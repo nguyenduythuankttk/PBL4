@@ -311,7 +311,10 @@ fun PhoneScanRoute(
         onToggle = { capture -> if (s.status == SessionStatus.Scanning) vm.stop() else vm.start(capture) },
         onStartAuto = { capture -> vm.start(capture) },
     )
-    if (s.ask.isNotEmpty()) StoreAskDialog(s.ask, s.scan?.results?.firstOrNull()?.name, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) })
+    if (s.ask.isNotEmpty()) {
+        val top = s.scan?.results?.firstOrNull()
+        StoreAskDialog(s.ask, top?.name, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) }, foodLang = top?.lang ?: "vi")
+    }
     s.momentStore?.let { CheckinMoment(it, onDone = vm::momentDone) }
 }
 

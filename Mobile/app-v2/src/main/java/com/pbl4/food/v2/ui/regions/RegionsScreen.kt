@@ -68,7 +68,7 @@ import kotlin.math.sin
 
 /** Một món trên chữ S. [foodId] null = món chưa có trong DB (chưa nhập), bấm không mở Trang 6. */
 @Immutable
-data class RegionDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean)
+data class RegionDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean, val lang: String = "vi")
 
 /**
  * Dữ liệu Trang 10. [dishes]: các món của [region] theo thứ tự dọc chữ S (món đã thử lên trước).
@@ -211,7 +211,7 @@ private fun SPath(
             }
             dishes.forEachIndexed { i, dish ->
                 val (x, y) = points[i]
-                val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name))
+                val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name, dish.lang))
                 Box(
                     Modifier
                         .offset(x = inset + x.dp - sticker / 2, y = inset + y.dp - sticker / 2)
