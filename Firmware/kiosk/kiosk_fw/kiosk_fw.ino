@@ -67,6 +67,7 @@ static void xu_ly_lenh(char c) {
     am_su_kien(DS[i]);
     i = (i + 1) % 3;
   }
+  else if (c == 'w') am_doc_mon("bun_bo_hue");  // thu doc ten mon qua Serial
   else if (c == 'r') pc_in_bo_nho();
   else if (c == 'n') kn_gui_lenh(LM_IN_TRANG_THAI);
   else if (c == 'b')
@@ -104,7 +105,8 @@ static void xu_ly_su_kien(const SuKien &sk) {
     case SK_QUET_BAT_DAU: gd_bat_dau_quet(sk.a); break;
     case SK_KET_QUA:
       gd_ket_qua(sk.ma[0] ? sk.ma : nullptr, sk.ten, sk.b);
-      am_su_kien(AM_CHOT_MON);  // GD2: bang am thanh con trong (chua chot phat gi)
+      am_su_kien(AM_CHOT_MON);
+      am_doc_mon(sk.ma);
       break;
     case SK_TIEN_DO: gd_tien_do(sk.a); break;
     case SK_CHUA_RO:
