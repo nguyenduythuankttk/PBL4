@@ -3,6 +3,7 @@
 // Quy tac spec 1.16: hinh da co anh thi dung anh; code chi ve mang mau, vien, chu, thanh %, cham tron, nen.
 #include "giao_dien.h"
 #include <Arduino.h>
+#include "camera_kiosk.h"
 #include "cau_hinh.h"
 #include "fonts.h"
 #include "images.h"
@@ -389,7 +390,9 @@ static void tao_ket_qua() {
 }
 
 // --- Dang quet ---
-static lv_obj_t *dqTieuDe, *dqCham[6], *dqSo, *dqHuyChu, *dqHuy;
+static lv_obj_t *dqTieuDe, *dqCham[6], *dqSo, *dqHuyChu, *dqHuy, *dqDongHo, *dqNenCham, *dqAnhCamera;
+static lv_image_dsc_t dqAnhDsc;
+static bool dqCameraSanSang, dqDangXemCamera;
 static lv_timer_t *dqHen;
 static uint32_t dqBatDau, dqTong = GIAY_CHUA_RO * 1000;
 static int dqStreak = -1;  // so khung AI da khop (camera that); -1 = chua co -> 6 cham chay theo thoi gian
@@ -400,17 +403,63 @@ static void bam_huy(lv_event_t *) {
 }
 static void tao_dang_quet() {
   lv_obj_t *s = man[M_DANG_QUET] = tao_man();
+  dqAnhCamera = anh(s, nullptr, 0, 0);
+  lv_obj_add_flag(dqAnhCamera, LV_OBJ_FLAG_HIDDEN);
+  dqNenCham = hop(s, 79, 206, 162, 28, C_CHAM, 0, 14);
+  lv_obj_set_style_bg_opa(dqNenCham, LV_OPA_70, 0);
+  lv_obj_add_flag(dqNenCham, LV_OBJ_FLAG_HIDDEN);
   dqTieuDe = chu(s, &font_r_28b, LV_TEXT_ALIGN_CENTER);
   lv_obj_set_width(dqTieuDe, 304);
   lv_obj_align(dqTieuDe, LV_ALIGN_TOP_MID, 0, 36);
   for (int i = 0; i < 6; i++) dqCham[i] = hop(s, 19 + i * 33, 128, 25, 25, C_GIAY, 2, LV_RADIUS_CIRCLE);
-  anh(s, &img_dong_ho, 231, 96);
+  dqDongHo = anh(s, &img_dong_ho, 231, 96);
   dqSo = chu(s, &font_r_34b, LV_TEXT_ALIGN_CENTER);
   lv_obj_set_width(dqSo, 72);
   lv_obj_set_pos(dqSo, 231, 120);
   dqHuy = nut(s, 122, 191, 74, 31, C_GIAY, 6, bam_huy);  // rong tu gian theo chu (toi thieu 74 nhu mockup)
   dqHuyChu = chu(dqHuy, &font_r_24b, LV_TEXT_ALIGN_CENTER);
   lv_obj_center(dqHuyChu);
+
+  cam_xem_khoi_tao();
+  dqAnhDsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+  dqAnhDsc.header.cf = LV_COLOR_FORMAT_RGB565;
+  dqAnhDsc.header.w = CAM_XEM_RONG;
+  dqAnhDsc.header.h = CAM_XEM_CAO;
+  dqAnhDsc.header.stride = CAM_XEM_RONG * 2;
+  dqAnhDsc.data_size = CAM_XEM_RONG * CAM_XEM_CAO * 2;
+}
+
+static void dq_bo_cuc_camera(bool xem) {
+  dqDangXemCamera = xem;
+  if (xem) {
+    lv_obj_remove_flag(dqAnhCamera, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(dqNenCham, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(dqTieuDe, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_add_flag(dqAnhCamera, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(dqNenCham, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(dqTieuDe, LV_OBJ_FLAG_HIDDEN);
+  }
+  lv_obj_set_pos(dqDongHo, xem ? 240 : 231, xem ? 6 : 96);
+  lv_obj_set_pos(dqSo, xem ? 240 : 231, xem ? 30 : 120);
+  lv_obj_align(dqHuy, xem ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_MID, xem ? 9 : 0, xem ? 10 : 191);
+  for (int i = 0; i < 6; i++) {
+    lv_obj_set_size(dqCham[i], xem ? 18 : 25, xem ? 18 : 25);
+    lv_obj_set_pos(dqCham[i], xem ? 91 + i * 24 : 19 + i * 33, xem ? 211 : 128);
+  }
+}
+
+static void dq_xem_camera() {
+  if (giaLap || !dqCameraSanSang) return;
+  const uint8_t *anhMoi = cam_xem_doc();
+  if (!anhMoi) return;
+  dqAnhDsc.data = anhMoi;
+  if (!dqDangXemCamera) {
+    lv_image_set_src(dqAnhCamera, &dqAnhDsc);
+    dq_bo_cuc_camera(true);
+    Serial.printf("CAMERA: xem truc tiep %ux%u\n", CAM_XEM_RONG, CAM_XEM_CAO);
+  }
+  lv_obj_invalidate(dqAnhCamera);
 }
 static void dq_nhip(lv_timer_t *) {
   uint32_t da = millis() - dqBatDau, tong = dqTong;
@@ -424,6 +473,7 @@ static void dq_nhip(lv_timer_t *) {
     gd_nhay(M_CHUA_RO);
     return;
   }
+  dq_xem_camera();
   // 6 cham dau dan theo thoi gian (server khong tra so khung da khop - nguoi dung dong y 18/11)
   const uint32_t d = LV_MIN(da, tong);
   // 19/11 (nguoi dung thay so giay cham hon cham vang): truoc day d*7/tong -> du 6 cham o giay 6,9 khi so con "2".
@@ -484,7 +534,8 @@ static void ve_lai_chu() {
   chu_vua_dong(dqTieuDe, CHUOI[S_DAT_MON][nn], 304);
   int32_t w = chu_vua_dong(dqHuyChu, CHUOI[S_HUY][nn], 200, 1);  // mockup: chu Huy ~ co 24; nut gian theo chu
   lv_obj_set_width(dqHuy, LV_MAX(74, w + 20));
-  lv_obj_align(dqHuy, LV_ALIGN_TOP_MID, 0, 191);  // tam x 160 (mockup ~159)
+  lv_obj_align(dqHuy, dqDangXemCamera ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_MID,
+               dqDangXemCamera ? 9 : 0, dqDangXemCamera ? 10 : 191);
   chu_vua_dong(kqNutChu, CHUOI[S_QUET_TIEP][nn], 160 - 4 - 2 * LE_NUT);
   dat_chu_vua(crTieuDe, CHUOI[S_CHUA_NHAN_RA][nn], 172, CO_TEN + 1, 3);
   lv_label_set_text(crPhu, CHUOI[S_GOI_Y_CHUA_RO][nn]);
@@ -541,6 +592,8 @@ static void da_hien(lv_event_t *e) {
 
 static void vao_man(ManId m) {
   if (m == M_DANG_QUET) {
+    dqCameraSanSang = false;
+    if (dqDangXemCamera) dq_bo_cuc_camera(false);
     dqBatDau = millis();
     dq_nhip(nullptr);
     lv_timer_resume(dqHen);
@@ -645,6 +698,7 @@ void gd_tien_do(int streak) {
 
 void gd_bat_dau_quet(int timeoutS) {
   if (hienTai != M_DANG_QUET || timeoutS <= 0) return;
+  dqCameraSanSang = true;
   dqTong = (uint32_t)timeoutS * 1000;
   // Khong dat lai dqBatDau (truoc day dat lai -> so giay nhay lui khi server tra loi). Giao dien bat dau dem tu luc
   // bam (som hon server vai tram ms) -> ve 0 truoc server mot chut; task mang co du phong 3 s.
