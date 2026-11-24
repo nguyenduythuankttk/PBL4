@@ -88,6 +88,23 @@ class MyStoreViewModel : ViewModel() {
         }
     }
 
+    /**
+     * S1 Sửa giá món: [price] = chữ người dùng gõ ("35.000"); chỉ gửi trường đã đổi. Không đổi gì thì đóng luôn.
+     * Giá ≤ 0 / trống -> câu error_price (server cũng trả "price must be greater than 0").
+     */
+    fun editMenu(item: OwnMenuItem, price: String, available: Boolean, onDone: () -> Unit) {
+        val amount = parsePrice(price)
+        if (amount == null || amount <= 0) return _state.update { it.copy(messageRes = R.string.error_price) }
+        val newPrice = amount.takeIf { it != parsePrice(item.price) }
+        val newAvailable = available.takeIf { it != item.available }
+        if (newPrice == null && newAvailable == null) return onDone()
+        act {
+            AppGraph.seller.updateMenu(item, newPrice, newAvailable)
+            reloadMenu()
+            onDone()
+        }
+    }
+
     /** Tìm món trong danh mục (chờ 300 ms sau lần gõ cuối). */
     fun searchFoods(q: String) {
         search?.cancel()
@@ -241,6 +258,8 @@ class StoreFormViewModel : ViewModel() {
 data class ClaimState(
     /** đã có quán / đang chờ nhận quán khác: không cho gửi, hiện câu này thay cho form */
     val blockedRes: Int? = null,
+    /** quán đang nhận (GET /stores/:id) cho thẻ đầu màn: địa chỉ, ảnh; null khi chưa tải / lỗi (thẻ chỉ có tên) */
+    val store: com.pbl4.food.v2.data.Store? = null,
     val phone: String = "",
     val note: String = "",
     val imageUrls: List<String> = emptyList(),
@@ -255,8 +274,11 @@ class ClaimStoreViewModel : ViewModel() {
     val state: StateFlow<ClaimState> = _state.asStateFlow()
 
     /** Mở màn: form trống; đã có quán hoặc đang chờ duyệt thì báo ngay, khỏi điền form rồi mới bị từ chối. */
-    fun reset() {
+    fun reset(storeId: Long) {
         _state.value = ClaimState()
+        viewModelScope.launch {
+            attempt { AppGraph.stores.get(storeId) }.onSuccess { st -> _state.update { it.copy(store = st) } }
+        }
         viewModelScope.launch {
             attempt { AppGraph.seller.myStore() }.onSuccess { mine ->
                 val blocked = when {

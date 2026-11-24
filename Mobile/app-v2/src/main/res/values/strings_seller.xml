@@ -39,6 +39,12 @@
     <string name="mystore_qr_hint">In mã này dán tại quán. Khách quét để check-in.</string>
     <string name="mystore_qr_save">Lưu ảnh</string>
     <string name="mystore_qr_saved">Đã lưu vào Ảnh / SAN.</string>
+    <string name="mystore_qr_share">Chia sẻ</string>
+    <string name="mystore_price_edit">Sửa giá</string>
+    <string name="mystore_price_size">Cỡ: %1$s</string>
+    <string name="poster_scan_vi" translatable="false">Quét để check-in</string>
+    <string name="poster_scan_en" translatable="false">Scan to check in</string>
+    <string name="poster_scan_ja" translatable="false">スキャンしてチェックイン</string>
     <string name="mystore_leave">Bỏ quán</string>
     <string name="mystore_leave_title">Bỏ quán?</string>
     <string name="mystore_leave_delete">Quán do bạn tạo sẽ bị xoá hẳn cùng menu, ảnh và đánh giá.</string>
