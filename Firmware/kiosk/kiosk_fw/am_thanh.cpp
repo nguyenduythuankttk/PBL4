@@ -44,7 +44,8 @@ static void phat_wav(const char *duong) {
     Serial.printf("LOA: khong mo duoc %s\n", duong);
     return;
   }
-  f.seek(44);  // bo header WAV chuan 44 byte (PCM 16 bit mono 16 kHz - tao bang script khi chot noi dung)
+  Serial.printf("LOA: doc %s\n", duong);
+  f.seek(44);  // header WAV PCM 16 bit mono 16 kHz do tao_am_ten_mon.py tao
   static int16_t in[256], out[512];
   int n;
   while ((n = f.read((uint8_t *)in, sizeof(in)) / 2) > 0) {
@@ -95,7 +96,14 @@ void am_wav(const char *duong) {
   xQueueSend(qAm, &l, 0);
 }
 
-// Bang su kien -> TIENG BAO NGAN (nguoi dung chot 19/11: tieng bao tao bang code, chua doc ten mon).
+void am_doc_mon(const char *ma) {
+  if (!ma || !ma[0]) return;
+  char duong[sizeof(LenhAm::duong)];
+  const int n = snprintf(duong, sizeof(duong), "/am/%s.wav", ma);
+  if (n > 0 && n < (int)sizeof(duong)) am_wav(duong);
+}
+
+// Bang su kien -> tieng bao ngan; ten mon duoc xep rieng qua am_doc_mon().
 // Tao bang song sin trong code (khong dung am thanh tai tren mang). Moi tieng < 0,5 s.
 //   Chot mon      : 2 not DI LEN  880 -> 1320 Hz (vui, "xong")
 //   Chua ro       : 2 not DI XUONG 660 -> 440 Hz ("chua duoc")

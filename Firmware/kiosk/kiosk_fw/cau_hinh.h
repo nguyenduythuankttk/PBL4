@@ -67,15 +67,14 @@
 #define DEN_TRANG_THAI_PIN 48
 #define DEN_DO_SANG 24  // 0-255; den tren bo rat choi, de thap
 
-// --- GIAI DOAN 2 (DANG TAT, nguoi dung bao moi bat) ---
-// Nut QUET vat ly (T5 chua test): -1 = tat. Khi co: 14 (chan kia -> GND, INPUT_PULLUP). Chong doi NUT_CHONG_DOI_MS.
-#define NUT_QUET_PIN -1
+// --- GIAI DOAN 2: nut Quet vat ly va loa I2S ---
+// Nut QUET vat ly: GPIO 14, chan kia -> GND (INPUT_PULLUP). -1 = tat.
+#define NUT_QUET_PIN 14
 #define NUT_CHONG_DOI_MS 30
-// Loa MAX98357 (T4 chua dat): -1 = tat. So do chinh thuc BCLK 1, LRC 38, DIN 2 - NHUNG 1 va 38 dang la day cam ung
-// (BUS_RIENG) -> chot bus cam ung (cau b) va bang chan loa truoc khi bat. KHONG tu doi chan.
-#define LOA_BCLK -1
-#define LOA_LRC -1
-#define LOA_DIN -1
+// Loa MAX98357 theo phuong an B: BCLK 3, LRC 43 (TX), DIN 2. -1 = tat.
+#define LOA_BCLK 3
+#define LOA_LRC 43
+#define LOA_DIN 2
 #if CAM_UNG_BUS == BUS_RIENG && (LOA_BCLK == T_SCK || LOA_BCLK == T_MOSI || LOA_LRC == T_SCK || LOA_LRC == T_MOSI || \
                                  LOA_DIN == T_SCK || LOA_DIN == T_MOSI)
 #error "Chan loa trung chan cam ung BUS_RIENG (1, 38): chot lai bang chan truoc khi bat loa"
