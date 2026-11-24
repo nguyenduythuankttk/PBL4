@@ -75,6 +75,14 @@ class SellerRepository(private val http: HttpClient, private val auth: AuthRepos
         auth.authed("PATCH", "/users/me/store/menu/${item.foodId}/${enc(item.size)}", JSONObject().put("is_available", available))
     }
 
+    /** Sửa giá món (S1) và / hoặc còn bán: cùng route PATCH, trường nào null thì không gửi. */
+    suspend fun updateMenu(item: OwnMenuItem, price: Long?, available: Boolean?) {
+        val body = JSONObject()
+        if (price != null) body.put("price", price)
+        if (available != null) body.put("is_available", available)
+        auth.authed("PATCH", "/users/me/store/menu/${item.foodId}/${enc(item.size)}", body)
+    }
+
     suspend fun removeMenu(item: OwnMenuItem) {
         auth.authed("DELETE", "/users/me/store/menu/${item.foodId}/${enc(item.size)}")
     }
