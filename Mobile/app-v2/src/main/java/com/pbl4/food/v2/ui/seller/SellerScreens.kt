@@ -203,7 +203,10 @@ fun MyStoreRoute(onBack: () -> Unit, onCreate: () -> Unit, onEdit: () -> Unit, o
                 Spacer(Modifier.height(w * 0.04f))
                 BumpOutlineButton(stringResource(R.string.mystore_leave), { leaving = true }, Modifier.fillMaxWidth(), color = BumpTheme.colors.brick)
             }
-            claim != null -> Note(stringResource(R.string.mystore_claim_pending, claim.storeName))
+            claim != null -> {
+                ClaimedStoreCard(claim.storeName, null, w)
+                Note(stringResource(R.string.mystore_claim_pending, claim.storeName))
+            }
             else -> EmptyStore(w, onCreate)
         }
     }
@@ -271,7 +274,8 @@ private fun StoreSummary(store: Store, w: Dp) {
                 Text(store.name, style = scaled(BumpScale.section(), FontWeight.Bold), color = c.ink, maxLines = 2)
                 Text(store.address, style = scaled(BumpScale.small(), FontWeight.Normal), color = c.ink, maxLines = 2)
                 Text(
-                    stringResource(R.string.mystore_rating, store.rating, store.ratingCount) + " · " + store.openTime + "–" + store.closeTime,
+                    (if (store.ratingCount == 0) stringResource(R.string.store_no_rating) else stringResource(R.string.mystore_rating, store.rating, store.ratingCount)) +
+                        " · " + store.openTime + "–" + store.closeTime,
                     style = scaled(BumpScale.small(), FontWeight.SemiBold), color = c.ink,
                 )
             }

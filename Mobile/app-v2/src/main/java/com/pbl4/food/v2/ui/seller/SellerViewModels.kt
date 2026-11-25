@@ -11,6 +11,7 @@ import com.pbl4.food.v2.data.MyStore
 import com.pbl4.food.v2.data.OwnMenuItem
 import com.pbl4.food.v2.data.StoreImageRef
 import com.pbl4.food.v2.data.StoreInput
+import com.pbl4.food.v2.data.isStorePhone
 import com.pbl4.food.v2.data.normalizeTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -238,7 +239,7 @@ class StoreFormViewModel : ViewModel() {
             s.name.isBlank() -> R.string.storeform_name_required
             s.address.isBlank() -> R.string.storeform_address_required
             open == null || close == null -> R.string.storeform_time_invalid
-            s.phone.trim().length > 20 -> R.string.profile_phone_invalid
+            s.phone.isNotBlank() && !isStorePhone(s.phone) -> R.string.profile_phone_invalid
             else -> null
         }
         if (err != null) return _state.update { it.copy(errorRes = err) }
@@ -310,7 +311,7 @@ class ClaimStoreViewModel : ViewModel() {
         val s = _state.value
         if (s.sending) return
         val err = when {
-            s.phone.filter(Char::isDigit).length < 8 -> R.string.profile_phone_invalid
+            !isStorePhone(s.phone) -> R.string.profile_phone_invalid
             s.imageUrls.isEmpty() -> R.string.claim_photo_required
             else -> null
         }

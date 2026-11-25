@@ -125,6 +125,10 @@ class SellerRepository(private val http: HttpClient, private val auth: AuthRepos
 }
 
 private val HHMM = Regex("^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$")
+private val PHONE_CHARS = Regex("^\\+?[\\d\\s.-]+$") // như PHONE_RE của web admin (Web/js/stores/form.js)
+
+/** SĐT quán / nhận quán: chữ số, "+", khoảng trắng, chấm, gạch; 8–15 chữ số; tối đa 20 ký tự (server). */
+fun isStorePhone(text: String): Boolean = text.trim().let { it.length <= 20 && PHONE_CHARS.matches(it) && it.count(Char::isDigit) in 8..15 }
 
 /** "6:5" / "06:05" -> "06:05"; sai dạng trả null. Server nhận "HH:MM" (pkg/clock). */
 fun normalizeTime(text: String): String? {

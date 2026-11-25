@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { Printer, Search } from 'lucide'
 import { api, errorMessage } from '../shared/api.js'
 import { initAdmin } from '../shared/layout.js'
-import { btn, h, icon, loadingBlock, render, setBusy, showError, toast } from '../shared/ui.js'
+import { btn, fold, h, icon, loadingBlock, render, setBusy, showError, toast } from '../shared/ui.js'
 import { demoStoreButton } from './demo.js'
 
 initAdmin('qr')
@@ -75,7 +75,7 @@ function syncUrl() {
 }
 
 function drawPicker() {
-  const shown = stores.filter((s) => !filter || `${s.name} ${s.address}`.toLowerCase().includes(filter))
+  const shown = stores.filter((s) => !filter || fold(`${s.name} ${s.address}`).includes(fold(filter)))
   render(
     storesEl,
     h`<div class="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:px-6">

@@ -95,6 +95,6 @@ class HomeMappingTest {
         // chưa có vị trí: không lọc được, hiện mọi quán
         val noMe = buildHome(listOf(hoiAn, far, near), emptyList(), null, locationMissing = true, nearbyOnly = true)
         assertEquals(3, noMe.pins.size)
-        assertFalse(noMe.nearbyOnly)
+        assertTrue(noMe.nearbyOnly) // cần gạt giữ lựa chọn, vị trí về thì lọc
     }
 }

@@ -29,7 +29,7 @@ private object ImageCache : LruCache<String, ImageBitmap>(8)
  * tải bằng HttpURLConnection, thu nhỏ còn cạnh dài ≤ 1080px rồi giải mã. Lỗi / đang tải: nền chàm.
  */
 @Composable
-fun RemoteImage(url: String, contentDescription: String?, modifier: Modifier = Modifier) {
+fun RemoteImage(url: String, contentDescription: String?, modifier: Modifier = Modifier, placeholder: (@Composable () -> Unit)? = null) {
     var bitmap by remember(url) { mutableStateOf(ImageCache.get(url)) }
     LaunchedEffect(url) {
         if (bitmap == null) {
@@ -40,6 +40,8 @@ fun RemoteImage(url: String, contentDescription: String?, modifier: Modifier = M
     val image = bitmap
     if (image != null) {
         Image(image, contentDescription, modifier, contentScale = ContentScale.Crop)
+    } else if (placeholder != null) {
+        placeholder()
     } else {
         Box(modifier.background(BumpTheme.colors.indigo))
     }

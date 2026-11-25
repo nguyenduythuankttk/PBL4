@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,9 @@ internal val hasVietmapKey: Boolean get() = BuildConfig.VIETMAP_API_KEY.isNotEmp
 internal const val STYLE_URL = "https://maps.vietmap.vn/maps/styles/tm/style.json?apikey="
 private const val TRAIL_RADIUS_M = 200.0 // spec 1.8: vệt bán kính 150–300 m
 private val DANANG = VmLatLng(16.0544, 108.2022) // chưa có vị trí lẫn quán: mở ở Đà Nẵng (nơi demo)
+private const val ME_ZOOM = 14.5 // camera về vị trí của tôi
+// thu nhỏ dưới mức này thì ẩn ghim "vị trí của tôi" (người dùng 25/11); zoom 13 ≈ 6–7 km bề ngang màn, chỉnh ở đây
+private const val ME_MIN_ZOOM = 13.0
 
 private enum class Framed { None, Pins, Me }
 
@@ -76,7 +80,8 @@ private enum class Framed { None, Pins, Me }
  * nên dùng lại đúng ghim, sticker, vệt sơn xịt của khung minh hoạ.
  * Camera: có vị trí thì về vị trí của tôi; chưa có thì ôm các quán; không có gì thì Đà Nẵng.
  * Thu nhỏ bản đồ: ghim chồng nhau gom thành 1 ghim mang số quán (clusterPins), tính lại mỗi khi camera dừng;
- * bấm ghim gom thì phóng tới vừa các quán trong nhóm.
+ * bấm ghim gom thì phóng tới vừa các quán trong nhóm. Ghim "vị trí của tôi" ẩn khi zoom dưới [ME_MIN_ZOOM].
+ * [HomeUiState.located] tăng (nút vị trí, rồi vị trí mới về) thì đưa camera về vị trí của tôi.
  */
 @Composable
 internal fun HomeVietmap(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Unit, modifier: Modifier) {
@@ -137,7 +142,7 @@ internal fun HomeVietmap(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Uni
         val m = map ?: return@LaunchedEffect
         val me = state.meLatLng
         if (me != null && framed != Framed.Me) {
-            m.animateCamera(CameraUpdateFactory.newLatLngZoom(VmLatLng(me.latitude, me.longitude), 14.5))
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(VmLatLng(me.latitude, me.longitude), ME_ZOOM))
             framed = Framed.Me
         } else if (me == null && framed == Framed.None && state.pins.isNotEmpty()) {
             val points = state.pins.map { VmLatLng(it.lat, it.lng) }
@@ -147,6 +152,12 @@ internal fun HomeVietmap(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Uni
             )
             framed = Framed.Pins
         }
+    }
+    LaunchedEffect(map, state.located) {
+        val m = map ?: return@LaunchedEffect
+        val me = state.meLatLng ?: return@LaunchedEffect
+        // đang phóng gần hơn thì giữ độ phóng, chỉ dời về tôi
+        if (state.located > 0) m.animateCamera(CameraUpdateFactory.newLatLngZoom(VmLatLng(me.latitude, me.longitude), maxOf(m.cameraPosition.zoom, ME_ZOOM)))
     }
 
     val description = stringResource(R.string.cd_map_placeholder)
@@ -195,7 +206,9 @@ internal fun HomeVietmap(state: HomeUiState, pinSize: Dp, onPin: (MapPin) -> Uni
                 }
             }
         }
-        state.meLatLng?.let { me ->
+        // derivedStateOf: chỉ dựng lại khi qua ngưỡng zoom, không phải mỗi khung hình camera
+        val showMe by remember(m) { derivedStateOf { tick >= 0 && m.cameraPosition.zoom >= ME_MIN_ZOOM } }
+        if (showMe) state.meLatLng?.let { me ->
             Pin(
                 size = pinSize * 0.8f,
                 onClick = {},
@@ -221,12 +234,12 @@ private fun spreadOf(points: List<VmLatLng>): Double =
 
 /**
  * Camera vừa các điểm: chừa trên cho thân ghim (đầu nhọn ở toạ độ, thân ở phía trên) và câu nhắc vị trí nếu đang hiện
- * ([hint]), chừa đáy cho 2 nút vuông.
+ * ([hint]), chừa đáy cho hàng nút vuông và nút vị trí phía trên cần gạt (đỉnh nút ~160dp trên đáy bản đồ ở bề ngang 360).
  */
 private fun fitUpdate(points: List<VmLatLng>, density: Density, hint: Boolean) =
     CameraUpdateFactory.newLatLngBounds(
         LatLngBounds.Builder().includes(points).build(),
-        px(density, 48), px(density, if (hint) 176 else 96), px(density, 48), px(density, 112),
+        px(density, 48), px(density, if (hint) 176 else 96), px(density, 48), px(density, 168),
     )
 
 /** Lòng ghim gom: số quán, chữ đậm màu mực trên nền kem (không có mockup: giữ khung ghim, thay sticker bằng số). */

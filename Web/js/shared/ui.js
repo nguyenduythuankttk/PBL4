@@ -69,6 +69,8 @@ export const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&
 export const E164_RE = /^\+[1-9]\d{1,14}$/
 export const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** Chữ để lọc không dấu, đ = d (như collation MySQL ở server): "Bánh giò" -> "banh gio" */
+export const fold = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
 const DECIMAL_RE = /^-?\d+(\.\d+)?$/
 
 /** Số nguyên dương (ID trên đường dẫn) */

@@ -206,6 +206,13 @@ func TestAdminWriteViSyncAndCascade(t *testing.T) {
 	if w, _ := do(t, r, call{method: "PATCH", path: base, body: `{"region":"tay"}`}); w.Code != 400 {
 		t.Fatalf("region sai: %d", w.Code)
 	}
+	// "" = về chưa rõ (web gửi khi chọn "Chưa rõ")
+	if w, out := do(t, r, call{method: "PATCH", path: base, body: `{"region":"","vegetarian":""}`}); w.Code != 200 || out["region"] != nil || out["vegetarian"] != nil {
+		t.Fatalf("PATCH rong: %d %v", w.Code, out)
+	}
+	if w, out := do(t, r, call{method: "PATCH", path: base, body: `{"region":"trung","vegetarian":"no"}`}); w.Code != 200 || out["region"] != "trung" {
+		t.Fatalf("PATCH lai: %d %v", w.Code, out)
+	}
 
 	// 3 câu lỗi mới
 	for _, tc := range []struct{ path, body, want string }{

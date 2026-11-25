@@ -61,6 +61,9 @@ abstract class OtpFlowViewModel : ViewModel() {
     protected abstract suspend fun send(email: String)
     protected abstract suspend fun verify(email: String, otp: String)
 
+    /** Câu báo cho lỗi [e]; luồng nào cần câu riêng thì ghi đè. */
+    protected open fun errorOf(e: Exception): Int = ErrorMessages.of(e)
+
     protected fun startSend(email: String) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, errorRes = null) }
@@ -70,7 +73,7 @@ abstract class OtpFlowViewModel : ViewModel() {
                 _state.update { it.copy(busy = false, otpEmail = email) }
                 startTimer()
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, errorRes = ErrorMessages.of(e)) }
+                _state.update { it.copy(busy = false, errorRes = errorOf(e)) }
             }
         }
     }
@@ -94,7 +97,7 @@ abstract class OtpFlowViewModel : ViewModel() {
                 verify(email, otp)
                 _state.update { it.copy(busy = false, done = true) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, errorRes = ErrorMessages.of(e)) }
+                _state.update { it.copy(busy = false, errorRes = errorOf(e)) }
             }
         }
     }
@@ -125,7 +128,7 @@ abstract class OtpFlowViewModel : ViewModel() {
                 backToForm()
                 onDone()
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, errorRes = ErrorMessages.of(e)) }
+                _state.update { it.copy(busy = false, errorRes = errorOf(e)) }
             }
         }
     }
@@ -197,6 +200,10 @@ class EmailChangeViewModel : OtpFlowViewModel() {
 
     override suspend fun send(email: String) = AppGraph.account.sendEmailOtp(email, currentOtp)
     override suspend fun verify(email: String, otp: String) = AppGraph.account.changeEmail(email, otp, currentOtp)
+
+    // "Email này đã có tài khoản. Đăng nhập nhé." chỉ hợp lúc đăng ký: ở đây người dùng đang đăng nhập rồi
+    override fun errorOf(e: Exception): Int =
+        super.errorOf(e).let { if (it == R.string.error_email_in_use) R.string.error_email_in_use_other else it }
 }
 
 /** Thêm / đổi SĐT (Sửa hồ sơ): [AccountOtpViewModel] xong mới mở ô SĐT; mã [otp] gửi kèm lúc Lưu. Lớp riêng = ViewModel riêng. */

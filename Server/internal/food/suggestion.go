@@ -131,7 +131,9 @@ func (svc *Service) SuggestionGroups(me uuid.UUID, withItems bool) ([]Suggestion
 // ponytail: gom trong Go, không phân trang; chuyển sang GROUP BY khi bảng lên hàng chục nghìn dòng
 func (svc *Service) groups(q *gorm.DB, me uuid.UUID, withItems bool) ([]SuggestionGroup, error) {
 	var rows []Suggestion
-	if err := q.Order("created_at, suggestion_id").Find(&rows).Error; err != nil {
+	// tài khoản đã xoá (xoá mềm nên khoá ngoại CASCADE không chạy): phiếu của họ không còn được đếm
+	active := svc.repo.db.Model(&user.User{}).Select("user_id")
+	if err := q.Where("user_id IN (?)", active).Order("created_at, suggestion_id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := []SuggestionGroup{}

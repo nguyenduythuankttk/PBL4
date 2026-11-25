@@ -44,6 +44,8 @@ data class HomeLoadState(
     val me: LatLng? = null,
     /** Đã thử đọc vị trí xong (có hay không): chỉ khi đó mới hiện câu nhắc bật vị trí, tránh nháy lúc đang đọc */
     val locateDone: Boolean = false,
+    /** Đếm lần bấm nút vị trí + lần vị trí mới của nó về (HomeUiState.located) */
+    val located: Int = 0,
 )
 
 /**
@@ -64,6 +66,19 @@ class HomeViewModel : ViewModel() {
             launch { runCatching { AppGraph.stores.list() }.onSuccess { s -> _state.update { it.copy(stores = s) } } }
             val me = runCatching { LocationReader.current(app) }.getOrNull() // chưa có quyền / tắt định vị: null
             _state.update { it.copy(me = me, locateDone = true) }
+        }
+    }
+
+    /**
+     * Nút vị trí: đưa camera về vị trí đang có ngay, rồi đọc vị trí mới (người dùng có thể đã đi xa từ lần vào màn)
+     * và đưa về lần nữa. Đọc hỏng thì giữ vị trí cũ.
+     */
+    fun locate(context: Context) {
+        val app = context.applicationContext
+        _state.update { it.copy(located = it.located + 1) }
+        viewModelScope.launch {
+            val me = runCatching { LocationReader.current(app) }.getOrNull() ?: return@launch
+            _state.update { it.copy(me = me, locateDone = true, located = it.located + 1) }
         }
     }
 }
@@ -87,6 +102,7 @@ internal fun HomeRoute(
     var nearbyOnly by rememberSaveable { mutableStateOf(false) }
     val ui = remember(state, nearbyOnly) {
         buildHome(state.stores, state.checkins, state.me, locationMissing = state.locateDone && state.me == null, nearbyOnly = nearbyOnly)
+            .copy(located = state.located)
     }
     HomeScreen(
         ui,
@@ -100,6 +116,7 @@ internal fun HomeRoute(
         onCamera = onCamera,
         useVietmap = hasVietmapKey,
         onNearbyOnly = { nearbyOnly = it },
+        onLocate = { vm.locate(context) },
         onEnableLocation = {
             val lm = context.getSystemService(LocationManager::class.java)
             when {

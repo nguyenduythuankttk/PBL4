@@ -26,6 +26,15 @@ class SellerLogicTest {
     }
 
     @Test
+    fun checksStorePhone() {
+        assertTrue(isStorePhone("0905123456"))
+        assertTrue(isStorePhone(" +84 905.123-456 "))
+        assertTrue(!isStorePhone("123")) // lỗi 25/11: form Sửa quán lưu "123"
+        assertTrue(!isStorePhone("0905abc456"))
+        assertTrue(!isStorePhone("0905 123 456 789 0123")) // > 20 ký tự
+    }
+
+    @Test
     fun formatsMenuPrice() {
         assertEquals("25.000 đ", formatPrice("25000"))
         assertEquals("1.250.000 đ", formatPrice("1250000.00"))
