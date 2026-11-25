@@ -346,7 +346,7 @@ private fun PostCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Avatar(post.author, BumpScale.dp(0.11f, 40f, 52f), image = post.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+                Avatar(post.author, BumpScale.dp(0.11f, 40f, 52f), url = post.avatarUrl)
                 Column(Modifier.weight(1f)) {
                     Text(post.author, style = scaled(BumpScale.sp(0.06f, 20f, 24f), FontWeight.Bold), color = c.ink)
                     Text(agoText(post.createdAtMillis), style = scaled(BumpScale.small(), FontWeight.Normal), color = c.ink.copy(alpha = 0.7f))
@@ -420,7 +420,7 @@ private fun CommentBubble(comment: CommentItem, w: Dp, modifier: Modifier = Modi
     val c = BumpTheme.colors
     val text = translatedText(comment.text)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Avatar(comment.author, w * 0.11f, image = comment.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+        Avatar(comment.author, w * 0.11f, url = comment.avatarUrl)
         Box(
             Modifier
                 .weight(1f, fill = false)

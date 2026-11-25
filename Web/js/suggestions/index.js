@@ -26,7 +26,7 @@ async function load() {
   }
   render(
     list,
-    h`<div class="overflow-x-auto">
+    h`<div class="relative overflow-x-auto">
       <table class="w-full min-w-[50rem] text-left text-sm [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
         <thead class="border-b border-line text-[13px] whitespace-nowrap text-muted">
           <tr>

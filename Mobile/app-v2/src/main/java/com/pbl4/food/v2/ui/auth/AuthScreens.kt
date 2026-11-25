@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -177,29 +181,31 @@ fun RegisterScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var edited by remember { mutableStateOf(false) } // sửa ô sau khi báo lỗi thì ẩn câu lỗi cũ, bấm Đăng ký lại thì hiện
+    val submit = { edited = false; onRegister(name, email, password) }
     AuthScaffold(R.string.register_title, onBack, modifier) { w ->
         BumpLogo(w * 0.5f)
         BumpTextField(
-            name, { name = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.register_name),
+            name, { name = it; edited = true }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.register_name),
             icon = BumpIcons.Person, iconFill = BumpTheme.colors.turmeric,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), seed = 181,
         )
         BumpTextField(
-            email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_email),
+            email, { email = it; edited = true }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_email),
             icon = BumpIcons.Mail, iconFill = MailCream,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), seed = 182,
         )
         BumpTextField(
-            password, { password = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
+            password, { password = it; edited = true }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.login_password),
             icon = BumpIcons.Lock, iconFill = BumpTheme.colors.turmeric,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onRegister(name, email, password) }),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
             visualTransformation = PasswordVisualTransformation(), seed = 183,
         )
-        ErrorLine(errorRes)
+        ErrorLine(errorRes.takeUnless { edited })
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(w * 0.05f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (busy) CircularProgressIndicator(color = BumpTheme.colors.turmeric)
-            else BumpButton(stringResource(R.string.register_button), { onRegister(name, email, password) }, Modifier.fillMaxWidth())
+            else BumpButton(stringResource(R.string.register_button), submit, Modifier.fillMaxWidth())
             BumpOutlineButton(stringResource(R.string.login_google), onGoogle, Modifier.fillMaxWidth())
         }
         BumpTextLink(stringResource(R.string.login_button), onLogin)
@@ -226,6 +232,9 @@ fun OtpScreen(
 ) {
     val c = BumpTheme.colors
     var code by rememberSaveable { mutableStateOf("") }
+    // bàn phím số che nửa dưới (câu lỗi, nút, đồng hồ): có lỗi thì cuộn câu lỗi lên trên bàn phím
+    val errorView = remember { BringIntoViewRequester() }
+    LaunchedEffect(errorRes) { if (errorRes != null) errorView.bringIntoView() }
     AuthScaffold(R.string.otp_title, onBack, modifier, sideFraction = 0.05f) { w ->
         // tranh phong bì illus_envelope (lượt D, thay bản tạm cắt từ mockup)
         androidx.compose.foundation.Image(
@@ -234,7 +243,7 @@ fun OtpScreen(
         )
         Text(maskEmail(email), style = scaled(BumpScale.row(), FontWeight.Bold), color = c.ink)
         OtpBoxes(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it; if (it.length == 6) onSubmit(it) }, w)
-        ErrorLine(errorRes)
+        ErrorLine(errorRes, Modifier.bringIntoViewRequester(errorView))
         if (busy) CircularProgressIndicator(color = c.turmeric)
         else BumpButton(stringResource(R.string.otp_confirm), { onSubmit(code) }, Modifier.fillMaxWidth().height(w * 0.18f), textSize = BumpScale.sp(0.085f, 26f, 34f))
         if (secondsLeft > 0) {
@@ -327,9 +336,9 @@ internal fun AuthScaffold(
 }
 
 @Composable
-internal fun ErrorLine(errorRes: Int?) {
+internal fun ErrorLine(errorRes: Int?, modifier: Modifier = Modifier) {
     errorRes?.let {
-        Text(stringResource(it), style = com.pbl4.food.v2.ui.components.scaled(BumpScale.field(), FontWeight.SemiBold), color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
+        Text(stringResource(it), modifier, style = com.pbl4.food.v2.ui.components.scaled(BumpScale.field(), FontWeight.SemiBold), color = BumpTheme.colors.brick, textAlign = TextAlign.Center)
     }
 }
 

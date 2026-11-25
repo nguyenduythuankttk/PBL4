@@ -74,6 +74,8 @@ services:
       context: Web
       args:
         VITE_API_URL: ${VITE_API_URL:?}
+        VITE_AI_URL: ${VITE_AI_URL:-}
+        VITE_APP_DOWNLOAD_URL: ${VITE_APP_DOWNLOAD_URL:-}
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8000}:80"

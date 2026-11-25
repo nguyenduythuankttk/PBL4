@@ -317,9 +317,9 @@ fun BumpDangerButton(
     }
 }
 
-/** Ảnh đại diện tròn viền mực; chưa có ảnh thì tranh mặc định illus_avatar_default (không dùng chữ cái, SUA-TRANG-10-17). */
+/** Ảnh đại diện tròn viền mực; chưa có ảnh, đang tải hay link hỏng thì tranh mặc định illus_avatar_default (không dùng chữ cái, SUA-TRANG-10-17). */
 @Composable
-fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier, image: (@Composable () -> Unit)? = null) {
+fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier, url: String? = null) {
     val c = BumpTheme.colors
     Box(
         modifier
@@ -329,12 +329,14 @@ fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier, image: (@Compo
             .handBorder(c.ink, CircleShape, seed = 91, width = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (image != null) image()
-        else androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.pbl4.food.v2.R.drawable.illus_avatar_default),
-            contentDescription = name,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val default = @Composable {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.pbl4.food.v2.R.drawable.illus_avatar_default),
+                contentDescription = name,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (url != null) com.pbl4.food.v2.ui.common.RemoteImage(url, name, Modifier.fillMaxSize(), placeholder = default) else default()
     }
 }
 

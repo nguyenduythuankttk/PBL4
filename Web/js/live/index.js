@@ -136,7 +136,8 @@ let lastScans = ''
 async function pollScans() {
   render('#scans-spinner', icon(LoaderCircle, 'size-4 animate-spin text-muted'))
   try {
-    const data = await api('/scans', { query: { page: 1, size: 8 } })
+    // /admin/scans: mọi máy, cả lượt quét kiosk không gắn người dùng (/scans chỉ có lượt của admin đang đăng nhập)
+    const data = await api('/admin/scans', { query: { page: 1, size: 8 } })
     // chỉ vẽ lại khi có thay đổi để ảnh không nháy mỗi 3 giây
     const key = JSON.stringify(data.items)
     if (key !== lastScans) {

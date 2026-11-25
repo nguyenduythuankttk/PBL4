@@ -8,10 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.pbl4.food.v2.ui.components.ColorIcon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -119,8 +122,10 @@ data class HomeUiState(
     val meLatLng: LatLng? = null,
     /** Chưa lấy được vị trí: hiện câu nhắc + nút bật vị trí trên bản đồ (Q6 mục 1) */
     val locationMissing: Boolean = false,
-    /** Đang lọc "Trong 5 km" (chỉ true khi có vị trí) */
+    /** Cần gạt "Trong 5 km" đang bật; chưa có vị trí thì chưa lọc ghim, vị trí về mới lọc */
     val nearbyOnly: Boolean = false,
+    /** Tăng khi bấm nút vị trí và khi vị trí mới của lần bấm đó về: bản đồ Vietmap đưa camera về [meLatLng] */
+    val located: Int = 0,
 )
 
 /**
@@ -147,6 +152,8 @@ fun HomeScreen(
     useVietmap: Boolean = false,
     onEnableLocation: () -> Unit = {},
     onNearbyOnly: (Boolean) -> Unit = {},
+    /** Nút vị trí: đọc lại vị trí, tăng [HomeUiState.located] */
+    onLocate: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     var expanded by remember { mutableStateOf(initiallyExpanded) }
@@ -182,8 +189,6 @@ fun HomeScreen(
                 else MapPlaceholder(state, pinSize, onPin, Modifier.fillMaxSize())
                 if (state.locationMissing) {
                     LocationHint(onEnableLocation, Modifier.align(Alignment.TopCenter).padding(horizontal = side, vertical = 12.dp))
-                } else if (state.me != null) {
-                    NearbyFilter(state.nearbyOnly, onNearbyOnly, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                 }
                 HomeSheet(
                     expanded = expanded,
@@ -196,7 +201,19 @@ fun HomeScreen(
                     sidePadding = side,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     onCamera = onCamera,
-                )
+                ) {
+                    // thiếu quyền / tắt định vị: nút vị trí và bật cần gạt (lọc cần vị trí) mở luồng bật vị trí;
+                    // cần gạt vẫn nhận lựa chọn, vị trí về thì lọc
+                    MapControls(
+                        nearbyOnly = state.nearbyOnly,
+                        rowHeight = square,
+                        onLocate = { if (state.locationMissing) onEnableLocation() else onLocate() },
+                        onNearbyOnly = {
+                            onNearbyOnly(it)
+                            if (it && state.locationMissing) onEnableLocation()
+                        },
+                    )
+                }
             }
         }
     }
@@ -246,37 +263,71 @@ private fun LocationHint(onEnable: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * Lọc ghim (người dùng 23/11, không có mockup): 2 nút viên thuốc "Tất cả quán" / "Trong 5 km" giữa mép trên bản đồ,
- * kiểu nút lọc Trang 8: nút chọn nền vàng nghệ chữ mực, nút kia nền mực chữ kem.
+ * Góc dưới phải, ngang hàng nút vuông (người dùng 25/11, không có mockup): cần gạt lọc quán "Tất cả quán" /
+ * "Trong 5 km", nút về vị trí của tôi ở trên. Thay 2 nút viên thuốc giữa mép trên bản đồ (23/11).
  */
 @Composable
-private fun NearbyFilter(nearbyOnly: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterPill(R.string.home_filter_all, !nearbyOnly, 261) { onChange(false) }
-        FilterPill(R.string.home_filter_near, nearbyOnly, 262) { onChange(true) }
+private fun MapControls(nearbyOnly: Boolean, rowHeight: Dp, onLocate: () -> Unit, onNearbyOnly: (Boolean) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LocateButton(onLocate)
+        Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) { NearbySwitch(nearbyOnly, onNearbyOnly) }
     }
 }
 
+/** Nút tròn nền kem 48dp, ghim đỏ gạch, bóng như nút vuông. */
 @Composable
-private fun FilterPill(label: Int, selected: Boolean, seed: Int, onClick: () -> Unit) {
+private fun LocateButton(onClick: () -> Unit) {
     val c = BumpTheme.colors
-    val shape = RoundedCornerShape(50)
+    val description = stringResource(R.string.cd_my_location)
     Box(
         Modifier
-            .heightIn(min = 48.dp) // vùng chạm 48dp dù nút vẽ thấp hơn
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+            .size(48.dp)
+            .shadow(6.dp, CircleShape, ambientColor = c.ink, spotColor = c.ink)
+            .clip(CircleShape)
+            .background(c.paper)
+            .clickable(role = Role.Button, onClick = onClick)
+            .handBorder(c.ink, CircleShape, seed = 263)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
+    ) { ColorIcon(BumpIcons.Pin, 28.dp, fill = c.brick) }
+}
+
+/**
+ * Cần gạt nhỏ 48×28dp: bật ("Trong 5 km") = rãnh vàng nghệ, núm mực bên phải; tắt ("Tất cả quán") = rãnh mực, núm kem
+ * bên trái (màu như nút lọc Trang 8). Dưới rãnh là nhãn chế độ đang chọn trên nền mực để đọc được trên vệt sơn.
+ */
+@Composable
+private fun NearbySwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = BumpTheme.colors
+    val description = stringResource(R.string.home_filter_near)
+    val pill = RoundedCornerShape(50)
+    val thumbX by animateDpAsState(if (on) 22.dp else 2.dp, label = "nearbyThumb")
+    Column(
+        Modifier
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = description }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        Box(
+            Modifier
+                .size(width = 48.dp, height = 28.dp)
+                .clip(pill)
+                .background(if (on) c.turmeric else c.ink.copy(alpha = 0.92f))
+                .handBorder(if (on) c.ink else c.paper, pill, seed = 261, width = 2.dp),
+        ) {
+            Box(Modifier.offset(x = thumbX, y = 2.dp).size(24.dp).background(if (on) c.ink else c.paper, CircleShape))
+        }
         Text(
-            stringResource(label),
-            style = scaled(BumpScale.sp(0.042f, 14f, 18f), FontWeight.Bold),
-            color = if (selected) c.ink else c.paper,
+            stringResource(if (on) R.string.home_filter_near else R.string.home_filter_all),
+            style = scaled(12.sp, FontWeight.Bold),
+            color = c.paper,
             maxLines = 1,
             modifier = Modifier
-                .clip(shape)
-                .background(if (selected) c.turmeric else c.ink.copy(alpha = 0.92f))
-                .handBorder(if (selected) c.ink else c.paper, shape, seed = seed)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .clearAndSetSemantics {} // TalkBack đọc tên + trạng thái của cần gạt, không đọc nhãn
+                .background(c.ink.copy(alpha = 0.92f), pill)
+                .padding(horizontal = 6.dp, vertical = 1.dp),
         )
     }
 }

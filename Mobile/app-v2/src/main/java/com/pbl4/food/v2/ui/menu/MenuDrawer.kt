@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,6 +92,7 @@ fun MenuDrawer(open: Boolean, selected: MenuItem?, onPick: (MenuItem) -> Unit, o
                     .background(c.paper)
                     .paperGrain(c.ink, seed = 311)
                     .statusBarsPadding()
+                    .navigationBarsPadding() // dòng cuối không nằm dưới nút Back/Home của máy
                     .padding(top = w * 0.06f),
             ) {
                 // đầu ngăn kéo: logo 0,28W + "SAN" chữ hẹp đậm 0,22W (đo mockup bump-man-thieu-1)

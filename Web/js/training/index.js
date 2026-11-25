@@ -187,7 +187,7 @@ function drawVersions() {
     versionsEl,
     'Version model',
     'Mỗi lượt train đạt kiểm định tạo 1 version. Version mới nhận sai nhiều hơn thì dùng lại version cũ (nạp lại ngay, không khởi động lại AI).',
-    h`<div class="-mx-5 overflow-x-auto sm:-mx-6"><table class="w-full min-w-[44rem] text-left text-sm [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
+    h`<div class="relative -mx-5 overflow-x-auto sm:-mx-6"><table class="w-full min-w-[44rem] text-left text-sm [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
       <thead class="border-y border-line text-[13px] whitespace-nowrap text-muted"><tr>
         <th scope="col" class="px-4 py-3 font-medium">Version</th><th scope="col" class="px-4 py-3 font-medium">Tạo lúc</th>
         <th scope="col" class="px-4 py-3 font-medium">30 món gốc</th><th scope="col" class="px-4 py-3 font-medium">Món mới (top-1 trên ảnh kiểm tra)</th>

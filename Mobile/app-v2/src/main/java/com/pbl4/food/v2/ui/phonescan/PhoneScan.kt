@@ -310,6 +310,7 @@ fun PhoneScanRoute(
         onUseKiosk = onUseKiosk,
         onToggle = { capture -> if (s.status == SessionStatus.Scanning) vm.stop() else vm.start(capture) },
         onStartAuto = { capture -> vm.start(capture) },
+        onNotifications = { onTab(BumpTab.Notifications) },
     )
     if (s.ask.isNotEmpty()) StoreAskDialog(s.ask, s.scan?.results?.firstOrNull()?.name, onPick = { vm.answer(it) }, onDismiss = { vm.answer(null) })
     s.momentStore?.let { CheckinMoment(it, onDone = vm::momentDone) }
@@ -328,6 +329,7 @@ fun PhoneScanScreen(
     onToggle: (suspend () -> ByteArray?) -> Unit,
     onStartAuto: (suspend () -> ByteArray?) -> Unit = {},
     showCamera: Boolean = true,
+    onNotifications: () -> Unit = {},
 ) {
     val c = BumpTheme.colors
     var capture by remember { mutableStateOf<(suspend () -> ByteArray?)?>(null) }
@@ -345,7 +347,7 @@ fun PhoneScanScreen(
             BumpHeader(
                 title = stringResource(R.string.phone_scan_title),
                 start = HeaderAction(BumpIcons.Back, stringResource(R.string.cd_back), onBack),
-                end = listOf(HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), {})),
+                end = listOf(HeaderAction(BumpIcons.Bell, stringResource(R.string.cd_nav_notifications), onNotifications)),
             )
         },
     ) { inner ->

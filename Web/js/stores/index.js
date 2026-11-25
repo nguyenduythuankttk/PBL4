@@ -75,7 +75,9 @@ function draw(data, q) {
       list,
       q
         ? emptyState({ art: 'search', title: 'Không có quán phù hợp', description: `Không tìm thấy quán nào có tên hoặc địa chỉ chứa “${q}”.`, action: h`<button type="button" class="${btn()}" data-clear>Xoá từ khoá</button>` })
-        : emptyState({ art: 'stall', title: 'Chưa có quán nào', description: 'Thêm quán đầu tiên để bắt đầu xây dựng menu.', action: h`<a href="/stores/new.html" class="${btn('primary')}">${icon(Plus)}Thêm quán</a>` }),
+        : onlyHidden.checked
+          ? emptyState({ art: 'search', title: 'Không có quán nào đang bị ẩn', description: 'Quán có từ 10 đánh giá và dưới 3.5 điểm sẽ bị ẩn sau lần quét.' })
+          : emptyState({ art: 'stall', title: 'Chưa có quán nào', description: 'Thêm quán đầu tiên để bắt đầu xây dựng menu.', action: h`<a href="/stores/new.html" class="${btn('primary')}">${icon(Plus)}Thêm quán</a>` }),
     )
     list.querySelector('[data-clear]')?.addEventListener('click', stores.clear)
     return

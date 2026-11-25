@@ -89,8 +89,9 @@ class FoodSuggestViewModel : ViewModel() {
     private val _state = MutableStateFlow(FoodSuggestUiState())
     val state: StateFlow<FoodSuggestUiState> = _state.asStateFlow()
 
+    /** Gọi mỗi lần vào màn: ViewModel sống theo Activity nên bỏ câu báo của lần trước (kể cả của tài khoản trước). */
     fun load() {
-        _state.update { it.copy(loading = it.items.isEmpty(), errorRes = null) }
+        _state.update { it.copy(loading = it.items.isEmpty(), errorRes = null, notice = null) }
         viewModelScope.launch {
             try {
                 val items = AppGraph.foodSuggestions.list()

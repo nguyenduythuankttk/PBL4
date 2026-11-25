@@ -95,6 +95,21 @@ func TestFoodSuggestionsGroupDuplicates(t *testing.T) {
 		t.Fatalf("admin list: %+v", all)
 	}
 
+	// tài khoản bị xoá (xoá mềm, CASCADE không chạy): phiếu của người đó không còn được đếm
+	if err := db.Delete(b).Error; err != nil {
+		t.Fatal(err)
+	}
+	mine = nil
+	_ = json.Unmarshal(call(a, "GET", "/food-suggestions", "").Body.Bytes(), &mine)
+	if len(mine) != 1 || mine[0].Key != "bun_cha" || mine[0].Count != 1 {
+		t.Fatalf("user list after b deleted: %+v", mine)
+	}
+	all = nil
+	_ = json.Unmarshal(call(nil, "GET", "/admin/food-suggestions", "").Body.Bytes(), &all)
+	if len(all) != 1 || len(all[0].Items) != 1 {
+		t.Fatalf("admin list after b deleted: %+v", all)
+	}
+
 	if w := call(nil, "DELETE", "/admin/food-suggestions/bun_cha", ""); w.Code != 204 {
 		t.Fatalf("DELETE: %d %s", w.Code, w.Body)
 	}

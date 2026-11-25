@@ -18,9 +18,9 @@ type UpdateRequest struct {
 	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"`
 	SearchKey   []string `json:"search_key"`
 	Description *string  `json:"description"`
-	// "" = xoá về chưa rõ (null)
-	Region     *string `json:"region" binding:"omitempty,oneof=bac trung nam"`
-	Vegetarian *string `json:"vegetarian" binding:"omitempty,oneof=yes no depends"`
+	// "" = xoá về chưa rõ (null); omitempty chỉ bỏ qua con trỏ nil nên oneof phải nhận cả ''
+	Region     *string `json:"region" binding:"omitempty,oneof='' bac trung nam"`
+	Vegetarian *string `json:"vegetarian" binding:"omitempty,oneof='' yes no depends"`
 }
 
 // TranslationRequest: PUT /admin/foods/:id/translations/:lang, và từng tiếng trong 1 món của import
