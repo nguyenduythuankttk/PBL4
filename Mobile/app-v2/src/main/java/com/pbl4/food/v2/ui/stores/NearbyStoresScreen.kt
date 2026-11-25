@@ -94,13 +94,14 @@ data class NearbyStore(
 
 /**
  * Dữ liệu Trang 8. Danh sách [stores] đã lọc + sắp xếp sẵn theo [filter] (ViewModel làm, màn chỉ hiển thị).
- * [foodName] khác null = đang tìm quán có món này (mở từ nút "Tìm quán" ở Trang 6), hiện dưới hàng lọc.
+ * [foodName] khác null = đang tìm quán có món này (mở từ nút "Tìm quán" ở Trang 6), hiện dưới hàng lọc; [foodLang] = tiếng của nó.
  */
 @Immutable
 data class NearbyStoresUiState(
     val stores: List<NearbyStore>,
     val filter: StoreFilter,
     val foodName: String? = null,
+    val foodLang: String = "vi",
     /** Vị trí của tôi trên bản đồ giữ chỗ (0..1); null = chưa có quyền vị trí */
     val me: Offset? = null,
 )
@@ -158,7 +159,7 @@ fun NearbyStoresScreen(
                     )
                     state.foodName?.let { food ->
                         Text(
-                            stringResource(R.string.stores_for_food, translatedText(food)),
+                            stringResource(R.string.stores_for_food, translatedText(food, state.foodLang)),
                             style = BumpTheme.typography.label,
                             color = c.paper,
                             maxLines = 1,

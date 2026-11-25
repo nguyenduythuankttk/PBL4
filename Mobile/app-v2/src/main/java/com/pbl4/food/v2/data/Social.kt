@@ -3,8 +3,11 @@ package com.pbl4.food.v2.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Món rút gọn (GET /foods): đủ để đổi food_id <-> mã món (label) và hiện tên. */
-data class FoodBrief(val id: Long, val name: String, val label: String)
+/**
+ * Món rút gọn (GET /foods): đủ để đổi food_id <-> mã món (label) và hiện tên.
+ * [lang] = tiếng của [name] do server trả (thiếu bản dịch thì server lùi về vi); truyền vào translatedText để không dịch chồng.
+ */
+data class FoodBrief(val id: Long, val name: String, val label: String, val lang: String = "vi")
 
 /** Bài đăng cộng đồng (GET /posts, MongoDB). */
 data class Post(
@@ -24,7 +27,10 @@ data class Post(
 /** Bình luận (GET /posts/:id/comments). [userId] để biết bình luận của mình (nút ⋯ Sửa / Xoá, lượt G). */
 data class Comment(val id: String, val author: String, val avatarUrl: String?, val content: String, val userId: String = "")
 
-internal fun parseFoodBrief(o: JSONObject) = FoodBrief(o.getLong("food_id"), o.optString("name"), o.optString("label")).also {
+internal fun parseFoodBrief(o: JSONObject) = FoodBrief(
+    o.getLong("food_id"), o.optString("name"), o.optString("label"),
+    lang = o.stringOrNull("lang")?.takeIf { it.isNotBlank() } ?: "vi", // server cũ chưa trả lang: tên luôn tiếng Việt
+).also {
     // tên theo ngôn ngữ app + tên tiếng Việt (A7) -> bảng tra sticker
     FoodNames.remember(it.name, it.label)
     FoodNames.remember(o.stringOrNull("name_vi"), it.label)

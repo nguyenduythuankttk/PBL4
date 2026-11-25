@@ -140,12 +140,15 @@ fun CheckinMoment(storeName: String, onDone: () -> Unit, modifier: Modifier = Mo
  *   nắng), link "Không phải quán nào", nút "Xác nhận".
  */
 @Composable
-fun StoreAskDialog(stores: List<NearbyStoreHit>, foodName: String?, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
-    if (stores.size == 1) StoreAskOne(stores[0], foodName, onPick, onDismiss) else StoreAskMany(stores.take(3), onPick, onDismiss)
+fun StoreAskDialog(
+    stores: List<NearbyStoreHit>, foodName: String?, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit,
+    foodLang: String = "vi", // tiếng của [foodName] (Candidate.lang)
+) {
+    if (stores.size == 1) StoreAskOne(stores[0], foodName, foodLang, onPick, onDismiss) else StoreAskMany(stores.take(3), onPick, onDismiss)
 }
 
 @Composable
-private fun StoreAskOne(store: NearbyStoreHit, foodName: String?, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
+private fun StoreAskOne(store: NearbyStoreHit, foodName: String?, foodLang: String, onPick: (NearbyStoreHit) -> Unit, onDismiss: () -> Unit) {
     val c = BumpTheme.colors
     val w = BumpScale.w().dp
     val shape = BumpTheme.shapes.card
@@ -181,7 +184,7 @@ private fun StoreAskOne(store: NearbyStoreHit, foodName: String?, onPick: (Nearb
                     BumpButton(stringResource(R.string.checkin_yes), { onPick(store) }, Modifier.weight(1f), textSize = small, horizontalPadding = 4.dp)
                 }
             }
-            FoodSticker(foodName.orEmpty(), size = sticker)
+            FoodSticker(foodName.orEmpty(), size = sticker, sourceLanguage = foodLang)
         }
     }
 }

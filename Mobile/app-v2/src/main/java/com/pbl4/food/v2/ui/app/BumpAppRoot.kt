@@ -69,8 +69,8 @@ sealed interface Route {
     data class Unknown(val scan: com.pbl4.food.v2.data.Scan, val fromPhone: Boolean = false) : Route
     data class Detail(val foodId: Long) : Route
     data object Home : Route
-    /** Trang 8. [foodId] khác null: chỉ quán có món này (từ "Tìm quán" / "Quán gần"). */
-    data class Stores(val foodId: Long?, val foodName: String?) : Route
+    /** Trang 8. [foodId] khác null: chỉ quán có món này (từ "Tìm quán" / "Quán gần"); [foodLang] = tiếng của [foodName]. */
+    data class Stores(val foodId: Long?, val foodName: String?, val foodLang: String = "vi") : Route
     /** Trang 9 */
     data class StoreCard(val storeId: Long, val alreadyCheckedIn: Boolean = false) : Route
     /** Trang 10 (tab la bàn) */
@@ -183,8 +183,8 @@ fun BumpAppRoot() {
                 ResultUiState(scan.id, scan.results),
                 onBack = ::pop,
                 onDetails = { scan.results.firstOrNull()?.let { push(Route.Detail(it.foodId)) } },
-                onShowStores = { scan.results.firstOrNull()?.let { push(Route.Stores(it.foodId, it.name)) } },
-                onNotifications = { onTab(BumpTab.Notifications) },
+                onShowStores = { scan.results.firstOrNull()?.let { push(Route.Stores(it.foodId, it.name, it.lang)) } },
+                onNotifications = {},
                 onSelectTab = onTab,
                 onWrongDish = { fixVm.open(scan); asking = true },
             )
@@ -211,7 +211,7 @@ fun BumpAppRoot() {
             route.foodId,
             onBack = ::pop,
             onTab = onTab,
-            onFindStores = { id, name -> push(Route.Stores(id, name)) },
+            onFindStores = { id, name, lang -> push(Route.Stores(id, name, lang)) },
         )
 
         is Route.Stores -> StoresRoute(
@@ -351,7 +351,7 @@ private fun LiveScanRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onNewSca
 }
 
 @Composable
-private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFindStores: (Long, String) -> Unit) {
+private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -> Unit, onFindStores: (Long, String, String) -> Unit) {
     val vm: FoodDetailViewModel = viewModel(key = "food-$foodId")
     val context = LocalContext.current
     // A7: nội dung theo ngôn ngữ app (?lang=); hàng VI / EN / JA đổi ngôn ngữ cả app nên món tải lại theo.
@@ -380,7 +380,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             onBack = onBack,
             onToggleSave = vm::toggleSave,
             onSelectLang = { AppLanguage.set(context, it.code) },
-            onFindStores = { onFindStores(food.id, food.name) },
+            onFindStores = { onFindStores(food.id, food.name, ContentLang.of(food.lang).code) },
             onSelectTab = onTab,
             onNotifications = { onTab(BumpTab.Notifications) },
         )
@@ -419,7 +419,9 @@ private fun StoresRoute(route: Route.Stores, onBack: () -> Unit, onTab: (BumpTab
             selectedTab = BumpTab.Explore, onSelectTab = onTab,
         )
         else -> {
-            val ui = remember(state) { buildNearbyStores(state.stores, state.me, state.effectiveFilter, route.foodName) }
+            val ui = remember(state) {
+                buildNearbyStores(state.stores, state.me, state.effectiveFilter, route.foodName).copy(foodLang = route.foodLang)
+            }
             NearbyStoresScreen(
                 ui,
                 onBack = onBack,

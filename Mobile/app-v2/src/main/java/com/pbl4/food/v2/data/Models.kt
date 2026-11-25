@@ -92,11 +92,16 @@ internal fun parseScan(o: JSONObject): Scan {
     val names = food?.optJSONObject("names").stringMap()
     names.values.forEach { FoodNames.remember(it, food?.stringOrNull("label")) }
     val items = o.optJSONArray("results") ?: JSONArray()
+    val code = AppLanguage.requestCode()
     val results = (0 until items.length()).map { i ->
         val r = items.getJSONObject(i)
         val id = r.optLong("food_id")
-        val name = (if (id == foodId) pickName(names, AppLanguage.requestCode()) else null) ?: r.optString("food_name")
-        Candidate(name = name, confidence = r.optDouble("confidence", 0.0).toFloat(), foodId = id)
+        val picked = if (id == foodId) pickName(names, code) else null
+        // Ghi tiếng của tên lúc đọc JSON (results[].food_name luôn tiếng Việt), không đoán lại lúc vẽ.
+        Candidate(
+            name = picked ?: r.optString("food_name"), confidence = r.optDouble("confidence", 0.0).toFloat(), foodId = id,
+            lang = if (picked != null) pickNameLang(names, code) else "vi",
+        )
     }
     return Scan(
         id = o.getLong("scan_id"),

@@ -1,53 +1,72 @@
-DỊCH TỰ ĐỘNG APP V2
+DỊCH TRONG APP V2
+Cập nhật 24/11: phương án A (lai) theo BAO-CAO-CACH-DICH-APP-24-11.
 
-Cơ chế cũ
-- Không có tra cứu TSV khi chạy. values-en và values-ja chủ yếu sao chép tiếng Việt.
-- Android 13+ dùng LocaleManager; Android cũ mở cài đặt máy.
-- Nút VI/EN/JA ở chi tiết món trước đây chỉ đổi trạng thái nội dung giả.
+Tóm tắt
+- Chữ giao diện: bản dịch sẵn trong values-en / values-ja (sinh từ i18n/ui.tsv) đi
+  trước, không cần mạng. Câu chưa có bản dịch mới dịch máy qua POST /api/v1/translations.
+- Nội dung người dùng (bài đăng, bình luận) và thông báo vẫn dịch máy. Tên món đề
+  xuất hiện nguyên văn như trước.
+- Tên món server đã trả theo ngôn ngữ app thì không gửi đi dịch lại.
 
-Cơ chế mới
-- AppLanguage giữ một lựa chọn chung: system (mặc định), vi, en hoặc ja.
-  system lấy locale thực của thiết bị, kể cả locale ngoài ba ngôn ngữ trên.
-  Android 7–12 lưu SharedPreferences; Android 13+ đồng bộ LocaleManager.
-- Các màn dùng ui/i18n/stringResource để lấy câu nguồn tiếng Việt từ Android
-  resources rồi gọi POST /api/v1/translations. Không đọc/quét TSV, không ghép từ.
-  Mỗi câu/đoạn được dịch nguyên nghĩa trước khi chèn tham số %1$s, %2$d…
-- translatedText xử lý nội dung công khai tại nơi hiển thị (món, mô tả,
-  chú thích, bình luận…). Nội dung backend hiện được giả định là tiếng Việt;
-  nếu có dữ liệu đa ngôn ngữ cần truyền đúng sourceLanguage từ API dữ liệu.
-- Tên chất dị ứng KHÔNG dịch máy (hợp đồng đa ngôn ngữ, an toàn cho khách): giữ
-  nguyên văn tới khi có nhãn cố định theo mã. Tên ngôn ngữ và "Google" cũng giữ nguyên.
-- Tên tài khoản/quán, địa chỉ, email, khóa, dữ liệu đang nhập và giá trị tìm kiếm
-  giữ nguyên. Tên món gốc vẫn dùng để chọn ảnh và thực hiện thao tác nghiệp vụ.
+Chữ giao diện: ui/i18n/stringResource (localizedToast làm y như vậy)
+- Đọc câu tiếng Việt (values/) và câu theo ngôn ngữ app (values-en / values-ja):
+  1. Nhãn cố định (app_name, lang_vi / lang_en / lang_ja, lang_short_*, login_google,
+     showcase_sample_*): giữ nguyên. list_separator lấy theo ngôn ngữ (", " / "、").
+  2. Câu đích khác câu tiếng Việt: dùng luôn bản dịch sẵn ("Đăng nhập" là "Log in").
+  3. en / ja: câu đích giống câu tiếng Việt mà không có chữ Việt có dấu ("Email",
+     "Check-in", "%1$d m") là cố ý giống trong ui.tsv, dùng luôn.
+  4. Còn lại (values-en/ja chép y tiếng Việt vì ô en/ja trong ui.tsv còn trống, hoặc
+     ngôn ngữ ngoài vi/en/ja vì không có values riêng): dịch máy cả câu như trước.
+  Tham số %1$s, %2$d… luôn điền tại máy, sau khi đã có câu.
+- Giới hạn đã biết: câu Việt không dấu còn trống ô en/ja ("Trong 5 km") hiện tiếng Việt
+  tới khi điền ui.tsv; câu cố ý giống mà có dấu (ví dụ tìm kiếm "Phở") vẫn đi dịch máy.
+- Số nhiều dùng pluralStringResource của Android, đọc values-en / values-ja theo locale
+  của Activity: Android 13+ là ngôn ngữ app, Android 7–12 là ngôn ngữ máy.
+
+Nội dung động: translatedText(text, sourceLanguage)
+- Chỉ gọi ở nơi hiển thị nội dung công khai. sourceLanguage là tiếng thật của chữ:
+  cùng tiếng với app thì không dịch, khác thì dịch máy.
+- Tên món (server trả theo header Accept-Language, thiếu bản dịch thì lùi về vi):
+  danh sách GET /foods (Tìm kiếm, Vùng miền, Hồ sơ) truyền items[].lang (FoodBrief.lang).
+  JSON quét món không có lang: parseScan ghi Candidate.lang = ngôn ngữ app nếu tên
+  chọn được khác bản vi, không thì vi (results[].food_name luôn tiếng Việt).
+  Trang 8 (Quán gần) nhận lang qua Route.Stores.
+- Chi tiết món (Trang 6) gọi GET /foods/:id?lang= và truyền lang server trả.
+- Tên chất dị ứng không dịch máy: allergenNames() đọc allergen_<mã> trong
+  values-<lang> theo mã.
+- Không dịch lại kết quả của stringResource hoặc chữ đã dịch.
+- Tên tài khoản/quán, địa chỉ, email, khóa, dữ liệu đang nhập và giá trị tìm kiếm giữ
+  nguyên. Tên món gốc vẫn dùng để chọn ảnh và thao tác nghiệp vụ.
+
+Ngôn ngữ app
+- AppLanguage giữ một lựa chọn chung: system (mặc định), vi, en hoặc ja. system lấy
+  locale thực của thiết bị, kể cả locale ngoài ba ngôn ngữ trên (khi đó chữ giao diện
+  đi dịch máy). Android 7–12 lưu SharedPreferences; Android 13+ đồng bộ LocaleManager.
 - Đổi ngôn ngữ cập nhật toàn app, không tạo lại màn hình hoặc xoá biểu mẫu.
-  Đổi locale trong cài đặt Android và đổi locale máy cũng được theo dõi.
-- Cache theo nội dung nguồn + ngôn ngữ nguồn + locale đích, tối đa 2000 mục
-  trên máy; đầy thì bỏ ngẫu nhiên 1/4 (không xoá sạch). Chỉ lưu bản dịch thành
-  công; câu dịch ra y nguyên (tên riêng, "Google"…) giữ 7 ngày rồi hỏi lại.
-  Màn hình đọc cache ngay lúc vẽ nên câu đã có bản dịch không nháy tiếng Việt.
-  Cache phục vụ ngoại tuyến. Chuỗi mới cần mạng; khi lỗi/hết quota sẽ giữ
-  câu nguồn, hiện trạng thái và nút thử lại. Không thể bảo đảm ngôn ngữ mới
-  đầy đủ khi chưa có cache và API không khả dụng.
-- API key nằm trên server, không đóng gói trong APK. Nội dung công khai gửi
-  dịch được chuyển tới nhà cung cấp; giá trị chèn email/khóa không được gửi.
+
+Dịch máy và cache
+- Server (Server/internal/translation) thử lần lượt Google → Azure → LibreTranslate →
+  MyMemory, theo các biến TRANSLATION_* trong .env. Chi tiết, giới hạn và fallback:
+  Server/internal/translation/README.txt. API key nằm trên server, không có trong APK.
+- Cache trên máy theo câu nguồn + ngôn ngữ nguồn + ngôn ngữ đích, tối đa 2000 mục;
+  đầy thì bỏ ngẫu nhiên 1/4 (không xoá sạch). Câu dịch ra y nguyên giữ 7 ngày rồi hỏi
+  lại. Màn hình đọc cache ngay lúc vẽ nên câu đã có bản dịch không nháy tiếng Việt.
+- Câu cần dịch máy mà chưa có cache, lại mất mạng hoặc hết hạn mức: giữ câu tiếng
+  Việt và hiện thanh "Some translations are unavailable · Retry".
+- Giá trị chèn (email, khóa…) không gửi đi dịch.
 
 Chạy
-1. Chạy/deploy backend mới có route POST /api/v1/translations.
-2. API_URL trong Mobile/local.properties hoặc -PapiUrl phải trỏ backend đó.
-   Mặc định nhà cung cấp MyMemory không cần API key, nhưng có quota miễn phí.
-3. Nếu dùng LibreTranslate, cấu hình phía server:
-   TRANSLATION_LIBRE_URL=https://your-instance.example
-   TRANSLATION_LIBRE_API_KEY=... (nếu instance yêu cầu)
-   TRANSLATION_MYMEMORY_EMAIL=... (không bắt buộc)
-   Chi tiết API, giới hạn và fallback: Server/internal/translation/README.txt.
-4. Build: cd Mobile && ./gradlew :app-v2:assembleDebug
-   Kiểm thử: ./gradlew :app-v2:testDebugUnitTest
+1. Backend có route POST /api/v1/translations (Docker: docker compose up -d).
+2. API_URL trong Mobile/local.properties hoặc -PapiUrl trỏ tới backend đó.
+3. Build: cd Mobile && ./gradlew :app-v2:assembleDebug
+   Kiểm thử: ./gradlew :app-v2:testDebugUnitTest :app-v2:lintDebug
 
 Bảo trì
-- Thêm câu nguồn vào res/values rồi dùng ui.i18n.stringResource trong Compose.
-  Không cần nhập bản dịch EN/JA hoặc TSV.
-- Với nội dung công khai động, chỉ gọi translatedText tại nơi hiển thị.
-  Không dịch lại kết quả của stringResource hoặc giá trị đã được dịch.
-- Giữ tham số trong câu nguồn, truyền giá trị sau dịch; không gửi câu đã
-  nội suy thông tin cá nhân tới dịch vụ.
-- Bộ strings EN/JA cũ không được dùng làm nguồn cho lớp dịch mới.
+- Thêm câu: thêm dòng vào i18n/ui.tsv (cột file = strings_*.xml, key, vi, en / ja
+  nếu có, platforms có app) rồi chạy python3 scripts/i18n_build.py --targets app.
+  Không sửa tay values*/strings*.xml. Ô en / ja để trống thì app vẫn chạy nhờ dịch
+  máy; điền vào để chữ đúng và chạy không cần mạng.
+  python3 scripts/i18n_build.py --check -v liệt kê các ô còn trống.
+- Trong Compose dùng ui.i18n.stringResource, không dùng stringResource của androidx.
+- Giữ tham số trong câu nguồn, truyền giá trị sau dịch; không gửi câu đã nội suy
+  thông tin cá nhân tới dịch vụ.

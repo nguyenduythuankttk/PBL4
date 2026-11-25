@@ -138,7 +138,7 @@ fun ResultScreen(
             ) {
                 val viewportH = maxHeight
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Hero(best.name, heroH)
+                    Hero(best.name, best.lang, heroH)
                     // Phần kem cao tối thiểu bằng chỗ còn lại để chia đều khoảng trống; dài hơn thì cuộn
                     Column(
                         Modifier
@@ -150,7 +150,7 @@ fun ResultScreen(
                     ) {
                         val gap = Modifier.padding(vertical = d.blockGap / 2)
                         Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(d.blockGap)) {
-                            FoodName(translatedText(best.name), Modifier.weight(1f, fill = false))
+                            FoodName(translatedText(best.name, best.lang), Modifier.weight(1f, fill = false))
                             PercentStamp(
                                 text = stringResource(R.string.percent_value, percent),
                                 contentDescription = stringResource(R.string.cd_confidence, percent),
@@ -217,7 +217,7 @@ private fun FoodName(name: String, modifier: Modifier = Modifier) {
 
 /** Vùng ảnh: nền chàm, tia nắng vàng quanh sticker món, con dấu "đã nhận diện" ở góc trái. */
 @Composable
-private fun Hero(foodName: String, height: Dp) {
+private fun Hero(foodName: String, foodLang: String, height: Dp) {
     val c = BumpTheme.colors
     val stickerSize = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.62f, height * 0.95f) // cỡ L 0,62W
     Box(
@@ -234,7 +234,7 @@ private fun Hero(foodName: String, height: Dp) {
             androidx.compose.ui.res.painterResource(R.drawable.sun_rays), contentDescription = null,
             modifier = Modifier.requiredSize(stickerSize * 1.5f),
         )
-        FoodSticker(contentDescription = foodName, size = stickerSize)
+        FoodSticker(contentDescription = foodName, size = stickerSize, sourceLanguage = foodLang)
         VerifiedSeal(
             contentDescription = stringResource(R.string.cd_recognized),
             size = height * 0.22f,

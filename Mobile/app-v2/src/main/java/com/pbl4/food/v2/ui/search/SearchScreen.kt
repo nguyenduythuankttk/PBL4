@@ -74,7 +74,7 @@ import com.pbl4.food.v2.ui.components.paperGrain
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
 @Immutable
-data class SearchFood(val id: Long, val name: String)
+data class SearchFood(val id: Long, val name: String, val lang: String = "vi")
 
 /** [distanceText] đã định dạng ("120 m"); null = chưa có vị trí, hiện địa chỉ. */
 @Immutable
@@ -312,7 +312,7 @@ private fun FoodRow(food: SearchFood, sticker: Dp, w: Dp, onClick: () -> Unit) {
         Box(Modifier.size(sticker * 1.1f).background(PlateBeige, CircleShape), contentAlignment = Alignment.Center) {
             FoodSticker(contentDescription = "", size = sticker, food = food.name)
         }
-        Text(translatedText(food.name), style = scaled(BumpScale.sp(0.08f, 26f, 32f), FontWeight.SemiBold), color = BumpTheme.colors.ink)
+        Text(translatedText(food.name, food.lang), style = scaled(BumpScale.sp(0.08f, 26f, 32f), FontWeight.SemiBold), color = BumpTheme.colors.ink)
     }
 }
 

@@ -8,6 +8,7 @@ import com.pbl4.food.v2.ui.detail.allergenRes
 import com.pbl4.food.v2.ui.detail.vegetarianRes
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,5 +89,28 @@ class I18nAppTest {
         assertEquals("bun_bo_hue", bbh.label)
         val other = FakeFoodI18n.apply(Food(9, "Phở", null, emptyList()), "en")
         assertEquals("vi", other.lang) // món không có trong bảng giả: coi như chỉ có tiếng Việt
+    }
+
+    @Test
+    fun scanNameLanguageIsViWhenServerFilledTheGapWithVietnamese() {
+        assertEquals("en", pickNameLang(mapOf("vi" to "Phở", "en" to "Pho noodle soup"), "en")) // tên đã dịch: không dịch chồng
+        assertEquals("vi", pickNameLang(mapOf("vi" to "Bún bò Huế", "ja" to "Bún bò Huế"), "ja")) // server lùi về vi
+        assertEquals("vi", pickNameLang(mapOf("vi" to "Phở", "en" to ""), "en")) // ô rỗng: pickName lùi vi
+        assertEquals("vi", pickNameLang(mapOf("vi" to "Phở"), "vi"))
+        assertEquals("vi", pickNameLang(emptyMap(), "ja"))
+    }
+
+    @Test
+    fun onlyVietnameseCopiesInValuesEnJaGoToMachineTranslation() {
+        assertTrue(isVietnameseCopy("Quên mật khẩu?", "Quên mật khẩu?", "en")) // ô en trống: values-en chép y tiếng Việt
+        assertTrue(isVietnameseCopy("Đà Nẵng", "Đà Nẵng", "ja-JP")) // chỉ có đ/Đ cũng tính
+        assertTrue(isVietnameseCopy("Phở", "Phở", "en")) // cố ý giống nhưng có dấu: vẫn dịch máy (giới hạn đã ghi)
+        assertFalse(isVietnameseCopy("Log in", "Đăng nhập", "en")) // có bản dịch sẵn
+        for (same in listOf("Email", "Check-in", "%1\$d m", "%1\$d%%", "0901 234 567")) {
+            assertFalse(same, isVietnameseCopy(same, same, "en-US")) // cố ý giống: dùng luôn, không cần mạng
+        }
+        // Ngôn ngữ không có values-<lang>: Android lùi về values/ tiếng Việt, câu không dấu cũng phải dịch máy như trước.
+        assertTrue(isVietnameseCopy("Xong", "Xong", "fr-FR"))
+        assertTrue(isVietnameseCopy("Trung", "Trung", "zh-Hant-TW"))
     }
 }
