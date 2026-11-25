@@ -1,0 +1,129 @@
+BÀN GIAO 25/11/2026: SỬA LỖI SAU 2 ĐỢT TEST + NÚT VỊ TRÍ Ở TRANG CHỦ
+====================================================================
+
+Nhánh: ui. Gốc: 29228aa (đã merge main #61, giao diện chủ quán giai đoạn 1).
+45 file (Server Go, app Android Mobile/app-v2, web admin Web, docker, i18n/ui.tsv), +293/-92 dòng.
+Đọc từ trên xuống là đủ, không cần lịch sử trò chuyện.
+
+Có 3 nhóm:
+  1. Sửa 4 lỗi của đợt test luồng app 24/11
+  2. Sửa lỗi của đợt test tổng 25/11 (app + web + server)
+  3. Trang chủ app: nút "về vị trí của tôi" + cần gạt lọc "Trong 5 km" ở góc dưới phải
+
+
+1. SỬA LỖI TEST 24/11 (APP-V2 TRÊN EMULATOR)
+--------------------------------------------
+- Gợi ý món còn hiện câu báo của lần vào trước, kể cả sau khi đổi tài khoản.
+    ui/suggest/FoodSuggestScreen.kt: load() xoá notice (ViewModel sống theo Activity).
+- Menu bên: dòng cuối nằm dưới thanh Back/Home của máy, bấm "Gợi ý món" lại thành bấm Home.
+    ui/menu/MenuDrawer.kt: thêm navigationBarsPadding().
+- Đổi email sang email đã có người dùng thì hiện câu của màn đăng ký "Email này đã có tài khoản. Đăng nhập nhé."
+    ui/auth/AuthFlow.kt: OtpFlowViewModel có errorOf() để từng luồng ghi đè; luồng đổi email dùng chuỗi mới
+    error_email_in_use_other "Email này đã có tài khoản khác dùng." (thêm vào i18n/ui.tsv, chỉ có tiếng Việt).
+- Server: gợi ý món của tài khoản đã xoá vẫn được đếm (xoá mềm nên khoá ngoại CASCADE không chạy).
+    Server/internal/food/suggestion.go groups(): chỉ lấy phiếu của user còn trong bảng users.
+    Test: Server/routes/food_suggestion_test.go (xoá user b rồi kiểm danh sách user + admin).
+
+
+2. SỬA LỖI TEST TỔNG 25/11
+--------------------------
+App (Mobile/app-v2/src/main/java/com/pbl4/food/v2/...):
+- Màn nhập mã OTP: câu "mã sai", nút Xác nhận và đồng hồ bị bàn phím che.
+    ui/auth/AuthScreens.kt: bringIntoViewRequester kéo câu lỗi lên khi có lỗi. Dùng chung cho mọi luồng OTP.
+- Nút chuông không làm gì ở Chi tiết món, Ba miền, Quán gần đây, Chưa rõ, Kết quả, màn quét stream, màn quét điện thoại.
+    ui/app/BumpAppRoot.kt, ui/app/MoreRoutes.kt, ui/phonescan/PhoneScan.kt: chuông -> tab Thông báo.
+- Đăng ký: câu lỗi tên vẫn còn sau khi đã sửa ô. AuthScreens.kt: sửa ô thì ẩn lỗi cũ, bấm Đăng ký lại thì hiện.
+- SĐT quán không kiểm ("123" vẫn lưu được).
+    data/Seller.kt: isStorePhone() (chữ số, +, khoảng trắng, chấm, gạch; 8–15 chữ số; tối đa 20 ký tự,
+    như PHONE_RE của Web/js/stores/form.js). Dùng ở form tạo/sửa quán và nhận quán (ui/seller/SellerViewModels.kt).
+    Test: SellerLogicTest.checksStorePhone.
+- Chủ quán đã có quán (hoặc đang chờ duyệt nhận quán) vẫn thấy nút "Đây là quán của tôi" -> vào ngõ cụt.
+    BumpAppRoot.kt: produceState đọc Quán của tôi, có quán / có yêu cầu thì ẩn nút. Lỗi mạng thì vẫn hiện nút.
+- Quán của tôi lúc đang chờ duyệt nhận quán chỉ có một dòng chữ.
+    ui/seller/SellerScreens.kt: hiện thẻ quán (ClaimedStoreCard) + ghi chú đang chờ duyệt.
+- Quán mới hiện "★ 0,0". SellerScreens.kt: 0 đánh giá thì hiện "Chưa có đánh giá" (store_no_rating).
+- Link ảnh đại diện hỏng (link avatar Facebook hết hạn, 404) vẽ thành hình tròn đen.
+    ui/components/BumpForms.kt: Avatar(url=) có tranh mặc định illus_avatar_default lúc chưa có ảnh / đang tải / link hỏng.
+    ui/common/RemoteImage.kt: thêm tham số placeholder. Dùng ở Cộng đồng, Hồ sơ, Sửa hồ sơ.
+- Danh sách quán tự xếp lại từ "điểm cao" sang "gần nhất" 2–4 giây sau khi mở.
+    data/LocationReader.kt: lastKnown() trả ngay vị trí cũ của máy; ui/app/StoreViewModels.kt dùng nó trước,
+    vị trí mới về sau thì cập nhật.
+- Chip "Camera điện thoại" dẫn tới trang bảo khách hàng thêm camera trên web quản trị.
+    Đổi chuỗi scan_no_camera: "Tài khoản này chưa có máy quét nào. Quay lại để quét món bằng camera điện thoại."
+    (i18n/ui.tsv: để trống EN/JA nên values-en/ja chép bản tiếng Việt, app dịch máy lúc chạy theo phương án A.)
+
+Server:
+- Web gửi PATCH món {"region":"","vegetarian":""} (chọn "Chưa rõ") bị 400, lưu dở một nửa.
+    Server/internal/food/dto.go: omitempty chỉ bỏ qua con trỏ nil, nên oneof phải nhận cả '' (oneof='' bac trung nam).
+    Test: Server/internal/food/i18n_test.go (PATCH rỗng -> 200 + null, PATCH lại -> 200).
+
+Web admin (Web/):
+- Trang Camera nhận diện luôn báo "Chưa kết nối được AI service", mã QR tải app ở kiosk không bao giờ hiện:
+    Web/Dockerfile chỉ truyền VITE_API_URL. Thêm ARG VITE_AI_URL, VITE_APP_DOWNLOAD_URL; docker-compose.yml
+    truyền 2 biến này; .env.example có 2 dòng mới (để trống được).
+- Vào /stores bị chuyển sang /stores/ mất cổng (nginx mặc định chuyển hướng tuyệt đối).
+    Web/Dockerfile: thêm conf "absolute_redirect off;".
+- Trang Trực tiếp chỉ thấy lượt quét của chính admin (GET /scans).
+    Web/js/live/index.js: đổi sang GET /admin/scans (mọi máy, cả lượt quét kiosk không gắn người dùng).
+- Lọc "chỉ quán bị ẩn" mà không có quán nào thì hiện "Chưa có quán nào + Thêm quán".
+    Web/js/stores/index.js: câu riêng "Không có quán nào đang bị ẩn".
+- Ô tìm ở menu quán và trang QR phân biệt dấu ("banh gio" không ra "Bánh giò").
+    Web/js/shared/ui.js: hàm fold() (bỏ dấu, đ = d). Dùng ở Web/js/stores/menu.js, Web/js/stores/qr.js.
+- Bảng Gợi ý món và bảng Version model ở trang Huấn luyện AI: menu thả xuống tràn ra ngoài.
+    Web/js/suggestions/index.js, Web/js/training/index.js: thêm class relative cho khung cuộn.
+- Đánh giá: đã có bài của mình vẫn hiện nút viết đánh giá mới, bấm thì báo lỗi tiếng Anh.
+    Web/js/shared/widgets.js: ẩn nút khi trang đang xem có bài của mình. Web/js/shared/api.js: dịch lỗi 409
+    "you have already reviewed this item". (Bài của mình nằm ở trang khác thì vẫn bấm được, server trả 409, báo rõ.)
+- Kiosk: lý do "Gần nhất" gán cho mọi quán trong bán kính. Web/js/kiosk/index.js: đổi thành "Gần đây".
+
+Đã rút lại: thêm món giá trống CÓ báo "Nhập giá lớn hơn 0." (ảnh chụp lần đầu chụp trễ).
+
+
+3. TRANG CHỦ APP: NÚT VỊ TRÍ + CẦN GẠT LỌC QUÁN (NGƯỜI DÙNG YÊU CẦU 25/11, KHÔNG CÓ MOCKUP)
+------------------------------------------------------------------------------------------
+- Bỏ 2 nút viên thuốc "Tất cả quán" / "Trong 5 km" giữa mép trên bản đồ (làm 23/11).
+- Góc dưới phải, ngang hàng 2 nút vuông: cần gạt nhỏ 48×28dp (bật = "Trong 5 km", tắt = "Tất cả quán", nhãn chế độ
+  đang chọn nằm dưới), phía trên là nút tròn 48dp ghim đỏ "về vị trí của tôi".
+    ui/home/HomeScreen.kt: MapControls, LocateButton, NearbySwitch (TalkBack đọc tên + trạng thái cần gạt).
+    ui/components/HomeSheet.kt: tham số trailing để đặt cụm nút này sát mép phải hàng nút vuông.
+- Bấm nút vị trí: camera về vị trí đang có ngay, rồi đọc vị trí mới và đưa về lần nữa (đang phóng gần hơn 14.5 thì
+  giữ độ phóng). Đọc hỏng thì giữ vị trí cũ.
+    ui/app/HomeRoute.kt: HomeViewModel.locate() tăng HomeUiState.located; ui/home/HomeMap.kt theo dõi located.
+- Thiếu quyền / tắt định vị: nút vị trí và bật cần gạt mở luồng bật vị trí. Cần gạt vẫn nhận lựa chọn, vị trí về thì
+  mới lọc ghim (trước đây nearbyOnly bị ép false khi chưa có vị trí; ui/home/HomeMapping.kt, test HomeMappingTest).
+- Ghim "vị trí của tôi" ẩn khi thu nhỏ dưới zoom 13 (≈ 6–7 km bề ngang màn). Chỉnh ở HomeMap.kt ME_MIN_ZOOM.
+- Phần chừa đáy khi phóng vừa các quán tăng 112 -> 168dp để ghim không nằm dưới cụm nút mới.
+
+
+4. ĐÃ KIỂM
+-----------
+- Server: go vet ./... && go test ./... -count=1 pass (25/11). 2 test sửa ở trên chạy thật (PASS, không bị bỏ qua).
+- App: ./gradlew :app-v2:testDebugUnitTest pass (25/11).
+- Nhóm 1 và 2: đã thử lại từng lỗi trên emulator / web lúc sửa (stack thử pbl4-kiem, đã xoá).
+- Nhóm 3: lúc viết file này chưa thử lại trên emulator/máy thật. Nên thử: bấm nút vị trí khi đã có / chưa có quyền,
+  gạt "Trong 5 km" khi tắt định vị, thu nhỏ dưới zoom 13 xem ghim của tôi có ẩn.
+
+Chưa kiểm được (cần thiết bị thật): check-in QR bằng camera thật, đăng nhập Google tới cuối, video ESP32 trực tiếp,
+ảnh trong zip góp ý khi bật R2.
+
+
+5. CHẠY LẠI DOCKER SAU KHI KÉO NHÁNH
+------------------------------------
+Image api và web trong Docker chưa build lại với các sửa này.
+  docker compose up -d --build api web
+Muốn trang Camera nhận diện và QR tải app ở kiosk chạy thì điền trong .env (gốc repo) trước khi build web:
+  VITE_AI_URL=http://<máy chạy demo_web.py>:8002
+  VITE_APP_DOWNLOAD_URL=<link tải APK>
+
+
+6. ĐỂ LÀM SAU (NGƯỜI DÙNG: "SỬA LỖI, ĐỂ LẠI CÁC NÚT CHƯA LÀM LÀM SAU")
+--------------------------------------------------------------------
+- App-v2 chưa có giao diện đánh giá (chưa gọi /stores/:id/reviews) dù Mongo có 120 đánh giá quán + 80 đánh giá món,
+  màn chọn vai trò lại hứa "đánh giá".
+- Huỷ yêu cầu nhận quán (chưa có nút).
+- Thẻ "Chưa có camera" ở Cài đặt là nút không làm gì.
+- Thông báo luôn trống (chưa có backend). "Sưu tầm thẻ quán" chỉ là công tắc rememberSaveable.
+- Web: kiosk đổi máy, xoá máy / thành viên máy, đổi mật khẩu admin, cảnh báo View Transition ở console.
+- Server đang chép link avatar Facebook (hết hạn sau một thời gian) thay vì tải ảnh về R2.
+- Lẫn chính tả "Hủy" / "Huỷ".
+- Câu EN/JA dịch máy chưa hay ("Setting", "Come back"): thuộc PR #60 (dịch app phương án A).

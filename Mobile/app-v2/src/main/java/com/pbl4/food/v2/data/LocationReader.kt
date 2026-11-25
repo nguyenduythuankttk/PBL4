@@ -28,18 +28,31 @@ object LocationReader {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         }
 
-    @SuppressLint("MissingPermission") // đã kiểm tra hasPermission ngay đầu hàm
-    suspend fun current(context: Context): LatLng? {
-        if (!hasPermission(context)) return null
+    /** Vị trí gần nhất máy đã biết (có thể cũ), trả ngay không chờ: để xếp "Gần nhất" từ đầu trong lúc chờ [current]. */
+    fun lastKnown(context: Context): LatLng? {
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
-        val providers = buildList {
+        return lastFix(lm, providers(context, lm))?.toLatLng()
+    }
+
+    private fun providers(context: Context, lm: LocationManager): List<String> =
+        if (!hasPermission(context)) emptyList()
+        else buildList {
             if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
             add(LocationManager.NETWORK_PROVIDER)
             add(LocationManager.GPS_PROVIDER)
         }.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+
+    @SuppressLint("MissingPermission") // providers() rỗng khi chưa có quyền
+    private fun lastFix(lm: LocationManager, providers: List<String>): Location? =
+        providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+
+    @SuppressLint("MissingPermission") // providers() rỗng khi chưa có quyền
+    suspend fun current(context: Context): LatLng? {
+        val lm = context.getSystemService(LocationManager::class.java) ?: return null
+        val providers = providers(context, lm)
         if (providers.isEmpty()) return null
 
-        val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        val last = lastFix(lm, providers)
         if (last != null && System.currentTimeMillis() - last.time < FRESH_MS) return last.toLatLng()
         // Android 11+: xin 1 vị trí mới; máy cũ hơn dùng vị trí gần nhất đã biết
         if (Build.VERSION.SDK_INT < 30) return last?.toLatLng()

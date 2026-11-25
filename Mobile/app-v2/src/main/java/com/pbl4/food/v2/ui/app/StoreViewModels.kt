@@ -60,6 +60,8 @@ class NearbyStoresViewModel : ViewModel() {
     /** Đọc vị trí 1 lần (đã có quyền). Không đọc được thì giữ null: màn xếp theo đánh giá, thẻ hiện địa chỉ. */
     fun locate(context: Context) {
         val app = context.applicationContext
+        // vị trí cũ có ngay -> mở màn đã xếp "Gần nhất", khỏi nhảy thứ tự khi vị trí mới về sau vài giây
+        LocationReader.lastKnown(app)?.let { me -> _state.update { it.copy(me = me) } }
         viewModelScope.launch {
             val me = runCatching { LocationReader.current(app) }.getOrNull()
             if (me != null) _state.update { it.copy(me = me) }

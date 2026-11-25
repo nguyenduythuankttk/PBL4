@@ -52,7 +52,7 @@ const TEXT = {
   veg_depends: 'Chay tuỳ cách nấu',
   reason_near_and_top_rated: 'Gần, điểm cao',
   reason_top_rated: 'Điểm cao',
-  reason_nearest: 'Gần nhất',
+  reason_nearest: 'Gần đây', // server gán cho mọi quán trong bán kính gần, không chỉ quán gần nhất
   reason_popular: 'Phổ biến',
 }
 // biểu tượng dị ứng: hình thành phần của app (chép nguyên vào Web/public/san); mã chưa có hình dùng dấu cảnh báo

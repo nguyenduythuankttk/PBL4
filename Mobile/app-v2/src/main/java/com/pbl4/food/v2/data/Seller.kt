@@ -75,6 +75,14 @@ class SellerRepository(private val http: HttpClient, private val auth: AuthRepos
         auth.authed("PATCH", "/users/me/store/menu/${item.foodId}/${enc(item.size)}", JSONObject().put("is_available", available))
     }
 
+    /** Sửa giá món (S1) và / hoặc còn bán: cùng route PATCH, trường nào null thì không gửi. */
+    suspend fun updateMenu(item: OwnMenuItem, price: Long?, available: Boolean?) {
+        val body = JSONObject()
+        if (price != null) body.put("price", price)
+        if (available != null) body.put("is_available", available)
+        auth.authed("PATCH", "/users/me/store/menu/${item.foodId}/${enc(item.size)}", body)
+    }
+
     suspend fun removeMenu(item: OwnMenuItem) {
         auth.authed("DELETE", "/users/me/store/menu/${item.foodId}/${enc(item.size)}")
     }
@@ -117,6 +125,10 @@ class SellerRepository(private val http: HttpClient, private val auth: AuthRepos
 }
 
 private val HHMM = Regex("^([01]\\d|2[0-3]):[0-5]\\d$|^24:00$")
+private val PHONE_CHARS = Regex("^\\+?[\\d\\s.-]+$") // như PHONE_RE của web admin (Web/js/stores/form.js)
+
+/** SĐT quán / nhận quán: chữ số, "+", khoảng trắng, chấm, gạch; 8–15 chữ số; tối đa 20 ký tự (server). */
+fun isStorePhone(text: String): Boolean = text.trim().let { it.length <= 20 && PHONE_CHARS.matches(it) && it.count(Char::isDigit) in 8..15 }
 
 /** "6:5" / "06:05" -> "06:05"; sai dạng trả null. Server nhận "HH:MM" (pkg/clock). */
 fun normalizeTime(text: String): String? {

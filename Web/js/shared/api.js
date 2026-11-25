@@ -56,6 +56,7 @@ const KNOWN_ERRORS = {
   'provide both latitude (-90 to 90) and longitude (-180 to 180)': 'Nhập đủ vĩ độ từ -90 đến 90 và kinh độ từ -180 đến 180.',
   'place_id already exists': 'Place ID đã được dùng cho một quán khác.',
   'menu item already exists': 'Món này (cùng size) đã có trong menu của quán.',
+  'you have already reviewed this item': 'Bạn đã đánh giá mục này rồi. Hãy bấm “Sửa đánh giá” ở bài cũ của bạn.',
   'menu item not found': 'Không tìm thấy món trong menu.',
   'store or food not found': 'Không tìm thấy quán hoặc món ăn (có thể vừa bị xoá).',
   'price must be greater than 0': 'Giá phải lớn hơn 0.',

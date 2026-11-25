@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,19 +68,26 @@ fun HomeSheet(
     sidePadding: Dp,
     modifier: Modifier = Modifier,
     onCamera: (() -> Unit)? = null,
+    /** Sát mép phải hàng nút vuông lúc thu gọn, căn đáy theo hàng (Trang chủ: nút vị trí + cần gạt lọc quán) */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = BumpTheme.colors
     Column(modifier.fillMaxWidth()) {
         if (!expanded) {
             // Thu gọn: 2 nút vuông góc dưới trái
             Row(
-                Modifier.padding(start = sidePadding, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(sidePadding * 0.6f),
+                verticalAlignment = Alignment.Bottom,
             ) {
                 SquareButton(c.brick, R.drawable.illus_cart, stringResource(R.string.home_cart), onCart, squareSize, seed = 211, picture = true)
                 SquareButton(c.turmeric, R.drawable.illus_qr_card, stringResource(R.string.home_store_card), onStore, squareSize, seed = 212, picture = true)
                 // nút thứ 3 (người dùng chốt 13/11): mở Trang 4 Nhận diện, vì tab la bàn đã chuyển sang Ba miền
                 if (onCamera != null) SquareButton(c.moss, BumpIcons.Camera, stringResource(R.string.home_camera), onCamera, squareSize, seed = 213)
+                if (trailing != null) {
+                    Spacer(Modifier.weight(1f))
+                    trailing()
+                }
             }
         }
         // Tấm chàm: lúc thu gọn chỉ còn dải mỏng chứa tay nắm; kéo lên thì mở thêm 2 thẻ

@@ -333,6 +333,9 @@ export function reviewsCard({ kind, id, userId, onChange }) {
       return load()
     }
     render(card.querySelector('[data-title]'), `Đánh giá (${data.total})`)
+    // mỗi người 1 đánh giá: đã có bài của mình thì chỉ cho sửa bài đó
+    // ponytail: chỉ xét trang đang xem; bài nằm trang khác thì POST trả 409 và báo rõ (api.js)
+    card.querySelector('[data-new]').hidden = data.items.some((r) => r.user_id === userId)
     if (!data.items.length) {
       return render(body, emptyState({ art: 'plate', title: 'Chưa có đánh giá', description: 'Hãy chia sẻ trải nghiệm đầu tiên của bạn.' }))
     }

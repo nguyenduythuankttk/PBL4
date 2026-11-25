@@ -9,6 +9,7 @@ import {
   confirmDialog,
   emptyState,
   field,
+  fold,
   formatPrice,
   h,
   icon,
@@ -109,12 +110,12 @@ function drawList() {
   render(sizeSel, h`<option value="all">Tất cả size</option>${[...new Set(items.map((m) => m.size))].sort().map((s) => h`<option value="${s}">Size ${s}</option>`)}`)
   sizeSel.value = [...sizeSel.options].some((o) => o.value === chosen) ? chosen : 'all'
 
-  const q = document.getElementById('search').value.trim().toLowerCase()
+  const q = fold(document.getElementById('search').value.trim())
   const size = sizeSel.value
   const status = document.getElementById('status').value
   const filtered = items.filter(
     (m) =>
-      (!q || m.food_name.toLowerCase().includes(q) || String(m.food_id) === q) &&
+      (!q || fold(m.food_name).includes(q) || String(m.food_id) === q) &&
       (size === 'all' || m.size === size) &&
       (status === 'all' || (status === 'available') === m.is_available),
   )

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
-import com.pbl4.food.v2.ui.common.RemoteImage
 import com.pbl4.food.v2.ui.components.Avatar
 import com.pbl4.food.v2.ui.components.BumpButton
 import com.pbl4.food.v2.ui.components.BumpDangerButton
@@ -182,7 +181,7 @@ private fun AvatarPicker(state: ProfileEditUiState, size: androidx.compose.ui.un
             .clickable(role = Role.Button, onClick = onPick)
             .semantics { contentDescription = description },
     ) {
-        Avatar(state.name, size, image = state.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+        Avatar(state.name, size, url = state.avatarUrl)
         if (state.uploading) {
             Box(Modifier.size(size).clip(CircleShape).background(c.ink.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.turmeric)

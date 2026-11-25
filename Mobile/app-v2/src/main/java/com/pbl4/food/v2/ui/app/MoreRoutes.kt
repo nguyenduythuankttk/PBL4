@@ -208,7 +208,7 @@ fun RegionsRoute(onMenu: () -> Unit, onTab: (BumpTab) -> Unit, onDish: (Long) ->
             StatusScreen(title, stringResource(state.errorRes!!), onRetry = vm::load, selectedTab = BumpTab.Explore, onSelectTab = onTab)
         else -> {
             val ui = remember(state) { buildRegions(state.region, state.foods, state.tried) }
-            RegionsScreen(ui, onMenu = onMenu, onNotifications = {}, onRegion = vm::setRegion, onDish = { d -> d.foodId?.let(onDish) }, onSelectTab = onTab)
+            RegionsScreen(ui, onMenu = onMenu, onNotifications = { onTab(BumpTab.Notifications) }, onRegion = vm::setRegion, onDish = { d -> d.foodId?.let(onDish) }, onSelectTab = onTab)
         }
     }
 }

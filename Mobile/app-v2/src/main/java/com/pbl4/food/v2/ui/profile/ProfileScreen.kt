@@ -211,7 +211,7 @@ fun ProfileScreen(
                             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onEditProfile)
                             .semantics { contentDescription = editDescription },
                     ) {
-                        Avatar(state.name, size, image = state.avatarUrl?.let { url -> { RemoteImage(url, null, Modifier.fillMaxSize()) } })
+                        Avatar(state.name, size, url = state.avatarUrl)
                         // bút chì nhỏ (tự suy theo spec 1.19 Q6, cùng kiểu huy hiệu máy ảnh ở màn Sửa hồ sơ): tròn vàng nghệ viền mực
                         Box(
                             Modifier

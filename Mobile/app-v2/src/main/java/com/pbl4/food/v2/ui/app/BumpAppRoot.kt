@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -200,7 +201,7 @@ fun BumpAppRoot() {
             UnknownScreen(
                 UnknownUiState(confidence = scan.results.firstOrNull()?.confidence ?: 0f, threshold = scan.threshold),
                 onBack = ::pop,
-                onNotifications = {},
+                onNotifications = { onTab(BumpTab.Notifications) },
                 // về Trang 4 chờ lần chốt tiếp theo; quét bằng điện thoại thì mở lại màn quét (phiên mới)
                 onRescan = { if (route.fromPhone) { stack.removeAt(stack.lastIndex); push(Route.PhoneScan) } else pop() },
             )
@@ -339,7 +340,7 @@ private fun LiveScanRoute(onBack: () -> Unit, onTab: (BumpTab) -> Unit, onNewSca
                     scanning = !state.paused,
                 ),
                 onBack = onBack,
-                onNotifications = {},
+                onNotifications = { onTab(BumpTab.Notifications) },
                 onToggleScan = vm::togglePause,
                 onPickCamera = {}, // chọn camera khác: chờ mockup
                 onSelectTab = onTab,
@@ -381,6 +382,7 @@ private fun FoodDetailRoute(foodId: Long, onBack: () -> Unit, onTab: (BumpTab) -
             onSelectLang = { AppLanguage.set(context, it.code) },
             onFindStores = { onFindStores(food.id, food.name, ContentLang.of(food.lang).code) },
             onSelectTab = onTab,
+            onNotifications = { onTab(BumpTab.Notifications) },
         )
         state.loading -> StatusScreen(title, null, loading = true, onBack = onBack)
         else -> StatusScreen(title, state.errorRes?.let { stringResource(it) }, onBack = onBack, onRetry = { vm.load(foodId, lang.code, force = true) })
@@ -423,7 +425,7 @@ private fun StoresRoute(route: Route.Stores, onBack: () -> Unit, onTab: (BumpTab
             NearbyStoresScreen(
                 ui,
                 onBack = onBack,
-                onNotifications = {},
+                onNotifications = { onTab(BumpTab.Notifications) },
                 onFilter = vm::setFilter,
                 onStore = { onStore(it.id) },
                 onSelectTab = onTab,
@@ -479,6 +481,10 @@ private fun StoreCardRoute(
     val vm: StoreCardViewModel = viewModel(key = "store-$storeId")
     LaunchedEffect(storeId) { vm.load(storeId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // chủ quán đã có quán / đang chờ duyệt nhận quán: ẩn nút nhận quán (màn Nhận quán chỉ báo "đã có quán"); lỗi mạng thì vẫn hiện
+    val canClaim by produceState(false, onClaim != null) {
+        value = onClaim != null && (runCatching { AppGraph.seller.myStore() }.getOrNull()?.let { it.store == null && it.claim == null } ?: true)
+    }
     val context = LocalContext.current
     var collected by rememberSaveable(storeId) { mutableStateOf(false) }
     // vừa quét QR quán đã check-in trước đó (mockup bump-man-moi-2 màn 2): dấu "ĐÃ ĐẾN" + thông báo đáy ≈ 4 giây
@@ -497,7 +503,7 @@ private fun StoreCardRoute(
             onDirections = { openDirections(context, store) },
             onToggleCollect = { collected = !collected },
             onDish = { onDish(it.foodId) },
-            onClaim = onClaim?.takeIf { !store.hasOwner }?.let { claim -> { claim(store) } },
+            onClaim = onClaim?.takeIf { !store.hasOwner && canClaim }?.let { claim -> { claim(store) } },
         )
         state.loading -> StatusScreen(title, null, loading = true, onBack = onBack)
         else -> StatusScreen(title, state.errorRes?.let { stringResource(it) }, onBack = onBack, onRetry = { vm.load(storeId, force = true) })

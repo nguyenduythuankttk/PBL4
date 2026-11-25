@@ -37,7 +37,7 @@ strings_app.xml	#	 %1$s = địa chỉ máy chủ app đang gọi (API_URL lúc 
 strings_app.xml	login_server	Máy chủ: %1$s	Server: %1$s	サーバー: %1$s		app		0	
 strings_app.xml	detail_title	Chi tiết	Details	詳細		app		0	
 strings_app.xml	common_retry	Thử lại	Try again	再試行		app		0	
-strings_app.xml	scan_no_camera	Tài khoản chưa có camera nào. Đăng nhập bằng tài khoản chủ camera, hoặc thêm camera trên web quản trị.	This account has no cameras yet. Log in with the camera owner's account, or add a camera in the admin web.	このアカウントにはカメラがありません。カメラの所有者のアカウントでログインするか、管理画面でカメラを追加してください。		app		0	
+strings_app.xml	scan_no_camera	Tài khoản này chưa có máy quét nào. Quay lại để quét món bằng camera điện thoại.				app		0	
 strings_app.xml									
 strings_app.xml	#	 Lỗi API (data/ErrorMessages.kt so khớp nguyên chuỗi lỗi tiếng Anh của server) 							
 strings_app.xml	error_network	Không kết nối được máy chủ. Kiểm tra WiFi và địa chỉ máy chủ.	Can't reach the server. Check your Wi-Fi and the server address.	サーバーに接続できません。Wi-Fiとサーバーのアドレスを確認してください。		app		0	
@@ -50,6 +50,7 @@ strings_app.xml	error_bad_request	Thông tin chưa hợp lệ, kiểm tra lại 
 strings_app.xml	error_forbidden	Tài khoản không có quyền làm việc này.	Your account isn't allowed to do this.	このアカウントにはこの操作の権限がありません。		app		0	
 strings_app.xml	error_server	Máy chủ đang gặp lỗi. Thử lại sau nhé.	The server ran into an error. Please try again later.	サーバーでエラーが発生しました。しばらくしてからお試しください。		app		0	
 strings_app.xml	error_email_in_use	Email này đã có tài khoản. Đăng nhập nhé.	This email already has an account. Please log in.	このメールアドレスは登録済みです。ログインしてください。		app		0	
+strings_app.xml	error_email_in_use_other	Email này đã có tài khoản khác dùng.				app	Đổi email: email mới đã thuộc tài khoản khác (error_email_in_use bảo đăng nhập, chỉ hợp lúc đăng ký)	0	
 strings_app.xml	error_phone_in_use	Số điện thoại này đã có tài khoản khác dùng.	This phone number is already used by another account.	この電話番号は別のアカウントで使われています。		app		0	
 strings_app.xml	error_upload_unavailable	Máy chủ chưa bật tải ảnh.	The server hasn't enabled photo uploads.	サーバーで写真のアップロードが有効になっていません。		app		0	
 strings_app.xml	error_otp_invalid	Mã xác thực sai hoặc đã hết hạn.	The code is wrong or has expired.	認証コードが違うか、期限が切れています。		app		0	
@@ -447,6 +448,12 @@ strings_seller.xml	mystore_qr_title	Mã QR check-in				app		0
 strings_seller.xml	mystore_qr_hint	In mã này dán tại quán. Khách quét để check-in.				app		0	
 strings_seller.xml	mystore_qr_save	Lưu ảnh				app		0	
 strings_seller.xml	mystore_qr_saved	Đã lưu vào Ảnh / SAN.				app		0	
+strings_seller.xml	mystore_qr_share	Chia sẻ				app		0	
+strings_seller.xml	mystore_price_edit	Sửa giá				app		0	
+strings_seller.xml	mystore_price_size	Cỡ: %1$s				app		0	
+strings_seller.xml	poster_scan_vi	Quét để check-in				app	Poster QR (S7): in cố định 3 thứ tiếng, không dịch theo ngôn ngữ app, đọc bằng sourceString	0	translatable="false"
+strings_seller.xml	poster_scan_en	Scan to check in				app	Poster QR (S7): giá trị cột vi là chữ đích (tiếng Anh)	0	translatable="false"
+strings_seller.xml	poster_scan_ja	スキャンしてチェックイン				app	Poster QR (S7): giá trị cột vi là chữ đích (tiếng Nhật)	0	translatable="false"
 strings_seller.xml	mystore_leave	Bỏ quán				app		0	
 strings_seller.xml	mystore_leave_title	Bỏ quán?				app		0	
 strings_seller.xml	mystore_leave_delete	Quán do bạn tạo sẽ bị xoá hẳn cùng menu, ảnh và đánh giá.				app		0	
