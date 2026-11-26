@@ -162,9 +162,18 @@ foreach ($s in $services) {
 }
 
 # ---------- 2. cấu hình (không in giá trị) ----------
-$cfg = Read-DotEnv (Join-Path $ServerDir ".env")
+$configReadable = $true
+try {
+    $cfg = Read-DotEnv (Join-Path $ServerDir ".env")
+} catch [System.UnauthorizedAccessException] {
+    if (-not $CheckOnly) { throw }
+    $configReadable = $false
+}
 $configOk = $true
-if ($cfg.Count -eq 0) {
+if (-not $configReadable) {
+    Row "Server\.env" $null "không có quyền đọc trong lượt kiểm này"
+    $configOk = $false
+} elseif ($cfg.Count -eq 0) {
     Row "Server\.env" $false "Thiếu file: chép Server\.env.example thành Server\.env rồi điền"
     $configOk = $false
 } else {
@@ -185,7 +194,38 @@ if ($cfg.Count -eq 0) {
     }
 }
 $model = Join-Path $AiDir "model\food30.onnx"
-if (-not (Test-Path $model)) { Say "  [!] Thiếu AI\ai-service\model\food30.onnx: server.py sẽ không đoán được món (model không có trên GitHub)." "Yellow" }
+if (-not (Test-Path $model)) { Say "  [!] Thiếu AI\ai-service\model\food30.onnx: server.py sẽ không đoán được món (lấy file từ GitHub Releases)." "Yellow" }
+
+$dataDir = Join-Path $AiDir "data"
+if ($env:AI_DATA_DIR) {
+    $dataDir = if ([IO.Path]::IsPathRooted($env:AI_DATA_DIR)) { $env:AI_DATA_DIR } else { Join-Path $AiDir $env:AI_DATA_DIR }
+}
+$missing = @("backbone.onnx", "head.npz" | Where-Object { -not (Test-Path -LiteralPath (Join-Path $AiDir "model\$_") -PathType Leaf) })
+if ($missing.Count) { Row "Model train" $null "Thiếu $($missing -join ', ') trong model\: chưa train thêm món được" }
+else { Row "Model train" $true "có backbone.onnx và head.npz" }
+
+if (Test-Path -LiteralPath (Join-Path $dataDir "base\base_features.npz") -PathType Leaf) {
+    Row "Đặc trưng 30 món" $true "có base\base_features.npz"
+} else {
+    Row "Đặc trưng 30 món" $null "Thiếu base\base_features.npz: train sẽ báo thiếu đặc trưng 30 món gốc"
+}
+
+$modelsDir = Join-Path $dataDir "models"
+$currentFile = Join-Path $modelsDir "current.json"
+if (Test-Path -LiteralPath $currentFile -PathType Leaf) {
+    try {
+        $version = (Get-Content -Raw -Encoding UTF8 -LiteralPath $currentFile | ConvertFrom-Json).version
+        if ("$version" -match '^[1-9][0-9]*$' -and (Test-Path -LiteralPath (Join-Path $modelsDir "v$version\head.npz") -PathType Leaf)) {
+            Row "Version model" $true "v$version (theo models\current.json)"
+        } else {
+            Row "Version model" $null "current.json trỏ tới version không hợp lệ. Kiểm tra Model đang dùng trên /training/."
+        }
+    } catch {
+        Row "Version model" $null "Không đọc được models\current.json. Kiểm tra Model đang dùng trên /training/."
+    }
+} else {
+    Row "Version model" $null "Chưa có models\current.json để xác định version"
+}
 
 # ---------- 3. Server Go: build exe khi code mới hơn ----------
 $goReady = Test-Http "http://127.0.0.1:8080/health"
@@ -303,6 +343,7 @@ foreach ($r in $Rows) {
     $mark, $color = if ($r.Ok -eq $true) { "[OK]", "Green" } elseif ($r.Ok -eq $false) { "[X] ", "Red" } else { "[!] ", "Yellow" }
     Say ("  {0} {1,-20} {2}" -f $mark, $r.Part, $r.Note) $color
 }
+Say "  Cắm sạc laptop khi thêm ảnh huấn luyện. Chạy bằng pin có thể chậm hơn 2–3 lần." "Cyan"
 if ($lan) {
     Say ""
     Say "  App Android (Mobile\local.properties): API_URL=http://$($lan.Ip):8080" "White"
