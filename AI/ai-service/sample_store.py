@@ -1,0 +1,281 @@
+"""Kho ảnh huấn luyện món mới (admin thêm món -> thu ảnh -> train).
+
+<AI_DATA_DIR>/samples/<food_id>/
+  <sha1>.jpg     ảnh đã thu cạnh ngắn 320px, JPEG q90 (model chỉ nhìn 256px rồi cắt 224: 320px là đủ, ~27 KB/ảnh)
+  index.jsonl    mỗi dòng 1 ảnh: sha1, group, source (folder|video|kiosk|scan|cli), created_at, split (train|val|test|null)
+  feats.npz      đặc trưng float16 theo sha1: sha1 (n,), feat (n, 2048), aug (n,) 0 = bản gốc, k > 0 = bản tăng cường thứ k
+  meta.json      {"label": "tau_hu"}  mã món (ghi lúc thêm ảnh đầu tiên)
+
+Thêm ảnh: thu về 320px -> sha1 trùng thì bỏ (duplicate) -> tính đặc trưng -> giống ảnh đã có (cosine > 0.98) thì bỏ
+(near_duplicate) -> lưu. Kết quả đúng hợp đồng docs/huong-dan-noi-endpoint-retrain.txt mục 3.
+
+NHÓM: 1 video / 1 lượt thu kiosk / 1 scan / 1 ảnh lẻ = 1 nhóm. Chia train / val / test THEO NHÓM, không theo ảnh:
+các khung cùng 1 video rất giống nhau, nằm cả 2 phía thì điểm kiểm tra cao giả.
+Quy tắc chia (chia_tap): nhóm nguồn kiosk ưu tiên vào test (đúng camera sẽ chạy thật); còn lại xếp theo hash tên nhóm
+(thứ tự ổn định) cho tới khi test >= 20 ảnh / >= 1 nhóm, rồi val >= 20 ảnh / >= 1 nhóm, phần còn lại là train.
+Nhóm đã được dùng cho 1 version thì giữ nguyên tập (khoa_tap); thêm nhóm mới không xáo trộn tập cũ.
+"""
+import hashlib
+import json
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from model_store import thay_file
+
+SOURCES = {"folder", "video", "kiosk", "scan", "cli"}
+
+
+def now_iso():
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def thu_nho(bgr, side, quality):
+    """Ảnh BGR -> JPEG bytes cạnh ngắn = side (ảnh nhỏ hơn thì giữ nguyên)."""
+    h, w = bgr.shape[:2]
+    s = side / min(h, w)
+    if s < 1:
+        bgr = cv2.resize(bgr, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise ValueError("không mã hoá được JPEG")
+    return buf.tobytes()
+
+
+def _don_vi(f):
+    """Vector độ dài 1 (float32): tích vô hướng 2 vector đơn vị = cosine."""
+    f = np.asarray(f, np.float32)
+    return f / max(float(np.linalg.norm(f)), 1e-9)
+
+
+def doc_anh(data):
+    """bytes ảnh bất kỳ -> BGR, None khi không đọc được."""
+    return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
+
+
+def chia_tap(groups, cfg, locked=None):
+    """groups: {tên nhóm: (số ảnh, nguồn)} -> {tên nhóm: "train"|"val"|"test"}.
+
+    locked: {tên nhóm: tập} đã dùng cho version trước, giữ nguyên. Hàm thuần, không I/O.
+    """
+    locked = dict(locked or {})
+    out = {g: s for g, s in locked.items() if g in groups}
+    count = {"train": 0, "val": 0, "test": 0}
+    ngroups = {"train": 0, "val": 0, "test": 0}
+    for g, s in out.items():
+        count[s] += groups[g][0]
+        ngroups[s] += 1
+    free = [g for g in groups if g not in out]
+    # kiosk trước (ưu tiên vào test), rồi theo hash tên nhóm: thứ tự ổn định, không phụ thuộc lúc thêm
+    free.sort(key=lambda g: (groups[g][1] != "kiosk", hashlib.sha1(g.encode()).hexdigest()))
+    need = {"test": cfg.MIN_TEST, "val": cfg.MIN_VAL}
+
+    def thieu(s):
+        return count[s] < need[s] or ngroups[s] < 1
+
+    for g in free:  # kiosk đứng đầu danh sách nên lấp test trước
+        n = groups[g][0]
+        s = "test" if thieu("test") else "val" if thieu("val") else "train"
+        out[g] = s
+        count[s] += n
+        ngroups[s] += 1
+    return out
+
+
+def kiem_du(groups, split, cfg):
+    """Món đủ để train chưa. Trả (đủ?, lý do tiếng Việt khi chưa đủ, thống kê từng tập)."""
+    n = sum(c for c, _ in groups.values())
+    stat = {s: {"images": 0, "groups": 0} for s in ("train", "val", "test")}
+    for g, s in split.items():
+        stat[s]["images"] += groups[g][0]
+        stat[s]["groups"] += 1
+    ly_do = []
+    if n < cfg.MIN_ANH:
+        ly_do.append(f"có {n} ảnh (cần ≥ {cfg.MIN_ANH})")
+    if len(groups) < cfg.MIN_NHOM:
+        ly_do.append(f"có {len(groups)} nhóm ảnh (cần ≥ {cfg.MIN_NHOM}: mỗi video / lượt thu / đợt chụp là 1 nhóm)")
+    if not ly_do:
+        if stat["val"]["images"] < cfg.MIN_VAL:
+            ly_do.append(f"tập kiểm tra (val) có {stat['val']['images']} ảnh (cần ≥ {cfg.MIN_VAL})")
+        if stat["test"]["images"] < cfg.MIN_TEST:
+            ly_do.append(f"tập test có {stat['test']['images']} ảnh (cần ≥ {cfg.MIN_TEST})")
+        if stat["train"]["groups"] < cfg.MIN_NHOM_TRAIN:
+            ly_do.append(f"tập train có {stat['train']['groups']} nhóm (cần ≥ {cfg.MIN_NHOM_TRAIN})")
+    return not ly_do, "; ".join(ly_do), {"images": n, "groups": len(groups), **stat}
+
+
+class SampleStore:
+    def __init__(self, data_dir, cfg, featurize=None):
+        """featurize(list[BGR]) -> (n, 2048) float32: đặc trưng ảnh bằng backbone version đang chạy.
+        None = chưa có model 2 khúc (thêm ảnh báo lỗi; vẫn đọc / xoá được)."""
+        self.root = Path(data_dir) / "samples"
+        self.cfg = cfg
+        self.featurize = featurize
+        self._lock = threading.Lock()
+
+    # ---------- đường dẫn / đọc ----------
+    def dir(self, food_id):
+        return self.root / str(int(food_id))
+
+    def index(self, food_id):
+        p = self.dir(food_id) / "index.jsonl"
+        if not p.is_file():
+            return []
+        return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    def label(self, food_id):
+        p = self.dir(food_id) / "meta.json"
+        return json.loads(p.read_text(encoding="utf-8")).get("label") if p.is_file() else None
+
+    def feats(self, food_id):
+        """(sha1 (n,), feat (n, D) float16, aug (n,)) hoặc mảng rỗng."""
+        p = self.dir(food_id) / "feats.npz"
+        if not p.is_file():
+            return np.array([], dtype="<U40"), np.zeros((0, 0), np.float16), np.zeros(0, np.int8)
+        with np.load(p) as z:
+            return z["sha1"], z["feat"], z["aug"]
+
+    def image_path(self, food_id, sha1):
+        p = self.dir(food_id) / f"{sha1}.jpg"
+        return p if len(sha1) == 40 and all(c in "0123456789abcdef" for c in sha1) and p.is_file() else None
+
+    def groups(self, food_id):
+        """{tên nhóm: (số ảnh, nguồn)}."""
+        out = {}
+        for r in self.index(food_id):
+            n, src = out.get(r["group"], (0, r["source"]))
+            out[r["group"]] = (n + 1, src)
+        return out
+
+    def summary(self, food_id):
+        """Dạng GET /samples/<food_id> của hợp đồng (mục 3)."""
+        rows = self.index(food_id)
+        return {
+            "food_id": int(food_id),
+            "count": len(rows),
+            "groups": len({r["group"] for r in rows}),
+            "min_images": self.cfg.MIN_ANH,
+            "min_groups": self.cfg.MIN_NHOM,
+            "samples": [{"sha1": r["sha1"], "group": r["group"], "created_at": r["created_at"]} for r in reversed(rows)],
+        }
+
+    def split(self, food_id):
+        """Tập của từng nhóm: giữ tập đã khoá, chia nhóm mới theo chia_tap. Không ghi gì."""
+        rows = self.index(food_id)
+        locked = {r["group"]: r["split"] for r in rows if r.get("split")}
+        return chia_tap(self.groups(food_id), self.cfg, locked)
+
+    def ready(self, food_id):
+        g = self.groups(food_id)
+        return kiem_du(g, self.split(food_id), self.cfg)
+
+    # ---------- ghi ----------
+    def _write_index(self, food_id, rows):
+        p = self.dir(food_id) / "index.jsonl"
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        thay_file(tmp, p)
+
+    def _write_feats(self, food_id, sha1, feat, aug):
+        p = self.dir(food_id) / "feats.npz"
+        tmp = p.with_name("feats.tmp.npz")
+        np.savez(tmp, sha1=np.asarray(sha1, dtype="<U40"), feat=np.asarray(feat, np.float16), aug=np.asarray(aug, np.int8))
+        thay_file(tmp, p)
+
+    def add(self, food_id, images, group=None, source="folder", label=None, augment=None):
+        """images: list bytes ảnh. group None = mỗi ảnh 1 nhóm (ảnh lẻ). augment(bgr, sha1) -> list BGR bản tăng cường
+        (cách A, phần 2); None = chỉ bản gốc. Trả {"added", "duplicate", "near_duplicate", "invalid", "count", "groups"}."""
+        if self.featurize is None:
+            raise RuntimeError("chưa có model 2 khúc: không tính được đặc trưng (chạy AI/tools/tach_model.py)")
+        if source not in SOURCES:
+            raise ValueError(f"source phải là 1 trong {sorted(SOURCES)}")
+        d = self.dir(food_id)
+        res = {"added": 0, "duplicate": 0, "near_duplicate": 0, "invalid": 0}
+        with self._lock:
+            d.mkdir(parents=True, exist_ok=True)
+            if label and not (d / "meta.json").is_file():
+                (d / "meta.json").write_text(json.dumps({"label": label}, ensure_ascii=False), encoding="utf-8")
+            rows = self.index(food_id)
+            seen = {r["sha1"] for r in rows}
+            sha_all, feat_all, aug_all = self.feats(food_id)
+            sha_all, feat_all, aug_all = list(sha_all), list(feat_all), list(aug_all)
+            # đặc trưng BẢN GỐC đã chuẩn hoá độ dài = 1: tích vô hướng với ảnh mới = cosine (để bỏ ảnh gần trùng)
+            # (đổi sang float32 TRƯỚC khi tính độ dài: bình phương 2048 số float16 dễ vượt 65504 -> tràn số)
+            orig = [_don_vi(f) for f, a in zip(feat_all, aug_all) if a == 0]
+            for data in images:
+                bgr = doc_anh(data)
+                if bgr is None:
+                    res["invalid"] += 1
+                    continue
+                jpg = thu_nho(bgr, self.cfg.ANH_CANH_NGAN, self.cfg.ANH_JPEG_Q)
+                sha1 = hashlib.sha1(jpg).hexdigest()
+                if sha1 in seen:
+                    res["duplicate"] += 1
+                    continue
+                small = doc_anh(jpg)  # đặc trưng tính trên ĐÚNG ảnh 320px đã lưu (train lại sau này ra cùng số)
+                f = self.featurize([small])[0].astype(np.float32)
+                fn = _don_vi(f)
+                if orig and float((np.stack(orig) @ fn).max()) > self.cfg.GAN_TRUNG_COSINE:
+                    res["near_duplicate"] += 1
+                    continue
+                (d / f"{sha1}.jpg").write_bytes(jpg)
+                extra = augment(small, sha1) if augment else []
+                feats = [f] + (list(self.featurize(extra)) if extra else [])
+                for k, ff in enumerate(feats):
+                    sha_all.append(sha1)
+                    feat_all.append(np.asarray(ff, np.float16))
+                    aug_all.append(k)
+                orig.append(fn)
+                seen.add(sha1)
+                rows.append({"sha1": sha1, "group": group or f"img-{sha1[:10]}", "source": source,
+                             "created_at": now_iso(), "split": None})
+                res["added"] += 1
+            if res["added"]:
+                self._write_feats(food_id, sha_all, np.stack(feat_all), aug_all)
+                self._write_index(food_id, rows)
+        g = self.groups(food_id)
+        return {**res, "count": sum(n for n, _ in g.values()), "groups": len(g)}
+
+    def delete(self, food_id, sha1):
+        """Xoá 1 ảnh (cả đặc trưng gốc + tăng cường). Trả False khi không có."""
+        with self._lock:
+            rows = self.index(food_id)
+            keep = [r for r in rows if r["sha1"] != sha1]
+            if len(keep) == len(rows):
+                return False
+            sha_all, feat_all, aug_all = self.feats(food_id)
+            m = sha_all != sha1
+            if m.any():
+                self._write_feats(food_id, sha_all[m], feat_all[m], aug_all[m])
+            else:
+                (self.dir(food_id) / "feats.npz").unlink(missing_ok=True)
+            self._write_index(food_id, keep)
+            (self.dir(food_id) / f"{sha1}.jpg").unlink(missing_ok=True)
+            return True
+
+    def khoa_tap(self, food_id, split):
+        """Ghi tập vào index.jsonl khi ảnh được dùng cho 1 version: từ đó nhóm không đổi tập nữa."""
+        with self._lock:
+            rows = self.index(food_id)
+            for r in rows:
+                if not r.get("split") and r["group"] in split:
+                    r["split"] = split[r["group"]]
+            self._write_index(food_id, rows)
+
+    def dataset(self, food_id, use_aug=True):
+        """Đặc trưng theo tập: {"train": (n, D) float32, "val": ..., "test": ...}. Val / test CHỈ bản gốc."""
+        split = self.split(food_id)
+        group_of = {r["sha1"]: r["group"] for r in self.index(food_id)}
+        sha_all, feat_all, aug_all = self.feats(food_id)
+        out = {s: [] for s in ("train", "val", "test")}
+        for s1, f, a in zip(sha_all, feat_all, aug_all):
+            if s1 not in group_of:
+                continue
+            s = split[group_of[s1]]
+            if a == 0 or (s == "train" and use_aug):
+                out[s].append(f)
+        dim = feat_all.shape[1] if feat_all.ndim == 2 and feat_all.shape[0] else 0
+        return {s: (np.array(v, np.float32) if v else np.zeros((0, dim), np.float32)) for s, v in out.items()}

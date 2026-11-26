@@ -1,0 +1,208 @@
+"""Kho version model (snapshot) để admin train thêm món và quay lại bản cũ.
+
+<AI_DATA_DIR>/models/
+  backbones/<sha256 12 ký tự>.onnx   backbone dùng chung giữa các version (chỉ có bản mới khi train sâu B/C)
+  v1/ head.npz labels.json metrics.json manifest.json
+  v2/ ...
+  current.json                       {"version": 2}  (không dùng symlink: Windows cần quyền admin mới tạo được)
+  history.jsonl                      nhật ký đổi version: lúc nào, version nào, lý do
+
+- head.npz: lớp cuối W (N×2048), b (N) float32. Chỉ đúng với ĐÚNG backbone ghi trong manifest.json.
+- labels.json: [{"index": 0, "label": "banh_beo", "food_id": null}, ...]  (label = mã món của labels_map.to_dish_code)
+- metrics.json: số đo trên val + "threshold" (ngưỡng của version, M2 tính lại mỗi version).
+- manifest.json: backbone, source (factory | system | kaggle), job_id, created_at, base_features, ảnh đã dùng, tham số train.
+- v1 = bản gốc nhà máy (food30.onnx đã tách), tự tạo lần chạy đầu khi models/ trống. KHÔNG cho xoá v1.
+
+File này không cần thư viện ngoài numpy (không cần onnx / onnxruntime) để test chạy được trên CI.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from labels_map import to_dish_code
+from model_split import BACKBONE_FILE, HEAD_FILE
+
+_VDIR = re.compile(r"^v(\d+)$")
+
+
+class StoreError(Exception):
+    """Lỗi kho model, câu đã đủ rõ để in cho người chạy service."""
+
+
+def now_iso():
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def sha256_12(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()[:12]
+
+
+def thay_file(tmp, dst):
+    """os.replace (đổi tên đè, nguyên tử). Trên Windows đè KHÔNG được khi luồng khác đang mở file đích để đọc
+    (WinError 5) -> thử lại vài lần, mỗi lần chờ một chút (luồng đọc chỉ giữ file vài mili giây)."""
+    for i in range(50):
+        try:
+            os.replace(tmp, dst)
+            return
+        except PermissionError:
+            if i == 49:
+                raise
+            time.sleep(0.02)
+
+
+def write_json(path, obj):
+    """Ghi file JSON kiểu "ghi tạm rồi đổi tên": service tắt giữa chừng cũng không để lại file nửa vời."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    thay_file(tmp, path)
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+class ModelStore:
+    def __init__(self, data_dir):
+        self.root = Path(data_dir) / "models"
+        self.backbones = self.root / "backbones"
+        self._lock = threading.Lock()  # ghi current.json / tạo version: 1 việc một lúc
+
+    # ---------- đọc ----------
+    def version_numbers(self):
+        if not self.root.is_dir():
+            return []
+        return sorted(int(m.group(1)) for p in self.root.iterdir() if p.is_dir() and (m := _VDIR.match(p.name)))
+
+    def vdir(self, version):
+        return self.root / f"v{int(version)}"
+
+    def exists(self, version):
+        return (self.vdir(version) / HEAD_FILE).is_file()
+
+    def current(self):
+        """Version đang chạy; current.json hỏng / trỏ version không còn thì lấy version lớn nhất."""
+        try:
+            v = int(read_json(self.root / "current.json")["version"])
+            if self.exists(v):
+                return v
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        vs = [v for v in self.version_numbers() if self.exists(v)]
+        return vs[-1] if vs else None
+
+    def info(self, version):
+        """manifest + metrics + labels của 1 version (không đọc head)."""
+        d = self.vdir(version)
+        if not self.exists(version):
+            raise StoreError(f"không có version {version} ({d})")
+        return {
+            "version": int(version),
+            "manifest": read_json(d / "manifest.json"),
+            "metrics": read_json(d / "metrics.json"),
+            "labels": read_json(d / "labels.json"),
+        }
+
+    def load(self, version):
+        """Đủ để chạy model: (đường dẫn backbone, W, b, danh sách mã món theo index, ngưỡng, manifest)."""
+        info = self.info(version)
+        backbone = self.backbones / f"{info['manifest']['backbone']}.onnx"
+        if not backbone.is_file():
+            raise StoreError(f"version {version} cần backbone {backbone}, file không có")
+        with np.load(self.vdir(version) / HEAD_FILE) as h:
+            W, b = h["W"].astype(np.float32), h["b"].astype(np.float32)
+        labels = [x["label"] for x in sorted(info["labels"], key=lambda x: x["index"])]
+        if W.shape != (len(labels), W.shape[1]) or b.shape != (len(labels),):
+            raise StoreError(f"version {version}: head {W.shape}/{b.shape} không khớp {len(labels)} nhãn")
+        threshold = float(info["metrics"].get("threshold", 0.6))
+        return backbone, W, b, labels, threshold, info["manifest"]
+
+    # ---------- ghi ----------
+    def set_current(self, version, reason):
+        with self._lock:
+            if not self.exists(version):
+                raise StoreError(f"model version not found: {version}")
+            write_json(self.root / "current.json", {"version": int(version)})
+            with open(self.root / "history.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"at": now_iso(), "version": int(version), "reason": reason}, ensure_ascii=False) + "\n")
+
+    def add_backbone(self, onnx_path):
+        """Chép backbone vào backbones/<hash>.onnx (đã có thì thôi), trả hash."""
+        h = sha256_12(onnx_path)
+        self.backbones.mkdir(parents=True, exist_ok=True)
+        dst = self.backbones / f"{h}.onnx"
+        if not dst.is_file():
+            tmp = dst.with_name(dst.name + ".tmp")
+            shutil.copyfile(onnx_path, tmp)
+            thay_file(tmp, dst)
+        return h
+
+    def new_version(self, W, b, labels, metrics, manifest):
+        """Ghi version mới (số kế tiếp), CHƯA kích hoạt. labels: [{"index", "label", "food_id"}]. Trả số version."""
+        with self._lock:
+            v = (max(self.version_numbers(), default=0)) + 1
+            d = self.vdir(v)
+            tmp = self.root / f".v{v}.tmp-{int(time.time() * 1000)}"
+            tmp.mkdir(parents=True)
+            np.savez(tmp / HEAD_FILE, W=np.asarray(W, np.float32), b=np.asarray(b, np.float32))
+            write_json(tmp / "labels.json", labels)
+            write_json(tmp / "metrics.json", metrics)
+            write_json(tmp / "manifest.json", {**manifest, "version": v, "created_at": manifest.get("created_at") or now_iso()})
+            os.replace(tmp, d)  # cả thư mục xuất hiện 1 lần: không có version nửa vời
+            return v
+
+    def delete_version(self, version):
+        if int(version) == 1:
+            raise StoreError("không được xoá v1 (bản gốc nhà máy)")
+        if int(version) == self.current():
+            raise StoreError(f"version {version} đang chạy, đổi sang version khác rồi mới xoá")
+        shutil.rmtree(self.vdir(version))
+
+    # ---------- tạo v1 lần chạy đầu ----------
+    def ensure_v1(self, model_dir, threshold, val_top1=None):
+        """models/ trống -> tạo v1 từ model/backbone.onnx + model/head.npz (đã tách bằng AI/tools/tach_model.py).
+
+        Chưa tách mà máy có thư viện onnx thì tự tách food30.onnx. Trả True khi có ít nhất 1 version dùng được.
+        Lỗi thiếu file -> StoreError nói rõ thiếu gì, ở đâu.
+        """
+        if self.current() is not None:
+            return True
+        model_dir = Path(model_dir)
+        backbone, head = model_dir / BACKBONE_FILE, model_dir / HEAD_FILE
+        if not (backbone.is_file() and head.is_file()):
+            food30 = model_dir / "food30.onnx"
+            if not food30.is_file():
+                raise StoreError(f"thiếu {food30} (model không có trên GitHub, lấy từ Releases / Drive)")
+            try:
+                from model_split import tach
+                tach(food30, model_dir)
+            except ImportError as e:
+                raise StoreError(
+                    f"chưa tách model: thiếu {backbone} và {head}. Chạy 1 lần: "
+                    f"pip install -r AI/tools/requirements.txt rồi python AI/tools/tach_model.py") from e
+        names = read_json(model_dir / "labels.json")
+        labels = [{"index": x["index"], "label": to_dish_code(x["label"]), "food_id": None}
+                  for x in sorted(names, key=lambda x: x["index"])]
+        with np.load(head) as h:
+            W, b = h["W"], h["b"]
+        h = self.add_backbone(backbone)
+        metrics = {"threshold": float(threshold), "note": "bản gốc nhà máy (rn50_strong); số val đo trên Kaggle lúc train"}
+        if val_top1 is not None:
+            metrics["val_top1"] = float(val_top1)
+        manifest = {"backbone": h, "source": "factory", "job_id": None, "base_features": None,
+                    "from": "model/food30.onnx", "created_at": now_iso()}
+        v = self.new_version(W, b, labels, metrics, manifest)
+        self.set_current(v, "tạo v1 từ model gốc lần chạy đầu")
+        return True

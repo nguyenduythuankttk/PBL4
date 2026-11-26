@@ -1,7 +1,8 @@
 """HTTP service cho backend Go gọi:
 
   POST /predict              ảnh app tải lên (form-data field "file", hoặc ảnh thô trong body)
-                             -> {"predictions": [{"label": "bun_bo_hue", "confidence": 0.92}, ...]}
+                             -> {"predictions": [{"label": "bun_bo_hue", "confidence": 0.92}, ...],
+                                 "threshold": 0.6, "model_version": 1}
   POST /frames/<device_id>   1 khung JPEG thô của camera ESP32 (ESP gửi Go /devices/frames, Go chuyển sang đây).
                              Logic chốt (decision.py) chạy RIÊNG cho từng camera: cùng 1 món vượt ngưỡng
                              CONFIRM_FRAMES khung liền thì chốt. Trả về:
@@ -13,6 +14,10 @@
                              bấm "Quét" (POST /devices/scan-start): kiosk tắt camera giữa 2 lượt nên không thấy
                              món bị nhấc ra; không xoá thì quét lại cùng món không bao giờ just_confirmed.
 label = mã món (labels_map.to_dish_code), phải khớp cột foods.label trong database.
+threshold, model_version (thêm 26/11, có ở cả /predict và /frames): ngưỡng "Chưa rõ" và số version của model đang chạy.
+Mỗi version có ngưỡng riêng (nguong.py); Go nên dùng threshold này thay cho AI_MIN_CONFIDENCE cố định (việc của Go).
+Train thêm món: /models, /samples, /train (train_api.py). KHÔNG có xác thực -> chỉ chạy --host 127.0.0.1 trên máy demo,
+Docker chỉ mở 127.0.0.1:8001; không bao giờ mở cổng AI ra ngoài.
 
 Chạy:
   python server.py                  # http://0.0.0.0:8001, backend đặt AI_URL=http://localhost:8001
@@ -39,6 +44,7 @@ MAX_BODY = 6 << 20  # backend giới hạn ảnh 5 MB, chừa thêm cho header m
 FRAMES = "/frames/"
 RESET = "/reset"
 prep = clf = None  # model, nạp trong main()
+train_api = None  # route train thêm món (train_api.py), tạo trong main()
 # ponytail: trạng thái chốt từng camera nằm trong RAM; khởi động lại server.py thì camera đếm lại từ đầu
 deciders: dict[str, DecisionMaker] = {}
 deciders_lock = threading.Lock()
@@ -59,14 +65,24 @@ def predictions(top):
     return [{"label": to_dish_code(lb), "confidence": round(c, 4)} for lb, c in top]
 
 
+def model_meta():
+    """Ngưỡng + version của model đang chạy. Classifier giả trong test không có 2 thuộc tính này -> giá trị dự phòng."""
+    return {"threshold": float(getattr(clf, "threshold", config.CONF_THRESHOLD)),
+            "model_version": int(getattr(clf, "version", 1))}
+
+
 def decide(device, top):
     """Đưa top-k của 1 khung vào logic chốt của camera `device`, trả trạng thái cho Go."""
     with deciders_lock:
-        d = deciders.setdefault(device, DecisionMaker(config.CONF_THRESHOLD, config.CONFIRM_FRAMES, config.RESET_FRAMES))
+        # ngưỡng của version đang chạy; đổi version thì activate() xoá hết deciders nên bộ mới lấy ngưỡng mới
+        d = deciders.get(device)
+        if d is None:
+            d = deciders[device] = DecisionMaker(model_meta()["threshold"], config.CONFIRM_FRAMES, config.RESET_FRAMES)
         dec = d.update(top)
     # confirming = đang gom khung của 1 ứng viên (kể cả khi đổi món mà chưa nhấc món cũ ra)
     status = "confirming" if 0 < dec.streak < config.CONFIRM_FRAMES else "confirmed" if dec.confirmed else "none"
-    out = {"status": status, "streak": dec.streak, "just_confirmed": dec.just_confirmed, "top": predictions(top)}
+    out = {"status": status, "streak": dec.streak, "just_confirmed": dec.just_confirmed, "top": predictions(top),
+           **model_meta()}
     if dec.just_confirmed:
         out["result"] = predictions(dec.result)
         print(f"[CHỐT] camera {device}: {out['result'][0]['label']} {out['result'][0]['confidence']:.1%}"
@@ -74,25 +90,72 @@ def decide(device, top):
     return out
 
 
+def activate(version, reason):
+    """Đổi version model đang chạy (rollback / version vừa train) không khởi động lại service.
+    Nạp trước (lỗi thì giữ nguyên bản cũ), ghi current.json, rồi xoá trạng thái chốt của MỌI camera:
+    nhãn / ngưỡng đã đổi, chuỗi khung đang đếm theo model cũ không còn đúng."""
+    clf.reload(version)
+    clf.store.set_current(version, reason)
+    with deciders_lock:
+        deciders.clear()
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, code, obj):
-        data = json.dumps(obj).encode()
+        data = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
+    def _read_body(self, limit):
+        size = int(self.headers.get("Content-Length") or 0)
+        if size > limit:
+            return None
+        return self.rfile.read(size) if size else b""
+
+    def _train(self, method):
+        """Route train thêm món; trả True khi đã trả lời."""
+        if train_api is None:
+            return False
+        res = train_api.handle(method, self.path, self.headers, self._read_body)
+        if res is None:
+            return False
+        code, obj = res
+        if obj is None:
+            self.send_response(code)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif isinstance(obj, tuple):
+            data, ctype = obj
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self._json(code, obj)
+        return True
+
     def do_GET(self):
         if self.path == "/health":
             return self._json(200, {"status": "ok"})
+        if self._train("GET"):
+            return
         self._json(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        if not self._train("DELETE"):
+            self._json(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):
         if FRAMES not in self.path:  # camera gửi vài khung mỗi giây, không ghi log từng khung
             super().log_message(fmt, *args)
 
     def do_POST(self):
+        if not self.path.startswith((FRAMES, "/predict")) and self._train("POST"):
+            return
         device = self.path[len(FRAMES):] if self.path.startswith(FRAMES) else ""
         if self.path != "/predict" and not device:
             return self._json(404, {"error": "not found"})
@@ -109,7 +172,20 @@ class Handler(BaseHTTPRequestHandler):
         if frame is None:
             return self._json(400, {"error": "cannot decode image"})
         top = clf.predict(prep(frame), topk=TOPK)
-        self._json(200, decide(device, top) if device else {"predictions": predictions(top)})
+        self._json(200, decide(device, top) if device else {"predictions": predictions(top), **model_meta()})
+
+
+def make_train_api(clf, prep):
+    """Kho ảnh + bộ chạy job + route. Chưa tách model thì route trả 503, /predict vẫn chạy."""
+    import train_flow
+    from jobs import JobRunner
+    from sample_store import SampleStore
+    from train_api import TrainAPI, featurizer
+
+    samples = SampleStore(config.AI_DATA_DIR, config, featurizer(clf, prep) if clf.can_train else None)
+    base = config.AI_DATA_DIR / "base" / "base_features.npz"
+    modes = {"head": lambda job_id, foods: train_flow.run(job_id, foods, clf, clf.store, samples, base, config, activate)}
+    return TrainAPI(clf, samples, JobRunner(config.AI_DATA_DIR, modes), activate)
 
 
 def main():
@@ -121,12 +197,16 @@ def main():
     # mở cổng trước khi nạp model: cổng bị trùng thì báo lỗi ngay
     server = bind_or_exit(args.host, args.port, Handler, "server.py")
 
-    from classifier import Classifier
+    from classifier import make_classifier
     from preprocess import Preprocessor
 
-    global prep, clf
+    global prep, clf, train_api
     prep = Preprocessor(config.MODEL_DIR / "preprocess.json")
-    clf = Classifier(config.MODEL_DIR)
+    clf = make_classifier()
+    train_api = make_train_api(clf, prep)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"[CẢNH BÁO] AI service nghe {args.host}: route /samples, /train, /models (xoá ảnh, đổi model) KHÔNG có "
+              f"xác thực. Máy demo chạy --host 127.0.0.1; Docker chỉ mở cổng 127.0.0.1:8001.")
     # ponytail: onnxruntime chạy song song từ nhiều luồng được; tải nặng thì đặt sau hàng đợi / nhiều process
     print(f"AI service: http://{args.host}:{args.port}  /predict (ảnh app), /frames/<device_id> (camera)  (Ctrl+C để dừng)")
     try:

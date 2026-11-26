@@ -45,7 +45,13 @@ services:
   ai:
     build: AI/ai-service
     restart: unless-stopped
+    environment:
+      # train thêm món: version model, ảnh huấn luyện, đặc trưng, lượt train nằm trong volume (build lại image không mất)
+      AI_DATA_DIR: /data
+    volumes:
+      - ai_data:/data
     ports:
+      # AI KHÔNG có xác thực (route /samples, /train, /models xoá ảnh / đổi model): chỉ mở cho chính máy này
       - "127.0.0.1:${AI_PORT:-8001}:8001"
 
   api:
@@ -83,3 +89,4 @@ services:
 volumes:
   mysql:
   mongo:
+  ai_data:

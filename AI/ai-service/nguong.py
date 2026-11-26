@@ -1,0 +1,43 @@
+"""Bảng ngưỡng của 1 version model: ngưỡng tự tính lại mỗi lần train, admin chỉ xem.
+
+Ngưỡng t: ảnh có xác suất cao nhất < t thì app báo "Chưa rõ" thay vì đoán bừa.
+  coverage(t) = tỉ lệ ảnh được GIỮ LẠI (xác suất cao nhất >= t)
+  acc_kept(t) = độ chính xác TRONG phần giữ lại
+t càng cao: giữ lại ít ảnh hơn nhưng đúng hơn. Thêm món làm phân bố độ tự tin đổi, nên mỗi version chọn lại:
+  ngưỡng NHỎ NHẤT có acc_kept >= mục tiêu (0.95), kẹp trong [0.4, 0.9]. Chất lượng giữ cố định, ngưỡng tự đổi.
+Tính trên VAL (bảng cũ model/threshold_table.csv của notebook tính trên TEST, nên số hơi khác).
+Module thuần: chỉ numpy, không đọc / ghi file.
+"""
+import numpy as np
+
+
+def bang_nguong(probs, y, thresholds):
+    """probs (n, N) xác suất, y (n,) chỉ số món đúng -> [{"t", "coverage", "acc_kept", "kept"}, ...]."""
+    probs = np.asarray(probs)
+    y = np.asarray(y)
+    conf = probs.max(axis=1)
+    correct = probs.argmax(axis=1) == y
+    rows = []
+    for t in thresholds:
+        keep = conf >= t
+        n = int(keep.sum())
+        rows.append({
+            "t": float(t),
+            "coverage": float(keep.mean()) if len(y) else 0.0,
+            "acc_kept": float(correct[keep].mean()) if n else 0.0,
+            "kept": n,
+        })
+    return rows
+
+
+def chon_nguong(bang, muc_tieu, lo, hi):
+    """Ngưỡng nhỏ nhất có acc_kept >= muc_tieu, kẹp trong [lo, hi]. Không ngưỡng nào đạt -> hi (chặt nhất cho phép)."""
+    for r in sorted(bang, key=lambda r: r["t"]):
+        if r["kept"] and r["acc_kept"] >= muc_tieu:
+            return float(min(max(r["t"], lo), hi))
+    return float(hi)
+
+
+def tai_nguong(bang, t):
+    """Dòng của bảng tại ngưỡng t (gần nhất)."""
+    return min(bang, key=lambda r: abs(r["t"] - t))

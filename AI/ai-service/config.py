@@ -4,15 +4,48 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "model"
+# Dữ liệu train thêm món: models/ (version), samples/ (ảnh), base/ (đặc trưng 30 món gốc), jobs/ (lượt train).
+# Máy Wang (không Docker): AI/ai-service/data/ (không commit). Docker: named volume gắn vào /data, đặt AI_DATA_DIR=/data.
+AI_DATA_DIR = Path(os.environ.get("AI_DATA_DIR") or BASE_DIR / "data")
 
 # Nguồn video: "0" = webcam laptop; ESP32-CAM: "http://<IP>:81/stream"
 SOURCE = "0"
 
 # Logic chốt (chỉnh lại sau khi thử thật)
+# Ngưỡng DỰ PHÒNG: từ M2 mỗi version model có ngưỡng riêng trong metrics.json (v1 = 0.6), service dùng ngưỡng đó.
 CONF_THRESHOLD = 0.6   # confidence dưới mức này = "không nhận diện được"
 CONFIRM_FRAMES = 5     # cùng 1 món vượt ngưỡng bao nhiêu lần đoán liên tiếp thì chốt
 RESET_FRAMES = 5       # dưới ngưỡng bao nhiêu lần liên tiếp thì coi như món đã được nhấc ra
 INFER_FPS = 4          # số lần chạy model mỗi giây
+
+# ===== Train thêm món (số khởi điểm, CHƯA chốt: chỉnh sau thí nghiệm E1, E2) =====
+# Bảng ngưỡng mỗi version (nguong.py): chọn ngưỡng NHỎ NHẤT mà phần ảnh được giữ lại đúng >= NGUONG_MUC_TIEU,
+# kẹp trong [NGUONG_MIN, NGUONG_MAX]. Tính trên val.
+NGUONG_MUC_TIEU = 0.95
+NGUONG_MIN, NGUONG_MAX = 0.4, 0.9
+NGUONG_BUOC = [round(0.30 + 0.05 * i, 2) for i in range(14)]  # 0.30, 0.35 ... 0.95
+
+# Kho ảnh huấn luyện (sample_store.py)
+ANH_CANH_NGAN = 320     # thu cạnh ngắn về 320px: 40/40 ảnh scan thật giữ nguyên top-1 (kế hoạch 23/11 mục 3.2)
+ANH_JPEG_Q = 90
+GAN_TRUNG_COSINE = 0.98  # đặc trưng giống ảnh đã có hơn mức này = gần trùng, bỏ
+VIDEO_KHUNG_MOI_GIAY = 3
+MIN_ANH, MIN_NHOM = 100, 5        # món "đủ để train"
+MIN_VAL = MIN_TEST = 20           # ảnh tối thiểu của tập val / test món mới (mỗi tập >= 1 nhóm riêng)
+MIN_NHOM_TRAIN = 3
+
+# Cổng kiểm định (danh_gia.py)
+G1_GIAM_TOI_DA = 1.5    # điểm %: top-1 val 30 món gốc giảm tối đa so với version đang chạy
+G2_GIAM_TOI_DA = 5.0    # điểm %: top-1 val TỪNG món cũ giảm tối đa
+G3_TOP1_TOI_THIEU = 0.80  # top-1 val từng món mới, trên >= MIN_VAL ảnh
+G4_ACC_KEPT_TOI_THIEU = 0.93
+G4_COVERAGE_TOI_THIEU = 0.75
+
+# Train lớp cuối (cách A, train_head.py)
+HEAD_LR = 1e-3
+HEAD_L2 = 1e-4
+HEAD_SO_VONG = 300      # tối đa
+HEAD_DUNG_SOM = 20      # top-1 val không tăng ngần này vòng thì dừng
 
 # Gửi món đã chốt sang backend Go (reporter.py). Đọc từ biến môi trường, KHÔNG ghi key vào file này:
 #   PBL4_DEVICE_KEY = device key lấy ở web admin, mục "Thiết bị ESP" (trống = không gửi)
