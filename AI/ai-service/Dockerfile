@@ -5,13 +5,14 @@ COPY requirements.txt .
 # opencv bản headless: container không có màn hình, bản thường đòi thêm libGL
 RUN sed 's/^opencv-python/opencv-python-headless/' requirements.txt > /tmp/req.txt \
  && pip install --no-cache-dir -r /tmp/req.txt
-# cần model/food30.onnx (không có trên GitHub) trong thư mục này trước khi build;
-# train thêm món cần thêm model/backbone.onnx + model/head.npz (AI/tools/tach_model.py, hoặc tải từ GitHub Releases).
+# cần model/food30.onnx (không có trên GitHub, chưa có bản Release: xin người phụ trách AI) trong thư mục này trước khi build;
+# train thêm món cần thêm model/backbone.onnx + model/head.npz (AI/tools/tach_model.py, hoặc xin người phụ trách AI).
 # Thiếu 2 file này thì service vẫn chạy như cũ, chỉ không train / đổi version được.
 COPY . .
-# /data = named volume ai_data (docker-compose.yml): tạo sẵn và giao cho nobody để volume mới lấy đúng quyền ghi.
-# Lần đầu volume trống -> service tự tạo v1 từ model/ trong image.
-RUN mkdir -p /data && chown nobody /data
+# /data = named volume ai_data (docker-compose.yml): tạo sẵn (cả /data/base) và giao cho nobody để volume mới lấy đúng
+# quyền ghi. Volume mới chép nội dung này lúc tạo container nên có ngay /data/base cho "docker compose cp"
+# base_features.npz, không phải đợi service nạp model xong. Lần đầu volume trống -> service tự tạo v1 từ model/ trong image.
+RUN mkdir -p /data/base && chown -R nobody /data
 ENV AI_DATA_DIR=/data
 USER nobody
 EXPOSE 8001
