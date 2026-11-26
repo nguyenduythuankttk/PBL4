@@ -1,7 +1,7 @@
-import { ChevronRight, Soup, Store, UtensilsCrossed } from 'lucide'
+import { ChevronRight, Cpu, EyeOff, KeyRound, Lightbulb, MapPinPlus, Soup, Store, UtensilsCrossed } from 'lucide'
 import { API_ORIGIN, api, errorMessage } from './shared/api.js'
 import { checkHealth, initAdmin } from './shared/layout.js'
-import { formatTime, h, icon, parsePositiveInt, render, showFieldErrors } from './shared/ui.js'
+import { badge, formatTime, h, icon, parsePositiveInt, render, showFieldErrors } from './shared/ui.js'
 
 const { claims, me } = initAdmin('home')
 
@@ -52,22 +52,51 @@ for (const [path, key, unit] of [['/stores', 'stores', 'quán'], ['/foods', 'foo
   )
 }
 
+// 1 dòng bấm được: biểu tượng, tiêu đề + mô tả, [phần bên phải], mũi tên
+const row = (a, side = '') => h`<li><a href="${a.href}" class="group flex items-center gap-4 rounded-tile px-3 py-3.5 transition-colors duration-200 hover:bg-subtle/70">
+  <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-transform duration-200 ease-soft group-hover:scale-105 motion-reduce:transform-none">${icon(a.icon, 'size-5')}</span>
+  <span class="min-w-0 flex-1"><span class="block font-display text-base font-bold text-fg">${a.title}</span><span class="block text-[13px] leading-relaxed text-muted" data-text>${a.text}</span></span>
+  ${side}
+  ${icon(ChevronRight, 'size-4 shrink-0 text-muted transition-transform duration-200 ease-soft group-hover:translate-x-0.5 motion-reduce:transform-none')}
+</a></li>`
+
+// ---------- việc cần xử lý: đếm bằng các API admin có sẵn, bấm vào mở trang xử lý ----------
+const ONLINE_MS = 90_000 // như trang Trạng thái: máy gửi heartbeat 60 giây / lần
+const TODO = [
+  // yêu cầu nhận quán / quán đề xuất: duyệt hay từ chối đều xoá khỏi danh sách, nên còn trong danh sách là đang chờ
+  { href: '/stores/#claims', icon: KeyRound, title: 'Yêu cầu nhận quán', text: 'Chủ quán xin nhận quán có sẵn, kèm ảnh và số điện thoại',
+    count: () => api('/admin/store-claims').then((r) => r.length) },
+  { href: '/stores/#suggestions', icon: MapPinPlus, title: 'Quán người dùng đề xuất', text: 'Quán chưa có trên bản đồ, duyệt thì tạo quán mới',
+    count: () => api('/admin/store-suggestions').then((r) => r.length) },
+  { href: '/suggestions/', icon: Lightbulb, title: 'Món người dùng đề xuất', text: 'Đề xuất trùng tên đã gom thành 1 món',
+    count: () => api('/admin/food-suggestions').then((r) => r.length) },
+  { href: '/stores/?hidden=1', icon: EyeOff, title: 'Quán đang bị ẩn', text: 'Tự ẩn vì điểm thấp, xem có bị đánh giá spam không',
+    count: () => api('/admin/stores', { query: { hidden: true, page: 1, size: 1 } }).then((r) => r.total) },
+  // ponytail: 1 trang tối đa 30 máy (giới hạn của API), như trang Trạng thái; nhiều máy hơn thì thêm phân trang
+  { href: '/status/', icon: Cpu, title: 'Máy quét mất kết nối', text: 'Quá 90 giây không gửi tín hiệu về máy chủ',
+    count: () => api('/admin/devices', { query: { size: 30 } }).then(
+      (r) => r.items.filter((d) => !d.last_seen_at || Date.now() - new Date(d.last_seen_at).getTime() >= ONLINE_MS).length) },
+]
+render('#todo', TODO.map((t, i) => row(t, h`<span class="shrink-0" data-count="${i}"><span class="skeleton block h-6 w-10"></span></span>`)))
+TODO.forEach((t, i) => {
+  const slot = document.querySelector(`[data-count="${i}"]`)
+  t.count().then(
+    (n) =>
+      render(slot, h`<span class="grid h-9 min-w-9 place-items-center rounded-full px-2.5 font-display text-lg font-extrabold tabular ${n ? 'border-2 border-ink bg-turmeric text-ink' : 'bg-subtle text-muted'}">${String(n)}</span>`),
+    (err) => {
+      render(slot, badge('Lỗi', 'danger'))
+      render(slot.closest('a').querySelector('[data-text]'), h`<span class="text-danger">${errorMessage(err)}</span>`)
+    },
+  )
+})
+
 // ---------- việc thường làm ----------
 const ACTIONS = [
   { href: '/foods/new.html', icon: Soup, title: 'Thêm món ăn', text: 'Tên, label nhận diện, từ khoá tìm kiếm và ảnh' },
   { href: '/stores/new.html', icon: Store, title: 'Thêm quán ăn', text: 'Địa chỉ, toạ độ và giờ mở cửa' },
   { href: '/stores/', icon: UtensilsCrossed, title: 'Sửa menu của quán', text: 'Giá bán theo size, bật hoặc tắt món đang bán' },
 ]
-render(
-  '#actions',
-  ACTIONS.map(
-    (a) => h`<li><a href="${a.href}" class="group flex items-center gap-4 rounded-tile px-3 py-3.5 transition-colors duration-200 hover:bg-subtle/70">
-      <span class="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary transition-transform duration-200 ease-soft group-hover:scale-105 motion-reduce:transform-none">${icon(a.icon, 'size-5')}</span>
-      <span class="min-w-0 flex-1"><span class="block font-display text-base font-bold text-fg">${a.title}</span><span class="block text-[13px] leading-relaxed text-muted">${a.text}</span></span>
-      ${icon(ChevronRight, 'size-4 text-muted transition-transform duration-200 ease-soft group-hover:translate-x-0.5 motion-reduce:transform-none')}
-    </a></li>`,
-  ),
-)
+render('#actions', ACTIONS.map((a) => row(a)))
 
 // ---------- mở nhanh theo ID ----------
 document.querySelectorAll('form[data-quick]').forEach((form) => {

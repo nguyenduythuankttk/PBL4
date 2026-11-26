@@ -10,6 +10,7 @@ initAdmin('stores')
 const PAGE_SIZE = 10 // backend cho tối đa 30
 const list = document.getElementById('list')
 const onlyHidden = document.getElementById('only-hidden')
+onlyHidden.checked = new URLSearchParams(location.search).has('hidden') // mở từ ô "Quán đang bị ẩn" ở Tổng quan
 
 const stores = searchableList({
   list,

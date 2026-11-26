@@ -53,7 +53,7 @@ func me(c *gin.Context) (string, bool) {
 
 // admin xoá được bài và bình luận của bất kỳ ai (kiểm duyệt); sửa vẫn chỉ chủ bài/bình luận
 func admin(c *gin.Context) bool {
-	return c.GetString(middleware.ContextRole) == "admin"
+	return middleware.IsAdminRole(c.GetString(middleware.ContextRole))
 }
 
 func bindList(c *gin.Context) (ListQuery, bool) {

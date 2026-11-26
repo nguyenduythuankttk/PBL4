@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -205,7 +206,7 @@ func (s *Service) OAuthCallback(ctx context.Context, providerName, code, verifie
 	if err != nil {
 		return nil, err
 	}
-	if u.Role == "admin" {
+	if middleware.IsAdminRole(u.Role) {
 		return nil, ErrAdminOAuth
 	}
 	res, err := s.issueTokens(u)
@@ -229,7 +230,7 @@ func (s *Service) findOrCreateUser(provider string, info *oauth.UserInfo) (*user
 
 	u, err := s.users.FindByEmail(info.Email)
 	if err == nil {
-		if u.Role == "admin" {
+		if middleware.IsAdminRole(u.Role) {
 			return nil, false, ErrAdminOAuth
 		}
 		// Chỉ gắn Google/Facebook vào tài khoản đã chứng minh email là của mình. Tài khoản chưa xác thực
@@ -279,16 +280,22 @@ func displayName(info *oauth.UserInfo) string {
 	return name
 }
 
+// SeedAdmin: tài khoản ADMIN_EMAIL trong .env là superadmin (mọi quyền của admin, thêm quyền thêm admin).
+// Server bản cũ đã tạo nó với role admin: nâng lên superadmin, giữ nguyên mật khẩu.
 func SeedAdmin(users *user.Repository, a config.AdminSeed) error {
 	if a.Email == "" {
 		return nil
 	}
 	u, err := users.FindByEmail(a.Email)
 	if err == nil {
-		if u.Role != "admin" {
-			return fmt.Errorf("ADMIN_EMAIL %s đã thuộc tài khoản role %q", a.Email, u.Role)
+		switch u.Role {
+		case "superadmin":
+			return nil
+		case "admin":
+			log.Printf("ADMIN_EMAIL %s: nang role admin len superadmin", a.Email)
+			return users.SetRole(u.UserID, "superadmin")
 		}
-		return nil
+		return fmt.Errorf("ADMIN_EMAIL %s đã thuộc tài khoản role %q", a.Email, u.Role)
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
@@ -309,7 +316,7 @@ func SeedAdmin(users *user.Repository, a config.AdminSeed) error {
 		UserName:        a.Name,
 		Email:           a.Email,
 		PasswordHash:    &passwordHash,
-		Role:            "admin",
+		Role:            "superadmin",
 		EmailVerifiedAt: &verifiedAt,
 	})
 }

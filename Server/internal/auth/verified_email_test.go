@@ -89,7 +89,7 @@ func TestRegisterAndSeedAdminMarkEmailVerified(t *testing.T) {
 	if err := SeedAdmin(user.NewRepository(db), config.AdminSeed{Email: "admin@x.vn", Password: "matkhau1", Name: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	for email, role := range map[string]string{"reg@x.vn": "user", "seller@x.vn": "seller", "admin@x.vn": "admin"} {
+	for email, role := range map[string]string{"reg@x.vn": "user", "seller@x.vn": "seller", "admin@x.vn": "superadmin"} {
 		var u user.User
 		if err := db.First(&u, "email = ?", email).Error; err != nil {
 			t.Fatal(err)
@@ -99,6 +99,34 @@ func TestRegisterAndSeedAdminMarkEmailVerified(t *testing.T) {
 		}
 		if u.Role != role {
 			t.Errorf("%s: role %q, want %q", email, u.Role, role)
+		}
+	}
+}
+
+// Server bản cũ tạo tài khoản ADMIN_EMAIL với role admin: chạy lại thì nâng lên superadmin, không đụng tài khoản khác.
+func TestSeedAdminPromotesOldAdmin(t *testing.T) {
+	_, db := newTestService(t)
+	users := user.NewRepository(db)
+	for _, u := range []*user.User{{UserName: "cu", Email: "cu@x.vn", Role: "admin"}, {UserName: "khac", Email: "khac@x.vn", Role: "admin"},
+		{UserName: "khach", Email: "khach@x.vn", Role: "user"}} {
+		if err := users.Create(u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed := func(email string) error {
+		return SeedAdmin(users, config.AdminSeed{Email: email, Password: "matkhau1", Name: "x"})
+	}
+	for range 2 { // lần 2: đã là superadmin thì thôi
+		if err := seed("cu@x.vn"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := seed("khach@x.vn"); err == nil {
+		t.Error("ADMIN_EMAIL trung tai khoan khach: muon bao loi, khong nang quyen")
+	}
+	for email, role := range map[string]string{"cu@x.vn": "superadmin", "khac@x.vn": "admin", "khach@x.vn": "user"} {
+		if u, err := users.FindByEmail(email); err != nil || u.Role != role {
+			t.Errorf("%s: %+v %v, want role %q", email, u, err, role)
 		}
 	}
 }

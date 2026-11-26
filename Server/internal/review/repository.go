@@ -151,9 +151,14 @@ func (r *Repository) Update(ctx context.Context, targetID uint, reviewID bson.Ob
 	return &result, err
 }
 
-func (r *Repository) Delete(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID) error {
+// Delete: chỉ người viết, trừ admin (kiểm duyệt) xoá được của bất kỳ ai; điểm quán vẫn tính lại trong write
+func (r *Repository) Delete(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID, admin bool) error {
+	filter := r.owned(targetID, reviewID, userID)
+	if admin {
+		delete(filter, "user_id")
+	}
 	return r.write(ctx, targetID, func(ctx context.Context) error {
-		res, err := r.coll.DeleteOne(ctx, r.owned(targetID, reviewID, userID))
+		res, err := r.coll.DeleteOne(ctx, filter)
 		if err == nil && res.DeletedCount == 0 {
 			return mongo.ErrNoDocuments
 		}
