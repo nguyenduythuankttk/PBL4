@@ -1,19 +1,45 @@
 """Kiểm tra server.py không cần file model: python test_server.py"""
 import json
+import tempfile
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 import config
 import server
+from classifier import Classifier
+from model_store import ModelStore
 
 
 class FakeClassifier:
+    threshold, version, can_train = config.CONF_THRESHOLD, 1, False
+
+    def snapshot(self):
+        return self
+
     def predict(self, x, topk=3):
         return [("Bun bo Hue", 0.9), ("Pho", 0.1)][:topk]
+
+
+vao, mo = threading.Event(), threading.Event()
+
+
+class ChamSession:
+    """Backbone giả chạy CHẬM: báo `vao` khi lượt đoán đã vào backbone rồi chờ `mo` (test đổi version ở giữa)."""
+    def __init__(self, path):
+        pass
+
+    def get_inputs(self):
+        return [type("I", (), {"name": "input"})()]
+
+    def run(self, _, feed):
+        vao.set()
+        mo.wait(10)
+        return [feed["input"]]
 
 
 def multipart(field, data):
@@ -71,5 +97,53 @@ if __name__ == "__main__":
     assert again[0]["streak"] == 1 and again[-1]["just_confirmed"] and "result" in again[-1], again
     assert post(f"http://127.0.0.1:{httpd.server_port}/frames/9/reset", "", b"")[0] == 200  # camera chưa gửi khung nào
     assert post(f"http://127.0.0.1:{httpd.server_port}/frames/8", "image/jpeg", jpg)[1]["streak"] == 2
+
+    # khung đầu tiên của version khác: đếm chốt lại từ đầu, không chốt bằng khung của 2 version trộn nhau
+    m1, m2 = {"threshold": 0.6, "model_version": 1}, {"threshold": 0.55, "model_version": 2}
+    for _ in range(config.CONFIRM_FRAMES - 1):
+        server.decide("x", [("pho", 0.9)], m1)
+    o = server.decide("x", [("pho", 0.9)], m2)
+    assert o["streak"] == 1 and not o["just_confirmed"] and o["model_version"] == 2 and o["threshold"] == 0.55, o
+
+    # admin đổi version (activate) GIỮA lượt đoán: kết quả + model_version + threshold vẫn của CÙNG 1 version
+    with tempfile.TemporaryDirectory() as tmp:
+        md = Path(tmp) / "model"
+        md.mkdir()
+        (md / "labels.json").write_text(json.dumps([{"index": 0, "label": "Banh beo"}, {"index": 1, "label": "Pho"}]))
+        (md / "backbone.onnx").write_bytes(b"gia")
+        np.savez(md / "head.npz", W=np.eye(2, dtype=np.float32), b=np.zeros(2, np.float32))
+        store = ModelStore(Path(tmp) / "data")
+        server.clf = Classifier(md, store, threshold=0.6, session_factory=ChamSession)
+        lb2 = [{"index": 0, "label": "banh_beo", "food_id": None}, {"index": 1, "label": "pho", "food_id": None},
+               {"index": 2, "label": "tau_hu", "food_id": 31}]
+        store.new_version(np.vstack([np.eye(2), np.zeros((1, 2))]).astype(np.float32), np.array([0, 0, 5], np.float32),
+                          lb2, {"threshold": 0.55}, {"backbone": store.info(1)["manifest"]["backbone"], "source": "system"})
+        server.prep = lambda frame: np.array([[1.0, 0.0]], np.float32)  # v1 đoán banh_beo, v2 đoán tau_hu
+        kq = {}
+        t = threading.Thread(target=lambda: kq.update(r=post(url, "image/jpeg", jpg)))
+        t.start()
+        assert vao.wait(10), "lượt đoán không vào backbone"
+        server.activate(2, "test: đổi version giữa lượt đoán")
+        mo.set()
+        t.join(10)
+        code, out = kq["r"]
+        assert code == 200 and out["predictions"][0]["label"] == "banh_beo", out
+        assert out["model_version"] == 1 and out["threshold"] == 0.6, out  # trước khi sửa: model_version 2, ngưỡng 0.55
+        code, out = post(url, "image/jpeg", jpg)
+        assert out["predictions"][0]["label"] == "tau_hu" and out["model_version"] == 2 and out["threshold"] == 0.55, out
     httpd.shutdown()
+
+    # demo_web ("Camera nhận diện"): classifier trả MÃ món -> tên có dấu theo mã; món mới chưa có tên thì hiện mã
+    from demo_web import dish
+    assert dish("pho", 0.9)["name"] == "Phở" and dish("bun_bo_hue", 0.9)["name"] == "Bún bò Huế"
+    assert dish("tau_hu", 0.5) == {"code": "tau_hu", "name": "tau_hu", "confidence": 0.5}
+
+    # khởi động service tạo sẵn base/ cạnh models/, jobs/ (Docker: "docker compose cp ... ai:/data/base/" cần thư mục có sẵn)
+    with tempfile.TemporaryDirectory() as tmp:
+        goc_dir, config.AI_DATA_DIR = config.AI_DATA_DIR, Path(tmp)
+        try:
+            server.make_train_api(FakeClassifier(), server.prep)
+            assert (Path(tmp) / "base").is_dir() and (Path(tmp) / "jobs").is_dir()
+        finally:
+            config.AI_DATA_DIR = goc_dir
     print("ok")

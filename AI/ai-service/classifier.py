@@ -32,7 +32,8 @@ def _ort_session(path):
 @dataclass(frozen=True)
 class _State:
     """Mọi thứ 1 lượt đoán cần, đổi cả gói 1 lần (gán 1 thuộc tính là nguyên tử trong Python):
-    luồng /predict đang chạy dùng nốt gói cũ, lượt sau dùng gói mới, không bao giờ lẫn W mới với nhãn cũ."""
+    luồng /predict đang chạy dùng nốt gói cũ, lượt sau dùng gói mới, không bao giờ lẫn W mới với nhãn cũ.
+    Lượt đoán lấy gói 1 lần (Classifier.snapshot()) rồi đọc cả kết quả lẫn version / ngưỡng từ CHÍNH gói đó."""
     session: object
     input_name: str
     W: np.ndarray | None      # None = chạy food30.onnx nguyên khối (chưa tách)
@@ -41,6 +42,17 @@ class _State:
     version: int
     threshold: float
     backbone: str | None      # hash backbone đang nạp
+
+    def probs(self, x):
+        """(n, 3, 224, 224) -> xác suất (n, N) theo self.labels."""
+        out = self.session.run(None, {self.input_name: x})[0]
+        logits = out @ self.W.T + self.b if self.W is not None else out
+        return softmax(logits.astype(np.float64))
+
+    def predict(self, x, topk=3):
+        p = self.probs(x)[0]
+        idx = p.argsort()[::-1][:topk]
+        return [(self.labels[i], float(p[i])) for i in idx]
 
 
 class Classifier:
@@ -89,6 +101,22 @@ class Classifier:
         with self._reload_lock:
             self._state = self._load_state(version)
 
+    def dong_bo(self):
+        """Process KHÁC (server.py) đổi version đang chạy (admin activate / rollback) -> nạp version đó, trả True khi vừa
+        đổi. demo_web.py / main.py gọi trước mỗi lượt đoán: chỉ đọc models/current.json (vài chục byte)."""
+        if self.store is None or self.split_error:
+            return False
+        v = self.store.current()
+        if v is None or v == self.version:
+            return False
+        try:
+            self.reload(v)
+        except Exception as e:  # noqa: BLE001 — luồng nhận diện không được chết: giữ version cũ, lượt sau thử lại
+            print(f"[AI] không nạp được version {v}: {e}")
+            return False
+        print(f"[AI] đổi sang model version {v} (ngưỡng {self.threshold:g})")
+        return True
+
     # ---------- thông tin ----------
     @property
     def version(self):
@@ -114,18 +142,18 @@ class Classifier:
             raise RuntimeError(self.split_error or "chưa tách model: không tính được đặc trưng")
         return st.session.run(None, {st.input_name: x})[0].astype(np.float32)
 
+    def snapshot(self):
+        """Gói model đang chạy (bất biến). Cần cả kết quả lẫn version / ngưỡng thì lấy gói 1 lần rồi dùng gói đó:
+        admin đổi version giữa lượt đoán vẫn ra kết quả + version + ngưỡng của CÙNG 1 version."""
+        return self._state
+
     def probs(self, x):
         """(n, 3, 224, 224) -> (xác suất (n, N), danh sách nhãn) của CÙNG một version."""
         st = self._state
-        out = st.session.run(None, {st.input_name: x})[0]
-        logits = out @ st.W.T + st.b if st.W is not None else out
-        return softmax(logits.astype(np.float64)), st.labels
+        return st.probs(x), st.labels
 
     def predict(self, x, topk=3):
-        p, labels = self.probs(x)
-        p = p[0]
-        idx = p.argsort()[::-1][:topk]
-        return [(labels[i], float(p[i])) for i in idx]
+        return self._state.predict(x, topk)
 
 
 def make_classifier():

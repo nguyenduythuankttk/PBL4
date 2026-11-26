@@ -84,6 +84,14 @@ if __name__ == "__main__":
         assert clf.version == 1 and clf.predict(x, 1)[0][0] != "tau_hu"
         assert len((store.root / "history.jsonl").read_text(encoding="utf-8").splitlines()) == 3
 
+        # demo_web.py / main.py (process khác server.py): server.py đổi current.json -> dong_bo() nạp đúng version đó
+        assert clf.dong_bo() is False
+        store.set_current(2, "server.py kích hoạt")
+        assert clf.dong_bo() is True and clf.version == 2 and clf.threshold == 0.55 and clf.predict(x, 1)[0][0] == "tau_hu"
+        assert clf.dong_bo() is False
+        store.set_current(1, "server.py rollback")
+        assert clf.dong_bo() is True and clf.version == 1 and clf.snapshot().threshold == 0.6
+
         # version không có -> lỗi, version đang chạy giữ nguyên
         for bad in (lambda: clf.reload(9), lambda: store.set_current(9, "x")):
             try:
