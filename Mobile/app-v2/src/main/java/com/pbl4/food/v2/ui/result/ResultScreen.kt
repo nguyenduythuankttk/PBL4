@@ -4,6 +4,12 @@ import com.pbl4.food.v2.ui.i18n.translatedText
 import com.pbl4.food.v2.ui.components.BumpIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import com.pbl4.food.v2.ui.common.RemoteImage
+import com.pbl4.food.v2.ui.components.foodStickerRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,6 +106,8 @@ fun ResultScreen(
     hasNewNotification: Boolean = false,
     /** Link phụ "Không phải món này?" dưới hàng nút (spec 1.19 Q5, mockup bump-man-g-1 màn trái); null = ẩn */
     onWrongDish: (() -> Unit)? = null,
+    /** Ảnh đại diện món (GET /foods/:id, ảnh đầu): chỉ dùng khi app chưa có tranh sticker cho món (món admin mới thêm) */
+    coverUrl: String? = null,
 ) {
     val c = BumpTheme.colors
     val d = BumpTheme.dimens
@@ -138,7 +146,7 @@ fun ResultScreen(
             ) {
                 val viewportH = maxHeight
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Hero(best.name, best.lang, heroH)
+                    Hero(best.name, best.lang, heroH, coverUrl)
                     // Phần kem cao tối thiểu bằng chỗ còn lại để chia đều khoảng trống; dài hơn thì cuộn
                     Column(
                         Modifier
@@ -217,7 +225,7 @@ private fun FoodName(name: String, modifier: Modifier = Modifier) {
 
 /** Vùng ảnh: nền chàm, tia nắng vàng quanh sticker món, con dấu "đã nhận diện" ở góc trái. */
 @Composable
-private fun Hero(foodName: String, foodLang: String, height: Dp) {
+private fun Hero(foodName: String, foodLang: String, height: Dp, coverUrl: String? = null) {
     val c = BumpTheme.colors
     val stickerSize = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.62f, height * 0.95f) // cỡ L 0,62W
     Box(
@@ -234,7 +242,20 @@ private fun Hero(foodName: String, foodLang: String, height: Dp) {
             androidx.compose.ui.res.painterResource(R.drawable.sun_rays), contentDescription = null,
             modifier = Modifier.requiredSize(stickerSize * 1.5f),
         )
-        FoodSticker(contentDescription = foodName, size = stickerSize, sourceLanguage = foodLang)
+        if (coverUrl != null && foodStickerRes(foodName) == null) {
+            // món mới chưa có tranh: ảnh đại diện admin tải lên, cắt tròn, viền kem như sticker; đang tải / lỗi thì hiện bát mặc định
+            RemoteImage(
+                url = coverUrl,
+                contentDescription = translatedText(foodName, foodLang),
+                modifier = Modifier
+                    .size(stickerSize * 0.9f)
+                    .clip(CircleShape)
+                    .border(6.dp, c.paper, CircleShape),
+                placeholder = { FoodSticker(contentDescription = foodName, size = stickerSize, sourceLanguage = foodLang) },
+            )
+        } else {
+            FoodSticker(contentDescription = foodName, size = stickerSize, sourceLanguage = foodLang)
+        }
         VerifiedSeal(
             contentDescription = stringResource(R.string.cd_recognized),
             size = height * 0.22f,

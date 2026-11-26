@@ -179,6 +179,13 @@ fun BumpAppRoot() {
                     asking = false
                 }
             }
+            // món chưa có tranh sticker trong app (món admin mới thêm, vd tàu hũ): lấy ảnh đại diện từ GET /foods/:id
+            val best = scan.results.firstOrNull()
+            val coverUrl by produceState<String?>(null, best?.foodId) {
+                value = if (best != null && best.foodId > 0 && com.pbl4.food.v2.ui.components.foodStickerRes(best.name) == null) {
+                    runCatching { AppGraph.foods.get(best.foodId).imageUrls.firstOrNull() }.getOrNull()
+                } else null
+            }
             ResultScreen(
                 ResultUiState(scan.id, scan.results),
                 onBack = ::pop,
@@ -187,6 +194,7 @@ fun BumpAppRoot() {
                 onNotifications = {},
                 onSelectTab = onTab,
                 onWrongDish = { fixVm.open(scan); asking = true },
+                coverUrl = coverUrl,
             )
             if (asking) {
                 com.pbl4.food.v2.ui.result.WrongDishDialog(
