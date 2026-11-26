@@ -284,7 +284,7 @@ func (s *Sessions) DeviceLatest(c *gin.Context) {
 	}
 	// admin xem được mọi máy quét (màn kiosk lớn trên web chiếu cho hội đồng, N7)
 	get := s.devices.Get
-	if role, _ := c.Get(middleware.ContextRole); role == "admin" {
+	if middleware.IsAdminRole(c.GetString(middleware.ContextRole)) {
 		get = s.devices.GetByAdmin
 	}
 	if _, err := get(id, userID); err != nil {

@@ -71,6 +71,7 @@ def main():
     g.add_argument("--xem", action="store_true", help="chỉ in thống kê")
     ap.add_argument("--group")
     ap.add_argument("--source", choices=["folder", "video", "kiosk", "cli"])
+    ap.add_argument("--khong-tang-cuong", action="store_true", help="không sinh bản tăng cường (mặc định sinh config.SO_BAN_TANG_CUONG bản)")
     args = ap.parse_args()
 
     if args.xem:
@@ -84,7 +85,9 @@ def main():
     if not clf.can_train:
         sys.exit(f"chưa có model 2 khúc: {clf.split_error}")
     prep = Preprocessor(config.MODEL_DIR / "preprocess.json")
-    store = SampleStore(config.AI_DATA_DIR, config, featurize=lambda bgrs: clf.features(np.concatenate([prep(b) for b in bgrs])))
+    from tang_cuong import bo_tang_cuong
+    store = SampleStore(config.AI_DATA_DIR, config, featurize=lambda bgrs: clf.features(np.concatenate([prep(b) for b in bgrs])),
+                        augment=bo_tang_cuong(0 if args.khong_tang_cuong else config.SO_BAN_TANG_CUONG))
     if store.label(args.food_id) is None and not args.label:
         sys.exit("lần thêm đầu cho món này phải có --label (mã món, vd tau_hu)")
 

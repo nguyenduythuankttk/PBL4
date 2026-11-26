@@ -28,11 +28,13 @@ class Reporter:
         if not device_key:
             print("[reporter] chưa đặt PBL4_DEVICE_KEY -> chỉ nhận diện, không gửi sang Go")
 
-    def report(self, frame, top, frames_confirmed):
+    def report(self, frame, top, frames_confirmed, threshold=None, model_version=None):
         """Gửi khung hình đã chốt (BGR) kèm kết quả. Trả về ngay, việc gửi chạy ở luồng nền.
 
         top: [(tên lớp gốc, confidence), ...] như Classifier.predict trả về, phần tử đầu là món vừa chốt.
         frames_confirmed: số lần đoán liên tiếp món đó vượt ngưỡng (Decision.streak).
+        threshold, model_version: ngưỡng + version của model lúc chốt (như /predict trả). Go lưu theo từng scan;
+        thiếu (None) thì không gửi, Go dùng AI_MIN_CONFIDENCE như cũ.
         """
         if not self.device_key:
             return
@@ -43,13 +45,18 @@ class Reporter:
         # label = mã món (khớp foods.label); làm tròn 4 chữ số như demo_web.py hiển thị,
         # để con số lưu trong DB trùng con số trên màn hình lúc chốt
         predictions = [{"label": to_dish_code(lb), "confidence": round(c, 4)} for lb, c in top[:TOPK]]
-        threading.Thread(target=self._send, args=(buf.tobytes(), predictions, frames_confirmed), daemon=True).start()
+        meta = {}
+        if threshold is not None:
+            meta["threshold"] = f"{float(threshold):g}"
+        if model_version is not None:
+            meta["model_version"] = str(int(model_version))
+        threading.Thread(target=self._send, args=(buf.tobytes(), predictions, frames_confirmed, meta), daemon=True).start()
 
-    def _send(self, jpeg, predictions, frames_confirmed):
+    def _send(self, jpeg, predictions, frames_confirmed, meta=None):
+        data = {"predictions": json.dumps(predictions), "frames_confirmed": str(frames_confirmed), **(meta or {})}
         try:
             r = requests.post(self.url, timeout=TIMEOUT_S, headers={"X-Device-Key": self.device_key},
-                              files={"image": ("frame.jpg", jpeg, "image/jpeg")},
-                              data={"predictions": json.dumps(predictions), "frames_confirmed": str(frames_confirmed)})
+                              files={"image": ("frame.jpg", jpeg, "image/jpeg")}, data=data)
         except requests.RequestException as e:
             print(f"[reporter] không gửi được sang Go: {e}")
             return
@@ -67,5 +74,5 @@ class Reporter:
         else:
             saved = f"{top['food_name']} {top['confidence']:.1%}"
             if not scan.get("recognized", True):
-                saved += f" nhưng DƯỚI ngưỡng {scan.get('threshold')} của Go (AI_MIN_CONFIDENCE khác CONF_THRESHOLD?)"
+                saved += f" nhưng DƯỚI ngưỡng {scan.get('threshold')} mà Go lưu cho scan (AI gửi {data.get('threshold', 'không gửi')})"
         print(f"[reporter] đã lưu scan #{scan['scan_id']}: {saved}  (lúc chốt: {sent})")

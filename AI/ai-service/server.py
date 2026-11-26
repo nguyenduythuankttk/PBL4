@@ -14,7 +14,8 @@
                              bấm "Quét" (POST /devices/scan-start): kiosk tắt camera giữa 2 lượt nên không thấy
                              món bị nhấc ra; không xoá thì quét lại cùng món không bao giờ just_confirmed.
 label = mã món (labels_map.to_dish_code), phải khớp cột foods.label trong database.
-threshold, model_version (thêm 26/11, có ở cả /predict và /frames): ngưỡng "Chưa rõ" và số version của model đang chạy.
+threshold, model_version (thêm 26/11, có ở cả /predict và /frames): ngưỡng "Chưa rõ" và số version của model đã đoán ra
+kết quả (cùng 1 gói model với predictions, kể cả khi admin đổi version giữa lượt đoán).
 Mỗi version có ngưỡng riêng (nguong.py); Go nên dùng threshold này thay cho AI_MIN_CONFIDENCE cố định (việc của Go).
 Train thêm món: /models, /samples, /train (train_api.py). KHÔNG có xác thực -> chỉ chạy --host 127.0.0.1 trên máy demo,
 Docker chỉ mở 127.0.0.1:8001; không bao giờ mở cổng AI ra ngoài.
@@ -46,7 +47,7 @@ RESET = "/reset"
 prep = clf = None  # model, nạp trong main()
 train_api = None  # route train thêm món (train_api.py), tạo trong main()
 # ponytail: trạng thái chốt từng camera nằm trong RAM; khởi động lại server.py thì camera đếm lại từ đầu
-deciders: dict[str, DecisionMaker] = {}
+deciders: dict[str, tuple[int, DecisionMaker]] = {}  # device -> (version model của các khung đang đếm, bộ chốt)
 deciders_lock = threading.Lock()
 
 
@@ -65,24 +66,24 @@ def predictions(top):
     return [{"label": to_dish_code(lb), "confidence": round(c, 4)} for lb, c in top]
 
 
-def model_meta():
-    """Ngưỡng + version của model đang chạy. Classifier giả trong test không có 2 thuộc tính này -> giá trị dự phòng."""
-    return {"threshold": float(getattr(clf, "threshold", config.CONF_THRESHOLD)),
-            "model_version": int(getattr(clf, "version", 1))}
+def model_meta(st):
+    """Ngưỡng + version của gói model `st` (Classifier.snapshot()) đã đoán ra kết quả."""
+    return {"threshold": float(st.threshold), "model_version": int(st.version)}
 
 
-def decide(device, top):
-    """Đưa top-k của 1 khung vào logic chốt của camera `device`, trả trạng thái cho Go."""
+def decide(device, top, meta):
+    """Đưa top-k của 1 khung (đoán bằng model meta["model_version"]) vào logic chốt của camera `device`."""
     with deciders_lock:
-        # ngưỡng của version đang chạy; đổi version thì activate() xoá hết deciders nên bộ mới lấy ngưỡng mới
-        d = deciders.get(device)
-        if d is None:
-            d = deciders[device] = DecisionMaker(model_meta()["threshold"], config.CONFIRM_FRAMES, config.RESET_FRAMES)
+        v, d = deciders.get(device, (None, None))
+        if d is None or v != meta["model_version"]:
+            # camera mới, hoặc khung đầu tiên của version khác (admin đổi version giữa lúc đang đếm): đếm lại từ đầu
+            # với ngưỡng của version này, không trộn khung của 2 version vào 1 lần chốt
+            d = DecisionMaker(meta["threshold"], config.CONFIRM_FRAMES, config.RESET_FRAMES)
+            deciders[device] = (meta["model_version"], d)
         dec = d.update(top)
     # confirming = đang gom khung của 1 ứng viên (kể cả khi đổi món mà chưa nhấc món cũ ra)
     status = "confirming" if 0 < dec.streak < config.CONFIRM_FRAMES else "confirmed" if dec.confirmed else "none"
-    out = {"status": status, "streak": dec.streak, "just_confirmed": dec.just_confirmed, "top": predictions(top),
-           **model_meta()}
+    out = {"status": status, "streak": dec.streak, "just_confirmed": dec.just_confirmed, "top": predictions(top), **meta}
     if dec.just_confirmed:
         out["result"] = predictions(dec.result)
         print(f"[CHỐT] camera {device}: {out['result'][0]['label']} {out['result'][0]['confidence']:.1%}"
@@ -171,8 +172,10 @@ class Handler(BaseHTTPRequestHandler):
         frame = cv2.imdecode(np.frombuffer(image or b"", np.uint8), cv2.IMREAD_COLOR) if image else None
         if frame is None:
             return self._json(400, {"error": "cannot decode image"})
-        top = clf.predict(prep(frame), topk=TOPK)
-        self._json(200, decide(device, top) if device else {"predictions": predictions(top), **model_meta()})
+        st = clf.snapshot()  # đọc gói model 1 lần: kết quả, ngưỡng, version luôn của cùng 1 version
+        top = st.predict(prep(frame), topk=TOPK)
+        meta = model_meta(st)
+        self._json(200, decide(device, top, meta) if device else {"predictions": predictions(top), **meta})
 
 
 def make_train_api(clf, prep):
@@ -180,11 +183,17 @@ def make_train_api(clf, prep):
     import train_flow
     from jobs import JobRunner
     from sample_store import SampleStore
+    from tang_cuong import bo_tang_cuong
     from train_api import TrainAPI, featurizer
 
-    samples = SampleStore(config.AI_DATA_DIR, config, featurizer(clf, prep) if clf.can_train else None)
+    samples = SampleStore(config.AI_DATA_DIR, config, featurizer(clf, prep) if clf.can_train else None,
+                          augment=bo_tang_cuong(config.SO_BAN_TANG_CUONG))
     base = config.AI_DATA_DIR / "base" / "base_features.npz"
-    modes = {"head": lambda job_id, foods: train_flow.run(job_id, foods, clf, clf.store, samples, base, config, activate)}
+    # tạo sẵn base/ cạnh models/, jobs/ (Docker chạy user nobody trên volume /data): "docker compose cp ... ai:/data/base/"
+    # cần thư mục đích có sẵn
+    base.parent.mkdir(parents=True, exist_ok=True)
+    modes = {"head": lambda job_id, foods: train_flow.run(job_id, foods, clf, clf.store, samples, base, config, activate,
+                                                          use_aug=config.TRAIN_DUNG_TANG_CUONG)}
     return TrainAPI(clf, samples, JobRunner(config.AI_DATA_DIR, modes), activate)
 
 

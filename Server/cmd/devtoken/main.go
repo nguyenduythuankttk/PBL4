@@ -1,6 +1,6 @@
 // Command devtoken in một JWT sống 24 giờ để thử API bằng tay (Postman, scripts/nhap_mon.py):
 //
-//	cd Server && go run ./cmd/devtoken        token của tài khoản admin (ADMIN_EMAIL nếu có, không thì admin tạo sớm nhất)
+//	cd Server && go run ./cmd/devtoken        token của tài khoản admin (ADMIN_EMAIL nếu có, là superadmin; không thì admin tạo sớm nhất)
 //	cd Server && go run ./cmd/devtoken user   token của tài khoản người dùng thường tạo sớm nhất
 //
 // Ký cho tài khoản CÓ THẬT trong DB: từ N5-H7 mọi route cần đăng nhập kiểm tài khoản còn tồn tại, token của một mã
@@ -35,10 +35,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("Khong ket noi duoc MySQL: %v", err)
 	}
+	// "admin" lấy cả superadmin (tài khoản ADMIN_EMAIL); token mang role thật của tài khoản trong DB
+	roles := []string{role}
+	if role == "admin" {
+		roles = append(roles, "superadmin")
+	}
 	var u user.User
-	err = db.Where("role = ? AND email = ?", role, cfg.Admin.Email).First(&u).Error
+	err = db.Where("role IN ? AND email = ?", roles, cfg.Admin.Email).First(&u).Error
 	if err != nil {
-		err = db.Where("role = ?", role).Order("created_at").First(&u).Error
+		err = db.Where("role IN ?", roles).Order("created_at").First(&u).Error
 	}
 	if err != nil {
 		log.Fatalf("Chua co tai khoan role %q trong DB (%v). Admin: khoi dong server 1 lan voi ADMIN_EMAIL / ADMIN_PASSWORD trong .env", role, err)
@@ -46,7 +51,7 @@ func main() {
 
 	now := time.Now()
 	claims := middleware.Claims{
-		Role: role,
+		Role: u.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   u.UserID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),

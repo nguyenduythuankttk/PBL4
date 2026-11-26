@@ -60,7 +60,7 @@ def main():
         o = cu.get(round(r["t"], 2))
         old_cov = f"{float(o['coverage']):.1f}%" if o else "-"
         old_acc = f"{float(o['acc_kept']):.2f}%" if o else "-"
-        mark = "  <- đang dùng" if abs(r["t"] - threshold) < 1e-9 else "  <- tự chọn (đúng >= 95%)" if abs(r["t"] - chon) < 1e-9 else ""
+        mark = "  <- đang dùng" if abs(r["t"] - threshold) < 1e-9 else f"  <- tự chọn (đúng >= {config.NGUONG_MUC_TIEU:.1%})" if abs(r["t"] - chon) < 1e-9 else ""
         print(f"{r['t']:>7.2f} | {r['coverage']:>12.1%} | {r['acc_kept']:>9.2%} | {old_cov:>17} | {old_acc:>14}{mark}")
     print(f"Ngưỡng tự chọn theo quy tắc mới: {chon:g} (version {v} vẫn dùng {threshold:g} tới khi train version mới)")
 

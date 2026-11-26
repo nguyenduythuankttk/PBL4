@@ -53,6 +53,11 @@ if __name__ == "__main__":
     assert chon_nguong(b, 0.70, 0.6, 0.9) == 0.6       # 0.5 đạt nhưng kẹp lên mức thấp nhất cho phép
     assert chon_nguong(b, 1.01, 0.4, 0.9) == 0.9        # không ngưỡng nào đạt -> chặt nhất
     assert chon_nguong(bang_nguong(probs, y, [0.95]), 0.9, 0.4, 0.9) == 0.9  # không ảnh nào được giữ
+    # mục tiêu = mức của v1: bảng val thật của v1 (0,55 / 0,6 / 0,65) phải chọn lại đúng 0,6
+    v1 = [{"t": 0.55, "coverage": 0.8584, "acc_kept": 0.9393237610004632, "kept": 2159},
+          {"t": 0.6, "coverage": 0.8274, "acc_kept": 0.9490629505045651, "kept": 2081},
+          {"t": 0.65, "coverage": 0.8008, "acc_kept": 0.9563058589870904, "kept": 2014}]
+    assert chon_nguong(v1, config.NGUONG_MUC_TIEU, config.NGUONG_MIN, config.NGUONG_MAX) == 0.6
 
     # ---------- đạt cả 4 ----------
     full = {"a": 36, "b": 35, "c": 36}

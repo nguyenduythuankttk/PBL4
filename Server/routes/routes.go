@@ -17,13 +17,13 @@ func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Confi
 	r.GET("/health", health(db, mdb, strings.TrimRight(cfg.AIURL, "/")))
 	api := r.Group("/api/v1")
 	// requireActiveUser: admin vừa bị xoá thì token còn hạn (15 phút) cũng không dùng được (N5-H7)
-	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"), requireActiveUser(db))
+	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireAdmin(), requireActiveUser(db))
 
 	images := newUploader(r, cfg) // nil khi chưa cấu hình R2 hoặc UPLOAD_DIR
 	storeReviews := review.NewRepository(db, mdb, review.StoreTarget)
 	foodReviews := review.NewRepository(db, mdb, review.FoodTarget)
 
-	registerAuth(api, db, cfg)
+	registerAuth(api, admin, db, cfg)
 	registerTranslation(api, cfg)
 	registerUser(api, db, mdb, cfg, images, storeReviews, foodReviews)
 	registerFood(api, admin, db, cfg, images, foodReviews)

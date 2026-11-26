@@ -11,9 +11,12 @@ Thêm ảnh: thu về 320px -> sha1 trùng thì bỏ (duplicate) -> tính đặc
 
 NHÓM: 1 video / 1 lượt thu kiosk / 1 scan / 1 ảnh lẻ = 1 nhóm. Chia train / val / test THEO NHÓM, không theo ảnh:
 các khung cùng 1 video rất giống nhau, nằm cả 2 phía thì điểm kiểm tra cao giả.
-Quy tắc chia (chia_tap): nhóm nguồn kiosk ưu tiên vào test (đúng camera sẽ chạy thật); còn lại xếp theo hash tên nhóm
-(thứ tự ổn định) cho tới khi test >= 20 ảnh / >= 1 nhóm, rồi val >= 20 ảnh / >= 1 nhóm, phần còn lại là train.
+Quy tắc chia (chia_tap): nhóm nguồn kiosk ưu tiên vào test (đúng camera sẽ chạy thật); còn lại lấy nhóm NHỎ trước (hoà
+nhau theo hash tên nhóm: thứ tự ổn định) cho tới khi test >= 20 ảnh / >= 1 nhóm, rồi val >= 20 ảnh / >= 1 nhóm, phần còn
+lại là train -> ảnh lẻ vào val / test, video lớn ở lại train. Chưa đủ để train thì thử cách "vừa khít" (chia_tap).
 Nhóm đã được dùng cho 1 version thì giữ nguyên tập (khoa_tap); thêm nhóm mới không xáo trộn tập cũ.
+Đặc trưng / ảnh .jpg có sha1 không nằm trong index.jsonl (lần ghi trước hỏng giữa feats.npz và index.jsonl) là "mồ côi":
+bỏ qua khi kiểm trùng, xoá ở lần ghi sau.
 """
 import hashlib
 import json
@@ -24,7 +27,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from model_store import thay_file
+from model_store import doc_npz, doc_text, file_tam, thay_file
 
 SOURCES = {"folder", "video", "kiosk", "scan", "cli"}
 
@@ -59,34 +62,50 @@ def doc_anh(data):
 def chia_tap(groups, cfg, locked=None):
     """groups: {tên nhóm: (số ảnh, nguồn)} -> {tên nhóm: "train"|"val"|"test"}.
 
-    locked: {tên nhóm: tập} đã dùng cho version trước, giữ nguyên. Hàm thuần, không I/O.
+    locked: {tên nhóm: tập} đã dùng cho version trước, giữ nguyên. Hàm thuần, không I/O, cùng đầu vào ra cùng kết quả.
+    Nhóm chưa khoá lấp test rồi val bằng nhóm NHỎ trước (nhóm kiosk vào test trước), hoà nhau theo hash tên nhóm.
+    Chưa đạt kiem_du thì thử lại kiểu "vừa khít": test rồi val lấy 1 nhóm nhỏ nhất đủ số ảnh còn thiếu (không có thì
+    gom nhóm LỚN trước). Lấy cách chia đạt kiem_du; không cách nào đạt thì lấy cách có ít lý do chưa đủ nhất.
+    Vd 5 video 15/30/25/20/20 ảnh: nhỏ trước -> test 15+20, val 20, train 2 nhóm (chưa đủ); vừa khít -> test 20, val 20,
+    train 15+25+30.
     """
-    locked = dict(locked or {})
-    out = {g: s for g, s in locked.items() if g in groups}
-    count = {"train": 0, "val": 0, "test": 0}
-    ngroups = {"train": 0, "val": 0, "test": 0}
-    for g, s in out.items():
-        count[s] += groups[g][0]
-        ngroups[s] += 1
-    free = [g for g in groups if g not in out]
-    # kiosk trước (ưu tiên vào test), rồi theo hash tên nhóm: thứ tự ổn định, không phụ thuộc lúc thêm
-    free.sort(key=lambda g: (groups[g][1] != "kiosk", hashlib.sha1(g.encode()).hexdigest()))
+    locked = {g: s for g, s in (locked or {}).items() if g in groups}
+    free = sorted((g for g in groups if g not in locked), key=lambda g: (groups[g][0], hashlib.sha1(g.encode()).hexdigest()))
     need = {"test": cfg.MIN_TEST, "val": cfg.MIN_VAL}
 
-    def thieu(s):
-        return count[s] < need[s] or ngroups[s] < 1
+    def chia(vua_khit):
+        out = dict(locked)
+        for s in ("test", "val"):
+            n = sum(groups[g][0] for g in out if out[g] == s)
+            k = sum(1 for g in out if out[g] == s)
+            con = [g for g in free if g not in out]
+            if s == "test":
+                con.sort(key=lambda g: groups[g][1] != "kiosk")  # sort ổn định: kiosk lên đầu, vẫn nhỏ trước
+            if vua_khit:
+                g1 = next((g for g in con if groups[g][0] >= need[s] - n), None)
+                # không nhóm nào đủ 1 mình: gom nhóm LỚN trước (ít nhóm nhất, train giữ nhiều nhóm); test vẫn kiosk trước
+                con = [g1] if g1 is not None else sorted(
+                    con, key=lambda g: (s == "test" and groups[g][1] != "kiosk", -groups[g][0]))
+            for g in con:
+                if n >= need[s] and k >= 1:
+                    break
+                out[g] = s
+                n, k = n + groups[g][0], k + 1
+        return {**out, **{g: "train" for g in free if g not in out}}
 
-    for g in free:  # kiosk đứng đầu danh sách nên lấp test trước
-        n = groups[g][0]
-        s = "test" if thieu("test") else "val" if thieu("val") else "train"
-        out[g] = s
-        count[s] += n
-        ngroups[s] += 1
-    return out
+    a = chia(False)
+    if not _ly_do(groups, a, cfg)[0]:  # thiếu gì cũng thử lại (nhóm khoá có thể đã đủ train mà val / test vẫn thiếu)
+        return a
+    return min((a, chia(True)), key=lambda c: len(_ly_do(groups, c, cfg)[0]))  # hoà -> cách nhỏ trước
 
 
 def kiem_du(groups, split, cfg):
     """Món đủ để train chưa. Trả (đủ?, lý do tiếng Việt khi chưa đủ, thống kê từng tập)."""
+    ly_do, stat = _ly_do(groups, split, cfg)
+    return not ly_do, "; ".join(ly_do), stat
+
+
+def _ly_do(groups, split, cfg):
     n = sum(c for c, _ in groups.values())
     stat = {s: {"images": 0, "groups": 0} for s in ("train", "val", "test")}
     for g, s in split.items():
@@ -104,16 +123,18 @@ def kiem_du(groups, split, cfg):
             ly_do.append(f"tập test có {stat['test']['images']} ảnh (cần ≥ {cfg.MIN_TEST})")
         if stat["train"]["groups"] < cfg.MIN_NHOM_TRAIN:
             ly_do.append(f"tập train có {stat['train']['groups']} nhóm (cần ≥ {cfg.MIN_NHOM_TRAIN})")
-    return not ly_do, "; ".join(ly_do), {"images": n, "groups": len(groups), **stat}
+    return ly_do, {"images": n, "groups": len(groups), **stat}
 
 
 class SampleStore:
-    def __init__(self, data_dir, cfg, featurize=None):
+    def __init__(self, data_dir, cfg, featurize=None, augment=None):
         """featurize(list[BGR]) -> (n, 2048) float32: đặc trưng ảnh bằng backbone version đang chạy.
-        None = chưa có model 2 khúc (thêm ảnh báo lỗi; vẫn đọc / xoá được)."""
+        None = chưa có model 2 khúc (thêm ảnh báo lỗi; vẫn đọc / xoá được).
+        augment(bgr, sha1) -> list BGR: tăng cường mặc định khi thêm ảnh (tang_cuong.bo_tang_cuong), None = không."""
         self.root = Path(data_dir) / "samples"
         self.cfg = cfg
         self.featurize = featurize
+        self.augment = augment
         self._lock = threading.Lock()
 
     # ---------- đường dẫn / đọc ----------
@@ -124,19 +145,19 @@ class SampleStore:
         p = self.dir(food_id) / "index.jsonl"
         if not p.is_file():
             return []
-        return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [json.loads(line) for line in doc_text(p).splitlines() if line.strip()]
 
     def label(self, food_id):
         p = self.dir(food_id) / "meta.json"
-        return json.loads(p.read_text(encoding="utf-8")).get("label") if p.is_file() else None
+        return json.loads(doc_text(p)).get("label") if p.is_file() else None
 
     def feats(self, food_id):
         """(sha1 (n,), feat (n, D) float16, aug (n,)) hoặc mảng rỗng."""
         p = self.dir(food_id) / "feats.npz"
         if not p.is_file():
             return np.array([], dtype="<U40"), np.zeros((0, 0), np.float16), np.zeros(0, np.int8)
-        with np.load(p) as z:
-            return z["sha1"], z["feat"], z["aug"]
+        z = doc_npz(p)
+        return z["sha1"], z["feat"], z["aug"]
 
     def image_path(self, food_id, sha1):
         p = self.dir(food_id) / f"{sha1}.jpg"
@@ -151,14 +172,17 @@ class SampleStore:
         return out
 
     def summary(self, food_id):
-        """Dạng GET /samples/<food_id> của hợp đồng (mục 3)."""
+        """Dạng GET /samples/<food_id> của hợp đồng (mục 3). ready / reason: CÙNG cách kiểm với lượt train (ready())."""
         rows = self.index(food_id)
+        ok, ly_do, _ = self.ready(food_id)
         return {
             "food_id": int(food_id),
             "count": len(rows),
             "groups": len({r["group"] for r in rows}),
             "min_images": self.cfg.MIN_ANH,
             "min_groups": self.cfg.MIN_NHOM,
+            "ready": ok,
+            "reason": None if ok else ly_do,
             "samples": [{"sha1": r["sha1"], "group": r["group"], "created_at": r["created_at"]} for r in reversed(rows)],
         }
 
@@ -175,19 +199,34 @@ class SampleStore:
     # ---------- ghi ----------
     def _write_index(self, food_id, rows):
         p = self.dir(food_id) / "index.jsonl"
-        tmp = p.with_name(p.name + ".tmp")
+        tmp = file_tam(p)
         tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
         thay_file(tmp, p)
 
     def _write_feats(self, food_id, sha1, feat, aug):
         p = self.dir(food_id) / "feats.npz"
-        tmp = p.with_name("feats.tmp.npz")
+        tmp = file_tam(p, ".npz")  # np.savez tự thêm ".npz" nếu thiếu -> giữ đuôi .npz
         np.savez(tmp, sha1=np.asarray(sha1, dtype="<U40"), feat=np.asarray(feat, np.float16), aug=np.asarray(aug, np.int8))
         thay_file(tmp, p)
 
+    def _feats_trong_index(self, food_id, rows):
+        """feats() chỉ giữ dòng có sha1 trong index.jsonl: dòng mồ côi (ghi feats.npz xong thì hỏng trước khi kịp ghi
+        index.jsonl) không được coi là ảnh đã có (không thì thêm lại đúng ảnh đó luôn bị báo gần trùng)."""
+        sha_all, feat_all, aug_all = self.feats(food_id)
+        m = np.isin(sha_all, [r["sha1"] for r in rows])
+        return sha_all[m], feat_all[m], aug_all[m]
+
+    def _xoa_jpg_mo_coi(self, food_id, rows):
+        giu = {r["sha1"] for r in rows}
+        for p in self.dir(food_id).glob("*.jpg"):
+            if p.stem not in giu:
+                p.unlink(missing_ok=True)
+
     def add(self, food_id, images, group=None, source="folder", label=None, augment=None):
         """images: list bytes ảnh. group None = mỗi ảnh 1 nhóm (ảnh lẻ). augment(bgr, sha1) -> list BGR bản tăng cường
-        (cách A, phần 2); None = chỉ bản gốc. Trả {"added", "duplicate", "near_duplicate", "invalid", "count", "groups"}."""
+        (cách A); None = dùng self.augment, False = chỉ bản gốc. Trả {"added", "duplicate", "near_duplicate", "invalid",
+        "count", "groups"}."""
+        augment = self.augment if augment is None else (augment or None)
         if self.featurize is None:
             raise RuntimeError("chưa có model 2 khúc: không tính được đặc trưng (chạy AI/tools/tach_model.py)")
         if source not in SOURCES:
@@ -200,11 +239,13 @@ class SampleStore:
                 (d / "meta.json").write_text(json.dumps({"label": label}, ensure_ascii=False), encoding="utf-8")
             rows = self.index(food_id)
             seen = {r["sha1"] for r in rows}
-            sha_all, feat_all, aug_all = self.feats(food_id)
+            sha_all, feat_all, aug_all = self._feats_trong_index(food_id, rows)
             sha_all, feat_all, aug_all = list(sha_all), list(feat_all), list(aug_all)
             # đặc trưng BẢN GỐC đã chuẩn hoá độ dài = 1: tích vô hướng với ảnh mới = cosine (để bỏ ảnh gần trùng)
             # (đổi sang float32 TRƯỚC khi tính độ dài: bình phương 2048 số float16 dễ vượt 65504 -> tràn số)
             orig = [_don_vi(f) for f, a in zip(feat_all, aug_all) if a == 0]
+            # 1) đọc, thu 320px, bỏ trùng sha1 (kể cả trùng trong cùng lượt)
+            cands = []
             for data in images:
                 bgr = doc_anh(data)
                 if bgr is None:
@@ -215,27 +256,37 @@ class SampleStore:
                 if sha1 in seen:
                     res["duplicate"] += 1
                     continue
-                small = doc_anh(jpg)  # đặc trưng tính trên ĐÚNG ảnh 320px đã lưu (train lại sau này ra cùng số)
-                f = self.featurize([small])[0].astype(np.float32)
+                seen.add(sha1)
+                cands.append((sha1, jpg, doc_anh(jpg)))  # đặc trưng tính trên ĐÚNG ảnh 320px đã lưu
+            # 2) đặc trưng bản gốc: 1 lô cho cả lượt (nhanh hơn nhiều so với từng ảnh)
+            feats0 = self.featurize([c[2] for c in cands]) if cands else []
+            keep = []
+            for (sha1, jpg, small), f in zip(cands, feats0):
                 fn = _don_vi(f)
                 if orig and float((np.stack(orig) @ fn).max()) > self.cfg.GAN_TRUNG_COSINE:
                     res["near_duplicate"] += 1
                     continue
+                orig.append(fn)
+                keep.append((sha1, jpg, small, np.asarray(f, np.float32)))
+            # 3) bản tăng cường của ảnh được giữ: 1 lô
+            extras = [augment(small, sha1) if augment else [] for sha1, _, small, _ in keep]
+            flat = [x for e in extras for x in e]
+            feats_aug = list(self.featurize(flat)) if flat else []
+            i = 0
+            for (sha1, jpg, _, f), e in zip(keep, extras):
                 (d / f"{sha1}.jpg").write_bytes(jpg)
-                extra = augment(small, sha1) if augment else []
-                feats = [f] + (list(self.featurize(extra)) if extra else [])
-                for k, ff in enumerate(feats):
+                for k, ff in enumerate([f] + feats_aug[i:i + len(e)]):
                     sha_all.append(sha1)
                     feat_all.append(np.asarray(ff, np.float16))
                     aug_all.append(k)
-                orig.append(fn)
-                seen.add(sha1)
+                i += len(e)
                 rows.append({"sha1": sha1, "group": group or f"img-{sha1[:10]}", "source": source,
                              "created_at": now_iso(), "split": None})
                 res["added"] += 1
             if res["added"]:
                 self._write_feats(food_id, sha_all, np.stack(feat_all), aug_all)
                 self._write_index(food_id, rows)
+                self._xoa_jpg_mo_coi(food_id, rows)
         g = self.groups(food_id)
         return {**res, "count": sum(n for n, _ in g.values()), "groups": len(g)}
 
@@ -246,14 +297,13 @@ class SampleStore:
             keep = [r for r in rows if r["sha1"] != sha1]
             if len(keep) == len(rows):
                 return False
-            sha_all, feat_all, aug_all = self.feats(food_id)
-            m = sha_all != sha1
-            if m.any():
-                self._write_feats(food_id, sha_all[m], feat_all[m], aug_all[m])
+            sha_all, feat_all, aug_all = self._feats_trong_index(food_id, keep)
+            if len(sha_all):
+                self._write_feats(food_id, sha_all, feat_all, aug_all)
             else:
                 (self.dir(food_id) / "feats.npz").unlink(missing_ok=True)
             self._write_index(food_id, keep)
-            (self.dir(food_id) / f"{sha1}.jpg").unlink(missing_ok=True)
+            self._xoa_jpg_mo_coi(food_id, keep)
             return True
 
     def khoa_tap(self, food_id, split):

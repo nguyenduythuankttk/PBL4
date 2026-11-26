@@ -21,7 +21,9 @@ INFER_FPS = 4          # số lần chạy model mỗi giây
 # ===== Train thêm món (số khởi điểm, CHƯA chốt: chỉnh sau thí nghiệm E1, E2) =====
 # Bảng ngưỡng mỗi version (nguong.py): chọn ngưỡng NHỎ NHẤT mà phần ảnh được giữ lại đúng >= NGUONG_MUC_TIEU,
 # kẹp trong [NGUONG_MIN, NGUONG_MAX]. Tính trên val.
-NGUONG_MUC_TIEU = 0.95
+# Mục tiêu = mức của v1 (Wang chốt 26/11): v1 ở ngưỡng 0,6 trên val giữ lại đúng 94,906% (2.081 / 2.515 ảnh được giữ).
+# Làm tròn XUỐNG 0.949 để chính bảng của v1 vẫn chọn 0,6 (0.9491 > 0.94906 sẽ đẩy v1 lên 0,65).
+NGUONG_MUC_TIEU = 0.949
 NGUONG_MIN, NGUONG_MAX = 0.4, 0.9
 NGUONG_BUOC = [round(0.30 + 0.05 * i, 2) for i in range(14)]  # 0.30, 0.35 ... 0.95
 
@@ -40,6 +42,10 @@ G2_GIAM_TOI_DA = 5.0    # điểm %: top-1 val TỪNG món cũ giảm tối đa
 G3_TOP1_TOI_THIEU = 0.80  # top-1 val từng món mới, trên >= MIN_VAL ảnh
 G4_ACC_KEPT_TOI_THIEU = 0.93
 G4_COVERAGE_TOI_THIEU = 0.75
+
+# Tăng cường dữ liệu (tang_cuong.py): mỗi ảnh món mới sinh thêm ngần này bản lúc thêm vào kho (0 = tắt)
+SO_BAN_TANG_CUONG = 5
+TRAIN_DUNG_TANG_CUONG = True  # False = train chỉ bản gốc (thí nghiệm E4), không cần thêm ảnh lại
 
 # Train lớp cuối (cách A, train_head.py)
 HEAD_LR = 1e-3

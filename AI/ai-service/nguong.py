@@ -4,7 +4,8 @@ Ngưỡng t: ảnh có xác suất cao nhất < t thì app báo "Chưa rõ" thay
   coverage(t) = tỉ lệ ảnh được GIỮ LẠI (xác suất cao nhất >= t)
   acc_kept(t) = độ chính xác TRONG phần giữ lại
 t càng cao: giữ lại ít ảnh hơn nhưng đúng hơn. Thêm món làm phân bố độ tự tin đổi, nên mỗi version chọn lại:
-  ngưỡng NHỎ NHẤT có acc_kept >= mục tiêu (0.95), kẹp trong [0.4, 0.9]. Chất lượng giữ cố định, ngưỡng tự đổi.
+  ngưỡng NHỎ NHẤT có acc_kept >= mục tiêu (config.NGUONG_MUC_TIEU = mức của v1 ở 0,6, ~94,9%), kẹp trong [0.4, 0.9].
+  Chất lượng giữ bằng v1, ngưỡng tự đổi.
 Tính trên VAL (bảng cũ model/threshold_table.csv của notebook tính trên TEST, nên số hơi khác).
 Module thuần: chỉ numpy, không đọc / ghi file.
 """

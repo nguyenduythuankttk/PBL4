@@ -3,7 +3,8 @@
 Hợp đồng: docs/huong-dan-noi-endpoint-retrain.txt mục 1–3 ("name" của món do Go điền từ bảng foods).
   GET    /models                         {"current", "versions": [...]} mới nhất trước
   POST   /models/<v>/activate            {"current": v} | 404 {"error": "model version not found"}
-  GET    /samples/<food_id>              {"food_id", "count", "groups", "min_images", "min_groups", "samples"}
+  GET    /samples/<food_id>              {"food_id", "count", "groups", "min_images", "min_groups", "ready", "reason", "samples"}
+                                         ready / reason (tiếng Việt, null khi đủ): cùng cách kiểm với lượt train
   POST   /samples/<food_id>[?group=&source=]  multipart, field "image" lặp 1..20 lần -> {"added", "duplicate", "near_duplicate", "count", "groups"}
   GET    /samples/<food_id>/<sha1>.jpg   ảnh 320px
   DELETE /samples/<food_id>/<sha1>       204

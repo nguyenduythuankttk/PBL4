@@ -7,13 +7,12 @@
 Dạng 1 lượt trả cho Go (hợp đồng docs/huong-dan-noi-endpoint-retrain.txt mục 2; "name" của món do Go điền):
   {"job_id", "status", "created_at", "finished_at", "version", "error", "skipped": [...], "metrics": {...} | null}
 """
-import json
 import threading
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
-from model_store import thay_file
+from model_store import read_json, write_json
 
 
 class Busy(Exception):
@@ -35,7 +34,7 @@ class JobRunner:
         self._running = None
         for p in self.dir.glob("*.json"):  # lượt dở từ lần chạy trước
             try:
-                j = json.loads(p.read_text(encoding="utf-8"))
+                j = read_json(p)
             except (OSError, ValueError):
                 continue
             if j.get("status") in ("Pending", "Running"):
@@ -47,9 +46,7 @@ class JobRunner:
 
     def _save(self, job):
         p = self._path(job["job_id"])
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
-        thay_file(tmp, p)
+        write_json(p, job)  # file tạm riêng + thử lại khi Windows khoá file (model_store)
 
     @staticmethod
     def public(job):
@@ -60,7 +57,7 @@ class JobRunner:
         p = self._path(job_id)
         if not p.is_file():
             return None
-        return self.public(json.loads(p.read_text(encoding="utf-8")))
+        return self.public(read_json(p))
 
     def busy(self):
         return self._running is not None

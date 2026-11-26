@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +37,9 @@ import (
 // món của lượt: pho (1, 4, 5 xác nhận pho) = 3, bun_bo (2) = 1; lượt 3, 6 không có món;
 // độ tin cậy: [0,0–0,1) 1 · [0,5–0,6) 1 · [0,7–0,8) 1 · [0,8–0,9) 1 · [0,9–1,0] 2;
 // đã xác nhận 3, báo sai 2 (pho->bun_bo, mi_quang->pho) -> 0,667; thời gian bấm -> chốt: 2, 4, 6 s -> trung bình 4, trung vị 4.
+// Theo món (AI đoán = hạng 1, không tính hạng 2): pho quét 3, AI đoán 3 (1, 2, 4) độ tin cậy TB 0,82, xác nhận 2 (2, 4) sai 1 -> 0,5,
+// AI đoán nhầm 1 (lượt 5); bun_bo quét 1, đoán 1 (lượt 3, chưa rõ) 0,55, chưa xác nhận -> null, đoán nhầm 1 (lượt 2);
+// mi_quang quét 0, đoán 1 (lượt 5) 0,95, xác nhận 1 sai 1 -> 1.
 // Xuất với max_confidence 0,6: lượt 2, 5 (báo sai) + 3, 6 (dưới 0,6) = 4 dòng.
 func TestScanStatsAndExport(t *testing.T) {
 	db := testdb.Open(t)
@@ -136,6 +141,19 @@ func TestScanStatsAndExport(t *testing.T) {
 	}
 	if len(st.TopFoods) != 2 || st.TopFoods[0].Label != "pho" || st.TopFoods[0].Count != 3 || st.TopFoods[1].Label != "bun_bo" || st.TopFoods[1].Count != 1 {
 		t.Fatalf("top mon: %+v", st.TopFoods)
+	}
+	rate := func(p *float64) string {
+		if p == nil {
+			return "null"
+		}
+		return strconv.FormatFloat(*p, 'f', -1, 64)
+	}
+	var got []string
+	for _, f := range st.ByFood {
+		got = append(got, fmt.Sprintf("%s %d %d %d %v %d %d %s %d", f.Label, f.Scans, f.Predicted, f.Unsure, f.MeanConf, f.Confirmed, f.Wrong, rate(f.WrongRate), f.Missed))
+	}
+	if strings.Join(got, "; ") != "pho 3 3 0 0.82 2 1 0.5 1; bun_bo 1 1 1 0.55 0 0 null 1; mi_quang 0 1 0 0.95 1 1 1 0" {
+		t.Fatalf("theo mon: %v", got)
 	}
 	want := []int{1, 0, 0, 0, 0, 1, 0, 1, 1, 2}
 	for i, b := range st.Confidence {

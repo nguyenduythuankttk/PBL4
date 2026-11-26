@@ -144,6 +144,20 @@ type foodCount struct {
 	Count int `json:"count"`
 }
 
+// foodStat: số liệu của 1 món. "AI đoán" = món hạng 1 của lượt (mọi độ tin cậy).
+type foodStat struct {
+	foodRef
+	Scans     int      `json:"scans"`           // lượt có món của lượt là món này (như top_foods)
+	Predicted int      `json:"predicted"`       // lượt AI đoán món này
+	Unsure    int      `json:"unsure"`          // trong đó dưới ngưỡng, app hiện "Chưa rõ"
+	MeanConf  float64  `json:"mean_confidence"` // độ tin cậy trung bình khi AI đoán món này
+	Confirmed int      `json:"confirmed"`       // AI đoán món này và người dùng đã xác nhận
+	Wrong     int      `json:"wrong"`           // trong đó người dùng chọn món khác (báo sai)
+	WrongRate *float64 `json:"wrong_rate"`      // wrong / confirmed; null khi chưa có lượt xác nhận
+	Missed    int      `json:"missed"`          // người dùng xác nhận là món này nhưng AI đoán món khác hoặc không đoán được
+	confSum   float64
+}
+
 type bucket struct {
 	From  float64 `json:"from"`
 	To    float64 `json:"to"`
@@ -173,6 +187,7 @@ type Stats struct {
 	NotRecognized  int            `json:"not_recognized"`
 	RecognizedRate float64        `json:"recognized_rate"`
 	TopFoods       []foodCount    `json:"top_foods"`
+	ByFood         []foodStat     `json:"by_food"`              // mọi món có mặt trong khoảng, nhiều lượt quét trước
 	Confidence     []bucket       `json:"confidence_histogram"` // 10 khoảng 0,0–1,0 của độ tin cậy hạng 1
 	Duration       *duration      `json:"duration"`             // từ lúc bấm Quét tới lúc chốt; null khi chưa có lượt nào ghi started_at
 	Confirmed      int            `json:"confirmed"`            // lượt người dùng đã xác nhận món
@@ -182,9 +197,15 @@ type Stats struct {
 
 func compute(rows []row, from, to time.Time, threshold float64) Stats {
 	st := Stats{From: from.Format(day), To: to.Format(day), Threshold: threshold, Total: len(rows), BySource: map[string]int{},
-		TopFoods: []foodCount{}, Corrections: []correction{}}
+		TopFoods: []foodCount{}, ByFood: []foodStat{}, Corrections: []correction{}}
 	perDay := map[string]int{}
-	topCount := map[uint]int{}
+	byFood := map[uint]*foodStat{}
+	stat := func(f *foodRef) *foodStat {
+		if byFood[f.FoodID] == nil {
+			byFood[f.FoodID] = &foodStat{foodRef: *f}
+		}
+		return byFood[f.FoodID]
+	}
 	pairs := map[[2]uint]int{}
 	var secs []float64
 	st.Confidence = make([]bucket, 10)
@@ -201,12 +222,29 @@ func compute(rows []row, from, to time.Time, threshold float64) Stats {
 		}
 		st.Confidence[min(9, int(r.conf*10))].Count++
 		if r.resolved != nil {
-			topCount[r.resolved.FoodID]++
+			stat(r.resolved).Scans++
+		}
+		if r.predict != nil {
+			s := stat(r.predict)
+			s.Predicted++
+			s.confSum += r.conf
+			if r.conf < threshold {
+				s.Unsure++
+			}
+			if r.actual != nil {
+				s.Confirmed++
+				if r.actual.FoodID != r.predict.FoodID {
+					s.Wrong++
+				}
+			}
 		}
 		if r.actual != nil {
 			st.Confirmed++
 			if r.predict != nil && r.predict.FoodID != r.actual.FoodID {
 				pairs[[2]uint{r.predict.FoodID, r.actual.FoodID}]++
+			}
+			if r.predict == nil || r.predict.FoodID != r.actual.FoodID {
+				stat(r.actual).Missed++
 			}
 		}
 		if r.StartedAt != nil && !r.CreatedAt.Before(*r.StartedAt) {
@@ -231,9 +269,26 @@ func compute(rows []row, from, to time.Time, threshold float64) Stats {
 			}
 		}
 	}
-	for id, n := range topCount {
-		st.TopFoods = append(st.TopFoods, foodCount{*foods[id], n})
+	for _, s := range byFood {
+		if s.Predicted > 0 {
+			s.MeanConf = round(s.confSum / float64(s.Predicted))
+		}
+		if s.Confirmed > 0 {
+			rate := round(float64(s.Wrong) / float64(s.Confirmed))
+			s.WrongRate = &rate
+		}
+		st.ByFood = append(st.ByFood, *s)
+		if s.Scans > 0 {
+			st.TopFoods = append(st.TopFoods, foodCount{s.foodRef, s.Scans})
+		}
 	}
+	sort.Slice(st.ByFood, func(i, j int) bool {
+		a, b := st.ByFood[i], st.ByFood[j]
+		if a.Scans != b.Scans {
+			return a.Scans > b.Scans
+		}
+		return a.Predicted > b.Predicted || a.Predicted == b.Predicted && a.FoodID < b.FoodID
+	})
 	sort.Slice(st.TopFoods, func(i, j int) bool {
 		a, b := st.TopFoods[i], st.TopFoods[j]
 		return a.Count > b.Count || a.Count == b.Count && a.FoodID < b.FoodID

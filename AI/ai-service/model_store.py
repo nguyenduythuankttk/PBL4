@@ -22,6 +22,7 @@ import re
 import shutil
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,29 +50,53 @@ def sha256_12(path):
     return h.hexdigest()[:12]
 
 
-def thay_file(tmp, dst):
-    """os.replace (đổi tên đè, nguyên tử). Trên Windows đè KHÔNG được khi luồng khác đang mở file đích để đọc
-    (WinError 5) -> thử lại vài lần, mỗi lần chờ một chút (luồng đọc chỉ giữ file vài mili giây)."""
-    for i in range(50):
+def thu_lai(fn, lan=50, cho=0.02):
+    """Chạy fn(), gặp PermissionError thì thử lại (tối đa ~1 giây).
+    Vì sao: trên Windows, lúc 1 luồng os.replace đè file thì luồng khác MỞ file đó (đọc) bị từ chối, và ngược lại
+    đang có luồng đọc thì os.replace bị từ chối (WinError 5 / Errno 13). Cả 2 phía chỉ giữ file vài mili giây."""
+    for i in range(lan):
         try:
-            os.replace(tmp, dst)
-            return
+            return fn()
         except PermissionError:
-            if i == 49:
+            if i == lan - 1:
                 raise
-            time.sleep(0.02)
+            time.sleep(cho)
+
+
+def thay_file(tmp, dst):
+    """os.replace (đổi tên đè, nguyên tử) có thử lại khi Windows đang khoá file (thu_lai)."""
+    thu_lai(lambda: os.replace(tmp, dst))
+
+
+def file_tam(path, suffix=".tmp"):
+    """Tên file tạm RIÊNG cho mỗi lần ghi (pid + luồng + số ngẫu nhiên): 2 luồng ghi cùng lúc không dùng chung 1 file
+    tạm, và không mở lại file tạm cũ có thể còn bị khoá (vd phần mềm diệt virus đang quét)."""
+    path = Path(path)
+    return path.with_name(f".{path.stem}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}{suffix}")
+
+
+def doc_text(path):
+    return thu_lai(lambda: Path(path).read_text(encoding="utf-8"))
+
+
+def doc_npz(path):
+    """np.load(...) -> dict mảng (đọc hết rồi đóng file ngay, có thử lại như doc_text)."""
+    def _doc():
+        with np.load(path) as z:
+            return {k: z[k] for k in z.files}
+    return thu_lai(_doc)
 
 
 def write_json(path, obj):
     """Ghi file JSON kiểu "ghi tạm rồi đổi tên": service tắt giữa chừng cũng không để lại file nửa vời."""
     path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = file_tam(path)
     tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
     thay_file(tmp, path)
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return json.loads(doc_text(path))
 
 
 class ModelStore:
@@ -121,8 +146,8 @@ class ModelStore:
         backbone = self.backbones / f"{info['manifest']['backbone']}.onnx"
         if not backbone.is_file():
             raise StoreError(f"version {version} cần backbone {backbone}, file không có")
-        with np.load(self.vdir(version) / HEAD_FILE) as h:
-            W, b = h["W"].astype(np.float32), h["b"].astype(np.float32)
+        h = doc_npz(self.vdir(version) / HEAD_FILE)
+        W, b = h["W"].astype(np.float32), h["b"].astype(np.float32)
         labels = [x["label"] for x in sorted(info["labels"], key=lambda x: x["index"])]
         if W.shape != (len(labels), W.shape[1]) or b.shape != (len(labels),):
             raise StoreError(f"version {version}: head {W.shape}/{b.shape} không khớp {len(labels)} nhãn")
@@ -144,7 +169,7 @@ class ModelStore:
         self.backbones.mkdir(parents=True, exist_ok=True)
         dst = self.backbones / f"{h}.onnx"
         if not dst.is_file():
-            tmp = dst.with_name(dst.name + ".tmp")
+            tmp = file_tam(dst)
             shutil.copyfile(onnx_path, tmp)
             thay_file(tmp, dst)
         return h
@@ -184,7 +209,7 @@ class ModelStore:
         if not (backbone.is_file() and head.is_file()):
             food30 = model_dir / "food30.onnx"
             if not food30.is_file():
-                raise StoreError(f"thiếu {food30} (model không có trên GitHub, lấy từ Releases / Drive)")
+                raise StoreError(f"thiếu {food30} (file model không có trên GitHub, chưa có bản Release: xin người phụ trách AI)")
             try:
                 from model_split import tach
                 tach(food30, model_dir)

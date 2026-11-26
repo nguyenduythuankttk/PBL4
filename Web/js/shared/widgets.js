@@ -308,12 +308,13 @@ const starPicker = (name, value) => h`
     <p class="field-error" data-error="${name}" role="alert"></p>
   </fieldset>`
 
-/** Đánh giá của món / quán: xem, viết, sửa, xoá đánh giá của chính mình. kind: foods | stores */
+/** Đánh giá của món / quán: xem, viết, sửa đánh giá của chính mình. Web chỉ cho admin đăng nhập nên xoá được
+ * đánh giá của bất kỳ ai (kiểm duyệt; server cũng xét role admin). kind: foods | stores */
 export function reviewsCard({ kind, id, userId, onChange }) {
   const path = `/${kind}/${id}/reviews`
   const card = cardSection({
     title: 'Đánh giá',
-    description: 'Chia sẻ trải nghiệm của bạn. Bạn có thể sửa hoặc xoá đánh giá do mình viết.',
+    description: 'Chia sẻ trải nghiệm của bạn. Bạn sửa được đánh giá do mình viết và xoá được đánh giá spam hoặc vi phạm của bất kỳ ai.',
     actions: h`<button type="button" class="${btn()}" data-new>${icon(Plus)}Viết đánh giá</button>`,
   })
   const body = card.querySelector('[data-body]')
@@ -359,10 +360,10 @@ export function reviewsCard({ kind, id, userId, onChange }) {
           )}</ul>`}
           <div class="flex flex-wrap items-center justify-between gap-2">
             <time datetime="${r.created_at}" class="text-xs text-muted">${new Date(r.created_at).toLocaleString('vi-VN')}</time>
-            ${r.user_id === userId && h`<div class="flex gap-2">
-              <button type="button" class="${btn('secondary', 'sm')}" data-edit="${i}">${icon(Pencil)}Sửa đánh giá</button>
+            <div class="flex gap-2">
+              ${r.user_id === userId && h`<button type="button" class="${btn('secondary', 'sm')}" data-edit="${i}">${icon(Pencil)}Sửa đánh giá</button>`}
               <button type="button" class="${btn('danger-ghost', 'sm')}" data-delete="${i}">${icon(Trash2)}Xoá đánh giá</button>
-            </div>`}
+            </div>
           </div>
         </li>`,
       )}</ul><div class="pt-4" data-pages></div>`,
@@ -405,7 +406,10 @@ export function reviewsCard({ kind, id, userId, onChange }) {
         confirmDialog({
           title: 'Xoá đánh giá?',
           confirmLabel: 'Xoá đánh giá',
-          body: 'Đánh giá của bạn sẽ bị xoá vĩnh viễn.',
+          body:
+            data.items[Number(b.dataset.delete)].user_id === userId
+              ? 'Đánh giá của bạn sẽ bị xoá vĩnh viễn.'
+              : 'Đánh giá của người khác sẽ bị xoá vĩnh viễn. Chỉ nên xoá đánh giá spam hoặc vi phạm.',
           onConfirm: async () => {
             await api(`${path}/${data.items[Number(b.dataset.delete)].review_id}`, { method: 'DELETE' })
             toast('Đã xoá đánh giá')

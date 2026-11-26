@@ -133,7 +133,8 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	must(err)
 	check(stored == 0, "không lưu author vào MongoDB", stored)
 	rating(2, 2)
-	call(204, a, "DELETE", "/stores/1/reviews/"+rid, nil)
+	call(404, b, "DELETE", "/stores/1/reviews/"+rid, nil)     // người khác không xoá được
+	call(204, admin, "DELETE", "/stores/1/reviews/"+rid, nil) // admin xoá được (kiểm duyệt), điểm quán tính lại
 	rating(2, 1)
 	call(400, a, "GET", "/stores/1/reviews/123", nil)
 	check(call(201, a, "POST", "/foods/1/reviews", map[string]any{"score": 5})["food_id"] == 1.0, "đánh giá món", nil)

@@ -57,6 +57,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/upload"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/clock"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/jsonlist"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/storage"
@@ -186,7 +187,7 @@ func (s *seeder) loadUsers(db *gorm.DB) {
 	var all []user.User
 	must(db.Order("created_at").Find(&all).Error, "Đọc bảng users")
 	for _, u := range all {
-		if u.Role != "admin" {
+		if !middleware.IsAdminRole(u.Role) {
 			s.users = append(s.users, u.UserID)
 		} else if s.admin == uuid.Nil {
 			s.admin = u.UserID

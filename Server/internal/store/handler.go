@@ -152,7 +152,7 @@ func (h *Handler) AddImages(c *gin.Context) {
 	} else if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.BindError(c, err)
 		return
-	} else if c.GetString(middleware.ContextRole) != "admin" && !h.images.RequireOwned(c, req.URLs) {
+	} else if !middleware.IsAdminRole(c.GetString(middleware.ContextRole)) && !h.images.RequireOwned(c, req.URLs) {
 		return // chủ quán (POST /users/me/store/images) chỉ gửi link ảnh đã tải lên qua /uploads
 	}
 	res, err := h.svc.AddImages(id, uploaderID, &req)

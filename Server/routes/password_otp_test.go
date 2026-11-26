@@ -53,7 +53,7 @@ func newOTPAPI(t *testing.T) *otpAPI {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	api := r.Group("/api/v1")
-	registerAuth(api, db, cfg)
+	registerAuth(api, api.Group("/admin"), db, cfg)
 	registerUser(api, db, nil, cfg, nil)
 
 	var logs bytes.Buffer

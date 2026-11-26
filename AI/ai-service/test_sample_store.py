@@ -61,6 +61,30 @@ if __name__ == "__main__":
     ok, ly_do, _ = kiem_du({f"g{i}": (25, "video") for i in range(4)} | {"lon": (5, "video")},
                            {"g0": "test", "g1": "val", "g2": "train", "g3": "train", "lon": "train"}, cfg)
     assert ok, ly_do
+    # nhóm NHỎ trước: 5 video 15/30/25/20/20 -> chia được (test 20, val 20, train 3 nhóm) dù "nhỏ trước" thuần thì train thiếu
+    nam = {"v15": (15, "video"), "v30": (30, "video"), "v25": (25, "video"), "v20a": (20, "video"), "v20b": (20, "video")}
+    s5 = chia_tap(nam, cfg)
+    ok, ly_do, st = kiem_du(nam, s5, cfg)
+    assert ok and st["train"]["groups"] == 3 and st["test"]["images"] == st["val"]["images"] == 20, (s5, ly_do)
+    assert chia_tap(nam, cfg) == s5
+    # 128 ảnh lẻ + 1 video 60 khung: ảnh lẻ đi test / val (20 + 20), video ở lại train
+    le = {f"img-{i:03d}": (1, "folder") for i in range(128)} | {"video-1": (60, "video")}
+    ok, ly_do, st = kiem_du(le, s6 := chia_tap(le, cfg), cfg)
+    assert ok and s6["video-1"] == "train" and st["test"] == st["val"] == {"images": 20, "groups": 20}, (ly_do, st)
+    # nhóm đã khoá không bao giờ đổi tập, kể cả khi phải chia lại kiểu vừa khít
+    for khoa in ({"v30": "train", "v20a": "test"}, {"v15": "val", "v25": "test"}):
+        s7 = chia_tap(nam, cfg, khoa)
+        assert all(s7[g] == s for g, s in khoa.items()), (khoa, s7)
+    assert kiem_du(nam, chia_tap(nam, cfg, {"v30": "train", "v20a": "test"}), cfg)[0]
+    # nhóm khoá, không nhóm nào đủ 1 mình: gom nhóm LỚN trước để train còn đủ nhóm (val 1+18+17, train 1/3/48);
+    # nhóm khoá đã đủ 3 nhóm train mà val thiếu vẫn phải thử lại (test 58, val 1+16+3).
+    for g8, khoa in (({"a": (3, "video"), "b": (59, "video"), "c": (17, "video"), "d": (18, "video"), "e": (1, "folder"),
+                       "f": (1, "folder"), "k": (48, "kiosk")}, {"f": "val", "k": "train"}),
+                     ({"a": (58, "folder"), "b": (16, "folder"), "c": (3, "scan"), "t1": (1, "folder"),
+                       "t2": (1, "scan"), "t3": (36, "video"), "v": (1, "folder")},
+                      {"t1": "train", "t2": "train", "t3": "train", "v": "val"})):
+        s8 = chia_tap(g8, cfg, khoa)
+        assert kiem_du(g8, s8, cfg)[0] and all(s8[x] == s for x, s in khoa.items()), (g8, s8)
 
     # ---------- kho ảnh ----------
     with tempfile.TemporaryDirectory() as tmp:
@@ -87,8 +111,10 @@ if __name__ == "__main__":
         sha, feat, aug = store.feats(31)
         assert len(sha) == 3 + 25 * 3 and feat.dtype == np.float16 and sorted(set(aug.tolist())) == [0, 1, 2]
         sm = store.summary(31)
-        assert set(sm) == {"food_id", "count", "groups", "min_images", "min_groups", "samples"}
+        assert set(sm) == {"food_id", "count", "groups", "min_images", "min_groups", "ready", "reason", "samples"}
         assert sm["count"] == 28 and sm["groups"] == 4 and sm["samples"][0]["sha1"] == rows[-1]["sha1"]
+        # ready / reason = đúng cách kiểm của lượt train (ready())
+        assert sm["ready"] is False and sm["reason"] == store.ready(31)[1] and "cần ≥ 100" in sm["reason"], sm
 
         # dataset: val / test chỉ bản gốc, train có cả bản tăng cường
         split = store.split(31)
@@ -111,6 +137,28 @@ if __name__ == "__main__":
         sha, _, _ = store.feats(31)
         assert victim not in set(sha.tolist()) and store.image_path(31, victim) is None
         assert store.summary(31)["count"] == 32
+
+        # hỏng giữa lúc ghi feats.npz và index.jsonl: đặc trưng + .jpg mồ côi không chặn việc thêm lại đúng các ảnh đó
+        moi = [jpg(900 + i) for i in range(3)]
+
+        def hong(*_):
+            raise OSError("mất điện giữa chừng")
+        store._write_index = hong
+        try:
+            store.add(31, moi)
+            raise AssertionError("phải lỗi")
+        except OSError:
+            pass
+        del store._write_index
+        mo_coi = set(store.feats(31)[0].tolist()) - {r_["sha1"] for r_ in store.index(31)}
+        assert store.summary(31)["count"] == 32 and len(mo_coi) == 3, mo_coi
+        r = store.add(31, moi[:2])
+        assert r["added"] == 2 and r["near_duplicate"] == 0 and r["duplicate"] == 0, r
+        idx_sha = {r_["sha1"] for r_ in store.index(31)}
+        sha, _, aug = store.feats(31)
+        assert set(sha.tolist()) == idx_sha and len(sha[aug == 0]) == len(idx_sha), "còn dòng đặc trưng mồ côi"
+        assert {p.stem for p in store.dir(31).glob("*.jpg")} == idx_sha, "còn ảnh .jpg mồ côi"
+        assert store.delete(31, store.index(31)[-1]["sha1"])
 
         # chưa có model 2 khúc: thêm ảnh báo lỗi rõ ràng
         try:
