@@ -108,12 +108,14 @@ def kiem_du(groups, split, cfg):
 
 
 class SampleStore:
-    def __init__(self, data_dir, cfg, featurize=None):
+    def __init__(self, data_dir, cfg, featurize=None, augment=None):
         """featurize(list[BGR]) -> (n, 2048) float32: đặc trưng ảnh bằng backbone version đang chạy.
-        None = chưa có model 2 khúc (thêm ảnh báo lỗi; vẫn đọc / xoá được)."""
+        None = chưa có model 2 khúc (thêm ảnh báo lỗi; vẫn đọc / xoá được).
+        augment(bgr, sha1) -> list BGR: tăng cường mặc định khi thêm ảnh (tang_cuong.bo_tang_cuong), None = không."""
         self.root = Path(data_dir) / "samples"
         self.cfg = cfg
         self.featurize = featurize
+        self.augment = augment
         self._lock = threading.Lock()
 
     # ---------- đường dẫn / đọc ----------
@@ -187,7 +189,9 @@ class SampleStore:
 
     def add(self, food_id, images, group=None, source="folder", label=None, augment=None):
         """images: list bytes ảnh. group None = mỗi ảnh 1 nhóm (ảnh lẻ). augment(bgr, sha1) -> list BGR bản tăng cường
-        (cách A, phần 2); None = chỉ bản gốc. Trả {"added", "duplicate", "near_duplicate", "invalid", "count", "groups"}."""
+        (cách A); None = dùng self.augment, False = chỉ bản gốc. Trả {"added", "duplicate", "near_duplicate", "invalid",
+        "count", "groups"}."""
+        augment = self.augment if augment is None else (augment or None)
         if self.featurize is None:
             raise RuntimeError("chưa có model 2 khúc: không tính được đặc trưng (chạy AI/tools/tach_model.py)")
         if source not in SOURCES:
@@ -205,6 +209,8 @@ class SampleStore:
             # đặc trưng BẢN GỐC đã chuẩn hoá độ dài = 1: tích vô hướng với ảnh mới = cosine (để bỏ ảnh gần trùng)
             # (đổi sang float32 TRƯỚC khi tính độ dài: bình phương 2048 số float16 dễ vượt 65504 -> tràn số)
             orig = [_don_vi(f) for f, a in zip(feat_all, aug_all) if a == 0]
+            # 1) đọc, thu 320px, bỏ trùng sha1 (kể cả trùng trong cùng lượt)
+            cands = []
             for data in images:
                 bgr = doc_anh(data)
                 if bgr is None:
@@ -215,21 +221,30 @@ class SampleStore:
                 if sha1 in seen:
                     res["duplicate"] += 1
                     continue
-                small = doc_anh(jpg)  # đặc trưng tính trên ĐÚNG ảnh 320px đã lưu (train lại sau này ra cùng số)
-                f = self.featurize([small])[0].astype(np.float32)
+                seen.add(sha1)
+                cands.append((sha1, jpg, doc_anh(jpg)))  # đặc trưng tính trên ĐÚNG ảnh 320px đã lưu
+            # 2) đặc trưng bản gốc: 1 lô cho cả lượt (nhanh hơn nhiều so với từng ảnh)
+            feats0 = self.featurize([c[2] for c in cands]) if cands else []
+            keep = []
+            for (sha1, jpg, small), f in zip(cands, feats0):
                 fn = _don_vi(f)
                 if orig and float((np.stack(orig) @ fn).max()) > self.cfg.GAN_TRUNG_COSINE:
                     res["near_duplicate"] += 1
                     continue
+                orig.append(fn)
+                keep.append((sha1, jpg, small, np.asarray(f, np.float32)))
+            # 3) bản tăng cường của ảnh được giữ: 1 lô
+            extras = [augment(small, sha1) if augment else [] for sha1, _, small, _ in keep]
+            flat = [x for e in extras for x in e]
+            feats_aug = list(self.featurize(flat)) if flat else []
+            i = 0
+            for (sha1, jpg, _, f), e in zip(keep, extras):
                 (d / f"{sha1}.jpg").write_bytes(jpg)
-                extra = augment(small, sha1) if augment else []
-                feats = [f] + (list(self.featurize(extra)) if extra else [])
-                for k, ff in enumerate(feats):
+                for k, ff in enumerate([f] + feats_aug[i:i + len(e)]):
                     sha_all.append(sha1)
                     feat_all.append(np.asarray(ff, np.float16))
                     aug_all.append(k)
-                orig.append(fn)
-                seen.add(sha1)
+                i += len(e)
                 rows.append({"sha1": sha1, "group": group or f"img-{sha1[:10]}", "source": source,
                              "created_at": now_iso(), "split": None})
                 res["added"] += 1

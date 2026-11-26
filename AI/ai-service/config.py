@@ -41,6 +41,10 @@ G3_TOP1_TOI_THIEU = 0.80  # top-1 val từng món mới, trên >= MIN_VAL ảnh
 G4_ACC_KEPT_TOI_THIEU = 0.93
 G4_COVERAGE_TOI_THIEU = 0.75
 
+# Tăng cường dữ liệu (tang_cuong.py): mỗi ảnh món mới sinh thêm ngần này bản lúc thêm vào kho (0 = tắt)
+SO_BAN_TANG_CUONG = 5
+TRAIN_DUNG_TANG_CUONG = True  # False = train chỉ bản gốc (thí nghiệm E4), không cần thêm ảnh lại
+
 # Train lớp cuối (cách A, train_head.py)
 HEAD_LR = 1e-3
 HEAD_L2 = 1e-4

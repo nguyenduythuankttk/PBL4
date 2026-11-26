@@ -180,11 +180,14 @@ def make_train_api(clf, prep):
     import train_flow
     from jobs import JobRunner
     from sample_store import SampleStore
+    from tang_cuong import bo_tang_cuong
     from train_api import TrainAPI, featurizer
 
-    samples = SampleStore(config.AI_DATA_DIR, config, featurizer(clf, prep) if clf.can_train else None)
+    samples = SampleStore(config.AI_DATA_DIR, config, featurizer(clf, prep) if clf.can_train else None,
+                          augment=bo_tang_cuong(config.SO_BAN_TANG_CUONG))
     base = config.AI_DATA_DIR / "base" / "base_features.npz"
-    modes = {"head": lambda job_id, foods: train_flow.run(job_id, foods, clf, clf.store, samples, base, config, activate)}
+    modes = {"head": lambda job_id, foods: train_flow.run(job_id, foods, clf, clf.store, samples, base, config, activate,
+                                                          use_aug=config.TRAIN_DUNG_TANG_CUONG)}
     return TrainAPI(clf, samples, JobRunner(config.AI_DATA_DIR, modes), activate)
 
 

@@ -32,11 +32,12 @@ def khoi_tao(W0, b0, X, y, n_classes):
     W = np.zeros((n_classes, D), np.float32)
     b = np.zeros(n_classes, np.float32)
     W[:K0], b[:K0] = W0, b0
-    norm = float(np.linalg.norm(W0, axis=1).mean())
+    norm = float(np.linalg.norm(W0, axis=1).mean()) if K0 else 1.0  # chưa có lớp cũ (test) -> độ dài 1
+    bias = float(b0.mean()) if K0 else 0.0
     for k in range(K0, n_classes):
         m = X[y == k].mean(axis=0) if np.any(y == k) else np.zeros(D, np.float32)
         W[k] = m / max(float(np.linalg.norm(m)), 1e-9) * norm
-        b[k] = float(b0.mean())
+        b[k] = bias
     return W, b
 
 
@@ -60,6 +61,7 @@ def fit(X, y, Xv, yv, W0, b0, n_classes, cfg, init="mean", log=None):
     if init == "zero":
         W, b = khoi_tao(W0, b0, X[:0], y[:0], n_classes)
         W[len(W0):] = 0
+        b[len(W0):] = 0
     else:
         W, b = khoi_tao(W0, b0, X, y, n_classes)
     cw = trong_so_lop(y, n_classes)
