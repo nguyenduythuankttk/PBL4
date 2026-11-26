@@ -28,11 +28,14 @@ class JobFailed(Exception):
         self.metrics = metrics
 
 
-def doc_base(path):
+THIEU_BASE = ("Chưa train được: máy chủ AI thiếu dữ liệu đặc trưng của 30 món gốc (file base_features.npz). "
+              "Người kỹ thuật cần tải file này từ GitHub Releases rồi đặt vào thư mục base/ của AI, sau đó bấm Train lại.")
+
+
+def doc_base(path, skipped=None):
     """base_features.npz -> dict X_train, y_train (mã món), X_val, y_val (mã món), codes (30 mã gốc theo index)."""
     if not Path(path).is_file():
-        raise JobFailed(f"Thiếu đặc trưng 30 món gốc ({path}). Chạy AI/tools/build_base_features.py trên Kaggle "
-                        f"rồi đặt base_features.npz vào thư mục base/ (báo cáo M1 mục 3).")
+        raise JobFailed(THIEU_BASE, skipped)
     with np.load(path) as z:
         codes = [to_dish_code(x) for x in z["labels"]]
         c = np.array(codes)
@@ -44,9 +47,10 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     """foods: [{"food_id", "label"}] (mọi món Go đang có). Trả {"version", "skipped", "metrics"}; lỗi -> JobFailed."""
     v_cur = clf.version
     _, W0, b0, labels0, _, manifest0 = models.load(v_cur)
-    base = doc_base(base_path)
+    # 30 món gốc = nhãn không có food_id của bản gốc nhà máy (v1); không cần đọc base_features ở bước này
+    goc = {x["label"] for x in models.info(1 if models.exists(1) else v_cur)["labels"] if x.get("food_id") is None}
 
-    # 1. món có ảnh: đủ thì vào lượt, chưa đủ thì skipped
+    # 1. món có ảnh: đủ thì vào lượt, chưa đủ thì skipped (kiểm TRƯỚC khi đọc base_features: thiếu ảnh thì báo thiếu ảnh)
     food_of = {}           # mã món -> food_id (món admin thêm)
     use, skipped = [], []
     for f in foods:
@@ -59,7 +63,7 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
         if not ok:
             skipped.append({"food_id": fid, "label": label, "images": st["images"], "groups": st["groups"], "reason": ly_do})
             continue
-        if label in base["codes"]:
+        if label in goc:
             skipped.append({"food_id": fid, "label": label, "images": st["images"], "groups": st["groups"],
                             "reason": "mã món trùng 1 trong 30 món gốc (thêm ảnh cho món gốc để sau)"})
             continue
@@ -68,7 +72,7 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     # món đã thêm ở version trước vẫn giữ (không bỏ nhãn), kể cả khi lượt này không có trong danh sách
     labels = list(labels0) + [lb for _, lb in use if lb not in labels0]
     for lb in labels:
-        if lb not in base["codes"] and lb not in food_of:
+        if lb not in goc and lb not in food_of:
             fid = next((x.get("food_id") for x in models.info(v_cur)["labels"] if x["label"] == lb), None)
             if fid is not None and samples.index(fid):
                 food_of[lb] = int(fid)
@@ -76,6 +80,10 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     if not food_of:
         ly_do = "; ".join(f"{s['label'] or s['food_id']}: {s['reason']}" for s in skipped)
         raise JobFailed("Không có món nào đủ ảnh để train" + (f" ({ly_do})." if ly_do else ": chưa thêm ảnh cho món nào."), skipped)
+    base = doc_base(base_path, skipped)  # có món đủ ảnh rồi mới cần đặc trưng 30 món gốc
+    if set(base["codes"]) != goc:
+        raise JobFailed("Dữ liệu đặc trưng 30 món gốc (base_features.npz) không khớp danh sách món của model gốc: "
+                        "tải lại đúng file trên GitHub Releases.", skipped)
 
     # 2. ghép dữ liệu
     Xs, ys, Xv, yv = [base["X_train"]], [base["y_train"]], [base["X_val"]], [base["y_val"]]

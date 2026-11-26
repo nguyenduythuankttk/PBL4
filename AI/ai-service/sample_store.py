@@ -24,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from model_store import thay_file
+from model_store import doc_npz, doc_text, file_tam, thay_file
 
 SOURCES = {"folder", "video", "kiosk", "scan", "cli"}
 
@@ -126,19 +126,19 @@ class SampleStore:
         p = self.dir(food_id) / "index.jsonl"
         if not p.is_file():
             return []
-        return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [json.loads(line) for line in doc_text(p).splitlines() if line.strip()]
 
     def label(self, food_id):
         p = self.dir(food_id) / "meta.json"
-        return json.loads(p.read_text(encoding="utf-8")).get("label") if p.is_file() else None
+        return json.loads(doc_text(p)).get("label") if p.is_file() else None
 
     def feats(self, food_id):
         """(sha1 (n,), feat (n, D) float16, aug (n,)) hoặc mảng rỗng."""
         p = self.dir(food_id) / "feats.npz"
         if not p.is_file():
             return np.array([], dtype="<U40"), np.zeros((0, 0), np.float16), np.zeros(0, np.int8)
-        with np.load(p) as z:
-            return z["sha1"], z["feat"], z["aug"]
+        z = doc_npz(p)
+        return z["sha1"], z["feat"], z["aug"]
 
     def image_path(self, food_id, sha1):
         p = self.dir(food_id) / f"{sha1}.jpg"
@@ -177,13 +177,13 @@ class SampleStore:
     # ---------- ghi ----------
     def _write_index(self, food_id, rows):
         p = self.dir(food_id) / "index.jsonl"
-        tmp = p.with_name(p.name + ".tmp")
+        tmp = file_tam(p)
         tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
         thay_file(tmp, p)
 
     def _write_feats(self, food_id, sha1, feat, aug):
         p = self.dir(food_id) / "feats.npz"
-        tmp = p.with_name("feats.tmp.npz")
+        tmp = file_tam(p, ".npz")  # np.savez tự thêm ".npz" nếu thiếu -> giữ đuôi .npz
         np.savez(tmp, sha1=np.asarray(sha1, dtype="<U40"), feat=np.asarray(feat, np.float16), aug=np.asarray(aug, np.int8))
         thay_file(tmp, p)
 
