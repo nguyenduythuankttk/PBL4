@@ -194,7 +194,7 @@ if (-not $configReadable) {
     }
 }
 $model = Join-Path $AiDir "model\food30.onnx"
-if (-not (Test-Path $model)) { Say "  [!] Thiếu AI\ai-service\model\food30.onnx: server.py sẽ không đoán được món (lấy file từ GitHub Releases)." "Yellow" }
+if (-not (Test-Path $model)) { Say "  [!] Thiếu AI\ai-service\model\food30.onnx: server.py sẽ không đoán được món (xin file từ người phụ trách AI)." "Yellow" }
 
 $dataDir = Join-Path $AiDir "data"
 if ($env:AI_DATA_DIR) {

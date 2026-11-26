@@ -43,7 +43,7 @@ Cả hai luồng đều qua ngưỡng `AI_MIN_CONFIDENCE`: dưới ngưỡng th�
 
 ## Chuẩn bị model AI
 
-Tải các file từ [GitHub Releases của PBL4](https://github.com/nguyenduythuankttk/PBL4/releases) và đặt vào các đường dẫn tính từ gốc repo.
+Các file này không có trên GitHub (repo chưa có bản Release): xin người phụ trách AI rồi đặt vào các đường dẫn tính từ gốc repo. `backbone.onnx` + `head.npz` tự tách được từ `food30.onnx` bằng `AI/tools/tach_model.py`; `base_features.npz` tính 1 lần trên Kaggle bằng `AI/tools/build_base_features.py`.
 
 | File | Đường dẫn | Dùng cho |
 |---|---|---|

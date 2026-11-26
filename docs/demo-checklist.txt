@@ -16,7 +16,7 @@ A. NGÀY TRƯỚC DEMO
       Set-Service MongoDB -StartupType Automatic
 [ ] Tường lửa mở cổng 8080 (1 lần, quyền admin). Wi-Fi trường / hotspot thường là mạng Public nên dùng -Profile Any:
       New-NetFirewallRule -DisplayName 'PBL4 Server 8080' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any
-[ ] Có model AI\ai-service\model\food30.onnx (lấy từ GitHub Releases).
+[ ] Có model AI\ai-service\model\food30.onnx (xin người phụ trách AI: repo chưa có GitHub Release).
 [ ] Dữ liệu: kiem-demo.ps1 dòng "GET /api/v1/stores" ra 200 và có quán (seed 31 quán Đà Nẵng).
 [ ] Quán demo đúng toạ độ phòng bảo vệ (web admin, màn "Tạo quán demo tại chỗ" của máy B) + in mã QR quán.
       Check-in chỉ được trong 100 m quanh quán.
@@ -99,7 +99,7 @@ C.7 Điện thoại không vào được server
   - Không mở được: tường lửa (lệnh ở mục A), hoặc Wi-Fi chặn máy trong mạng gọi nhau (client isolation) -> dùng hotspot điện thoại.
 
 C.8 Train lại báo lỗi
-  - Thiếu base_features.npz: lấy file từ GitHub Releases, đặt vào AI\ai-service\data\base\base_features.npz rồi thử lại.
+  - Thiếu base_features.npz: xin file từ người phụ trách AI (tính 1 lần trên Kaggle bằng AI\tools\build_base_features.py), đặt vào AI\ai-service\data\base\base_features.npz rồi thử lại.
   - AI 8001 tắt: mở http://127.0.0.1:8001/health trên laptop. Chạy .\scripts\start-demo.ps1 để bật AI nếu cần.
   - HTTP 409: đã có một lượt train đang chờ hoặc đang chạy. Xem mục “Lượt train”, chờ lượt đó kết thúc rồi mới bấm lại.
   - Món chưa đủ ảnh hoặc nhóm: xem số mẫu trong kho sau khi lọc ảnh trùng, bổ sung theo mục Demo train thêm món.
