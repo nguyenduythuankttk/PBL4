@@ -50,7 +50,8 @@ GET /api/v1/admin/models
         ]
       },
       {"version": 1, "created_at": "...", "source": "factory", "job_id": null, "base_top1": 0.8728, "foods": []}
-    ]
+    ],
+    "base_labels": ["banh_beo", "bun_bo_hue", "pho", "..."]   // mã 30 món gốc; web chỉ cho thêm ảnh món NGOÀI danh sách này
   }
   Web dùng: thẻ "Model đang dùng" (version, nguồn, top-1, số món mới) và bảng "Version model".
   "name" do Go điền từ bảng foods (AI chỉ biết food_id/label).

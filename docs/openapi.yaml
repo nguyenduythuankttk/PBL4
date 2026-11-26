@@ -9467,6 +9467,10 @@ components:
         versions:
           type: array
           items: {$ref: "#/components/schemas/TrainingModel"}
+        base_labels:
+          type: array
+          items: {type: string}
+          description: Mã 30 món gốc của model nhà máy (AI không train thêm các món này). Trang Huấn luyện AI chỉ cho thêm ảnh món ngoài danh sách; AI cũ không trả thì bỏ trống.
     TrainingModel:
       type: object
       required: [version, created_at, source, job_id, base_top1, threshold, foods]
