@@ -80,6 +80,17 @@ func (r *Repository) SetPassword(id uuid.UUID, hash string) error {
 	return r.setColumn(id, "password_hash", hash)
 }
 
+func (r *Repository) SetRole(id uuid.UUID, role string) error {
+	return r.setColumn(id, "role", role)
+}
+
+// ListByRoles: tài khoản có role thuộc roles, cũ nhất trước
+func (r *Repository) ListByRoles(roles ...string) ([]User, error) {
+	var users []User
+	err := r.db.Where("role IN ?", roles).Order("created_at").Find(&users).Error
+	return users, err
+}
+
 func (r *Repository) setColumn(id uuid.UUID, col string, v any) error {
 	res := r.db.Model(&User{}).Where("user_id = ?", id).Update(col, v)
 	if res.Error != nil {

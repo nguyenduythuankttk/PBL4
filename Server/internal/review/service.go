@@ -134,6 +134,6 @@ func (s *Service) Update(ctx context.Context, targetID uint, reviewID bson.Objec
 	return result, s.present(userID.String(), result)
 }
 
-func (s *Service) Delete(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID) error {
-	return reviewError(s.repo.Delete(ctx, targetID, reviewID, userID))
+func (s *Service) Delete(ctx context.Context, targetID uint, reviewID bson.ObjectID, userID uuid.UUID, admin bool) error {
+	return reviewError(s.repo.Delete(ctx, targetID, reviewID, userID, admin))
 }

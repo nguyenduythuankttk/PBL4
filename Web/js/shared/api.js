@@ -180,7 +180,8 @@ export function decodeJwt(token) {
 
 /** Token hết hạn hoặc sắp hết hạn trong 15 giây tới */
 const isTokenExpired = (token) => (decodeJwt(token)?.exp ?? 0) * 1000 <= Date.now() + 15_000
-const isAdminToken = (token) => decodeJwt(token)?.role === 'admin'
+// superadmin có mọi quyền của admin, thêm trang Quản trị viên (khớp middleware.IsAdminRole ở server)
+const isAdminToken = (token) => ['admin', 'superadmin'].includes(decodeJwt(token)?.role)
 
 /*
  * Backend trả token trong body JSON (không dùng cookie) nên lưu ở localStorage

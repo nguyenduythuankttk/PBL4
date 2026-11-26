@@ -35,6 +35,7 @@
             </div>
           </section>
 
+          <div class="grid min-w-0 gap-6">
           <section class="card">
             <div class="px-5 pt-5 sm:px-6 sm:pt-6">
               <h2 class="text-[1.375rem] leading-tight text-fg">Chỉnh sửa thông tin</h2>
@@ -74,6 +75,33 @@
               </div>
             </form>
           </section>
+
+          <section class="card">
+            <div class="px-5 pt-5 sm:px-6 sm:pt-6">
+              <h2 class="text-[1.375rem] leading-tight text-fg">Đổi mật khẩu</h2>
+              <p class="mt-1 text-sm leading-relaxed text-muted">Cần nhập mã 6 số gửi tới email đang dùng. Phiên đăng nhập hiện tại vẫn giữ nguyên.</p>
+            </div>
+            <form id="password-form" novalidate class="space-y-5 p-5 sm:p-6">
+              <div id="password-error" class="empty:hidden"></div>
+              <div class="grid gap-5 md:grid-cols-2">
+                <div class="flex min-w-0 flex-col gap-1.5">
+                  <label for="new-password" class="label">Mật khẩu mới<span class="ml-0.5 text-danger" aria-hidden="true">*</span></label>
+                  <input id="new-password" name="password" type="password" autocomplete="new-password" class="input" aria-describedby="new-password-hint" />
+                  <p class="field-error" data-error="password" role="alert"></p>
+                  <p id="new-password-hint" class="hint">Tối thiểu 6 ký tự.</p>
+                </div>
+                <div class="flex min-w-0 flex-col gap-1.5">
+                  <label for="confirm-password" class="label">Nhập lại mật khẩu mới<span class="ml-0.5 text-danger" aria-hidden="true">*</span></label>
+                  <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" class="input" />
+                  <p class="field-error" data-error="confirm" role="alert"></p>
+                </div>
+              </div>
+              <div class="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
+                <button type="submit" id="password-save" class="btn btn-primary">Đổi mật khẩu</button>
+              </div>
+            </form>
+          </section>
+          </div>
         </template>
       </main>
     </div>

@@ -79,6 +79,21 @@ func RequireRole(roles ...string) gin.HandlerFunc {
 	}
 }
 
+// IsAdminRole: superadmin có mọi quyền của admin, thêm quyền xem và thêm tài khoản admin (/admin/admins).
+// Mọi chỗ xét "là admin" dùng hàm này để superadmin không bị sót.
+func IsAdminRole(role string) bool { return role == "admin" || role == "superadmin" }
+
+// RequireAdmin: nhóm /admin, cho admin và superadmin
+func RequireAdmin() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !IsAdminRole(c.GetString(ContextRole)) {
+			abort(c, http.StatusForbidden, "forbidden")
+			return
+		}
+		c.Next()
+	}
+}
+
 func ParseToken(tokenStr, secret string) (*Claims, error) {
 	claims := &Claims{}
 	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
