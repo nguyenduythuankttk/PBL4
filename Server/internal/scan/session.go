@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
@@ -130,8 +131,11 @@ func (s *Sessions) Open(c *gin.Context) {
 		return
 	}
 	now := s.now()
+	// ngưỡng của model AI đang chạy (aiclient nhớ, chưa biết thì hỏi AI GET /models); AI lỗi thì AI_MIN_CONFIDENCE.
+	// app chỉ đọc ngưỡng ở đây; khung nào AI gửi ngưỡng khác thì phiên đếm lại theo ngưỡng đó.
+	threshold := EffectiveThreshold(s.h.svc.ai.Threshold(c.Request.Context()), s.h.svc.minConfidence)
 	ps := &phoneSession{userID: userID, startedAt: now, expiresAt: now.Add(sessionTTL), status: SessionScanning,
-		dec: decider{threshold: s.h.svc.minConfidence, confirmFrames: s.confirmFrames}}
+		dec: decider{threshold: threshold, confirmFrames: s.confirmFrames}}
 	id := uuid.NewString()
 	s.mu.Lock()
 	// dọn phiên hết hạn; mỗi người 1 phiên: phiên cũ của người này bị huỷ, khung gửi vào đó trả 404
@@ -147,7 +151,7 @@ func (s *Sessions) Open(c *gin.Context) {
 		"status":         ps.status,
 		"fps":            sessionFPS,
 		"confirm_frames": s.confirmFrames,
-		"threshold":      s.h.svc.minConfidence,
+		"threshold":      threshold,
 		"timeout_s":      int(sessionTimeout / time.Second),
 		"expires_at":     ps.expiresAt.UTC(),
 	})
@@ -186,7 +190,7 @@ func (s *Sessions) Frame(c *gin.Context) {
 	}
 	if s.now().Sub(ps.startedAt) > sessionTimeout {
 		ps.status = SessionNotRecognized
-		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil})
+		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil, "threshold": ps.dec.threshold})
 		return
 	}
 	// app chờ từng khung: hạn như khung camera (AI_TIMEOUT_FRAMES), không phải hạn ảnh chụp 1 lần
@@ -211,10 +215,13 @@ func (s *Sessions) Frame(c *gin.Context) {
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 	streak, result := ps.dec.update(preds)
 
-	out := gin.H{"status": ps.status, "streak": streak, "top": nil, "scan": nil}
+	// threshold: ngưỡng AI gửi kèm khung này (khung chốt dùng đúng ngưỡng đó), app vẽ vạch ngưỡng không ghi cứng
+	out := gin.H{"status": ps.status, "streak": streak, "top": nil, "scan": nil, "threshold": ps.dec.threshold}
 	if len(preds) > 0 {
-		if foods, err := s.h.svc.foods.FindByLabels([]string{preds[0].Label}); err == nil && len(foods) > 0 {
-			out["top"] = gin.H{"food_id": foods[0].FoodID, "food_name": foods[0].Name, "confidence": preds[0].Confidence}
+		if byCode, err := s.h.svc.foods.FoodsByCode(); err == nil {
+			if f, ok := byCode[food.CanonicalLabel(preds[0].Label)]; ok {
+				out["top"] = gin.H{"food_id": f.FoodID, "food_name": f.Name, "confidence": preds[0].Confidence}
+			}
 		}
 	}
 	if result != nil {

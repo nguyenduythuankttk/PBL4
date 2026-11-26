@@ -105,6 +105,14 @@ func TestScanStatsAndExport(t *testing.T) {
 	if mixed.Code != 200 || versionStats.Recognized != 1 || versionStats.NotRecognized != 1 || versionStats.RecognizedRate != 0.5 || versionStats.Threshold != 0.6 || len(versionStats.TopFoods) != 1 || versionStats.TopFoods[0].Count != 1 {
 		t.Fatalf("thống kê hai ngưỡng: %+v", versionStats)
 	}
+	// "threshold" báo ngưỡng lượt mới nhất đã dùng (live test: model v2 dùng 0,4 mà trang ghi 0,6); 0,45 của lượt NULL vẫn "Chưa rõ"
+	low := 0.4
+	put(scan.Scan{Source: scan.PHONE, CreatedAt: at(20, 9)}, "pho", 0.45, "", 0)
+	put(scan.Scan{Source: scan.PHONE, CreatedAt: at(20, 10), Threshold: &low}, "pho", 0.45, "", 0)
+	var v2 Stats
+	if w := call("/stats?from=2026-11-20&to=2026-11-20"); json.Unmarshal(w.Body.Bytes(), &v2) != nil || v2.Threshold != 0.4 || v2.Recognized != 1 || v2.NotRecognized != 1 {
+		t.Fatalf("ngưỡng model mới: %+v", v2)
+	}
 
 	w := call("/stats?from=2026-11-15&to=2026-11-17")
 	var st Stats
@@ -123,7 +131,7 @@ func TestScanStatsAndExport(t *testing.T) {
 			t.Fatalf("by_source %s: api %d, SQL %d", s.Source, st.BySource[s.Source], s.N)
 		}
 	}
-	if st.Recognized != 4 || st.NotRecognized != 2 || st.RecognizedRate != 0.667 {
+	if st.Recognized != 4 || st.NotRecognized != 2 || st.RecognizedRate != 0.667 || st.Threshold != 0.6 {
 		t.Fatalf("nhan dien: %+v", st)
 	}
 	if len(st.TopFoods) != 2 || st.TopFoods[0].Label != "pho" || st.TopFoods[0].Count != 3 || st.TopFoods[1].Label != "bun_bo" || st.TopFoods[1].Count != 1 {

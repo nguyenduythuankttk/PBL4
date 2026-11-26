@@ -2,14 +2,14 @@ package routes
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/nguyenduythuankttk/PBL4/server/config"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/training"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"gorm.io/gorm"
 )
 
-func registerTraining(admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
-	h := training.NewHandler(training.NewService(training.NewRepository(db), aiclient.New(cfg.AIURL)))
+// ai: cùng client với registerScan, để đổi version / lượt train xong xoá ngưỡng model phiên quét đang nhớ
+func registerTraining(admin *gin.RouterGroup, db *gorm.DB, ai *aiclient.Client) {
+	h := training.NewHandler(training.NewService(training.NewRepository(db), ai))
 	admin.GET("/models", h.Models)
 	admin.POST("/models/:version/activate", h.ActivateModel)
 	admin.POST("/training-jobs", h.StartJob)

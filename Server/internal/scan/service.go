@@ -54,18 +54,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 	}
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 
-	// AI trả về label -> đổi sang món ăn. Label chưa có trong bảng foods thì bỏ qua.
-	labels := make([]string, len(preds))
-	for i, p := range preds {
-		labels[i] = p.Label
-	}
-	foods, err := s.foods.FindByLabels(labels)
+	// AI trả mã món (to_dish_code) -> đổi sang món ăn, so theo mã chuẩn. Label chưa có trong bảng foods thì bỏ qua.
+	byCode, err := s.foods.FoodsByCode()
 	if err != nil {
 		return nil, err
-	}
-	byLabel := make(map[string]food.Food, len(foods))
-	for _, f := range foods {
-		byLabel[f.Label] = f
 	}
 
 	sc := &Scan{
@@ -80,10 +72,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Threshold:       in.Threshold,
 		ModelVersion:    in.ModelVersion,
 	}
-	seen := make(map[uint]bool, len(foods))
+	seen := make(map[uint]bool, len(preds))
 	var unknown []string // label AI trả về mà bảng foods chưa có
 	for _, p := range preds {
-		f, ok := byLabel[p.Label]
+		f, ok := byCode[food.CanonicalLabel(p.Label)]
 		if !ok {
 			unknown = append(unknown, p.Label)
 			continue

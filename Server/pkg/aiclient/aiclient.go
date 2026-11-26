@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -50,6 +51,32 @@ type Client struct {
 	// FrameTimeout dùng cho cả khung camera và khung phiên quét điện thoại (app chờ từng khung).
 	PredictTimeout time.Duration
 	FrameTimeout   time.Duration
+	// ngưỡng của model AI đang chạy, nhớ theo lần dự đoán / khung / GET /models gần nhất. nil = chưa biết: Go vừa chạy,
+	// model vừa đổi (activate, lượt train Done), hoặc AI cũ không gửi ngưỡng. Scan và training dùng chung 1 Client
+	// (routes.Register) để activate / train qua trang admin xoá được ngưỡng cũ.
+	threshold atomic.Pointer[float64]
+}
+
+// Threshold: ngưỡng của model AI đang chạy, phiên quét mới báo cho app. Chưa biết thì hỏi AI GET /models (hạn
+// FrameTimeout). nil khi AI lỗi hoặc không có ngưỡng: nơi gọi dùng AI_MIN_CONFIDENCE.
+func (c *Client) Threshold(ctx context.Context) *float64 {
+	if t := c.threshold.Load(); t != nil {
+		return t
+	}
+	ctx, cancel := context.WithTimeout(ctx, c.FrameTimeout)
+	defer cancel()
+	_, _ = c.Models(ctx) // Models nhớ ngưỡng của version đang chạy
+	return c.threshold.Load()
+}
+
+// forgetThreshold: AI vừa đổi model, ngưỡng đã nhớ hết đúng; lần sau Threshold hỏi lại AI.
+func (c *Client) forgetThreshold() { c.threshold.Store(nil) }
+
+func (c *Client) remember(m ModelMetadata) {
+	if m.Threshold != nil {
+		v := *m.Threshold // bản sao: con trỏ gốc còn đi tiếp vào scan
+		c.threshold.Store(&v)
+	}
 }
 
 func New(baseURL string) *Client {
@@ -107,6 +134,7 @@ func (c *Client) PredictWithModel(ctx context.Context, image []byte) (*PredictRe
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
+	c.remember(out.ModelMetadata)
 	return &out, nil
 }
 
@@ -156,6 +184,7 @@ func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameR
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
+	c.remember(out.ModelMetadata)
 	return &out, nil
 }
 
@@ -227,6 +256,13 @@ var ErrTrainingUnavailable = errors.New("ai service unavailable")
 func (c *Client) Models(ctx context.Context) (TrainingModels, error) {
 	var out TrainingModels
 	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, "/models", "", nil, &out)
+	if err == nil {
+		for _, v := range out.Versions {
+			if v.Version == out.Current {
+				c.remember(ModelMetadata{Threshold: v.Threshold})
+			}
+		}
+	}
 	return out, err
 }
 
@@ -234,6 +270,9 @@ func (c *Client) ActivateModel(ctx context.Context, version uint) (json.RawMessa
 	var out json.RawMessage
 	path := fmt.Sprintf("/models/%d/activate", version)
 	err := c.trainingRequest(ctx, trainingTimeout, http.MethodPost, path, "", nil, &out)
+	if err == nil {
+		c.forgetThreshold()
+	}
 	return out, err
 }
 
@@ -284,6 +323,9 @@ func (c *Client) TrainStatus(ctx context.Context, jobID uint) (TrainingStatus, e
 	var out TrainingStatus
 	path := fmt.Sprintf("/train/%d", jobID)
 	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	if err == nil && out.Status == "Done" { // lượt đạt cổng: AI đã chuyển sang version mới (train_flow.py)
+		c.forgetThreshold()
+	}
 	return out, err
 }
 

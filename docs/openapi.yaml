@@ -68,6 +68,7 @@ paths:
     post:
       tags: ["Quản trị: huấn luyện AI"]
       summary: "Kích hoạt một version model"
+      description: "Thành công thì Go quên ngưỡng model đã nhớ: phiên quét điện thoại mở sau đó hỏi lại AI `GET /models` (`ScanSession.threshold`)."
       security:
         - bearerAuth: []
       parameters:
@@ -149,7 +150,7 @@ paths:
     post:
       tags: ["Quản trị: huấn luyện AI"]
       summary: "Bắt đầu train lại model"
-      description: "Gửi yêu cầu với body rỗng. Go bổ sung danh sách món có label."
+      description: "Gửi yêu cầu với body rỗng. Go bổ sung danh sách món có label (mã chuẩn, xem `FoodCreate.label`). AI không nhận lượt (409, 503) thì Go không để lại dòng `training_jobs` nào, lịch sử không thêm lượt Failed. Câu Go tự ghi vào `error` của lượt là tiếng Việt; câu do AI gửi giữ nguyên."
       security:
         - bearerAuth: []
       responses:
@@ -162,18 +163,14 @@ paths:
           "$ref": "#/components/responses/Unauthorized"
         "403":
           "$ref": "#/components/responses/Forbidden"
-        "400":
-          description: "AI từ chối dữ liệu train."
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Error"
         "409":
-          description: "`training already running`."
+          description: "Đã có lượt Pending / Running, hoặc AI đang bận. Không tạo lượt mới.\n\n- `training already running`"
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+          x-error-messages:
+            - "training already running"
         "500":
           description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
           content:
@@ -181,11 +178,13 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
         "503":
-          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          description: "AI tắt, quá giờ, trả lỗi hoặc trả dữ liệu hỏng. Không tạo lượt mới.\n\n- `ai service unavailable`"
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+          x-error-messages:
+            - "ai service unavailable"
   /api/v1/admin/foods/{id}/training-samples:
     get:
       tags: ["Quản trị: huấn luyện AI"]
@@ -201,7 +200,7 @@ paths:
             minimum: 1
       responses:
         "200":
-          description: "Số ảnh, số nhóm, ngưỡng và danh sách ảnh."
+          description: "Số ảnh, số nhóm, ngưỡng, đủ để train chưa (`ready`, `reason`) và danh sách ảnh. Go chuyển nguyên JSON của AI."
           content:
             application/json:
               schema: {$ref: "#/components/schemas/TrainingSamples"}
@@ -236,7 +235,7 @@ paths:
     post:
       tags: ["Quản trị: huấn luyện AI"]
       summary: "Thêm tối đa 20 ảnh huấn luyện vào một món"
-      description: "Tổng dung lượng multipart tối đa 8 MiB. Go lấy label từ món trong danh mục."
+      description: "Tổng dung lượng multipart tối đa 8 MiB. Go lấy label từ món trong danh mục và gửi AI mã chuẩn của nó."
       security:
         - bearerAuth: []
       parameters:
@@ -745,7 +744,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Food"
         "400":
-          description: "Sai dữ liệu / cỡ không có.\n\n- `unknown size`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          description: "Sai dữ liệu / cỡ không có / label không còn chữ, số Latin sau khi chuẩn hoá.\n\n- `unknown size`\n- `label must contain latin letters or digits`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -754,13 +753,14 @@ paths:
                 error: "unknown size"
           x-error-messages:
             - "unknown size"
+            - "label must contain latin letters or digits"
             - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
         "403":
           "$ref": "#/components/responses/Forbidden"
         "409":
-          description: "Trùng `label`.\n\n- `label already exists`"
+          description: "Trùng mã chuẩn của `label` với món khác (kể cả món cũ lưu label nguyên văn).\n\n- `label already exists`"
           content:
             application/json:
               schema:
@@ -775,8 +775,8 @@ paths:
     post:
       tags:
         - "Quản trị: món"
-      summary: "Nhập nhiều món từ file (upsert theo `label`)"
-      description: "Kiểm cả file trước: sai 1 món thì 400 kèm `index` + `label`, không ghi gì. Chạy lại nhiều lần không nhân bản. Món mới tạo với cỡ M, chưa có ảnh: ghi vào `errors[]` (`food has no image`) để admin thêm ảnh."
+      summary: "Nhập nhiều món từ file (upsert theo mã chuẩn của `label`)"
+      description: "Kiểm cả file trước: sai 1 món thì 400 kèm `index` + `label` (như trong file), không ghi gì. `label` chuẩn hoá như `FoodCreate.label`; 2 món trong file cùng mã chuẩn là trùng. Món có sẵn tìm theo mã chuẩn (dòng cũ lưu `Mi-Quang` khớp `mi_quang`, được cập nhật chứ không thêm món thứ 2). Chạy lại nhiều lần không nhân bản. Món mới lưu label mã chuẩn, cỡ M, chưa có ảnh: ghi vào `errors[]` (`food has no image`) để admin thêm ảnh."
       security:
         - bearerAuth: []
       requestBody:
@@ -796,13 +796,14 @@ paths:
               schema:
                 "$ref": "#/components/schemas/FoodImportResult"
         "400":
-          description: "1 món sai (body có thêm `index`, `label`), hoặc file hỏng.\n\n- `label already exists`\n- `unsupported language`\n- `invalid allergen code`\n- `translation name required`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          description: "1 món sai (body có thêm `index`, `label`), hoặc file hỏng.\n\n- `label already exists`\n- `label must contain latin letters or digits`\n- `unsupported language`\n- `invalid allergen code`\n- `translation name required`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/FoodImportError"
           x-error-messages:
             - "label already exists"
+            - "label must contain latin letters or digits"
             - "unsupported language"
             - "invalid allergen code"
             - "translation name required"
@@ -842,7 +843,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Food"
         "400":
-          description: "Sai dữ liệu.\n\n- `invalid id`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          description: "Sai dữ liệu.\n\n- `invalid id`\n- `label must contain latin letters or digits`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
           content:
             application/json:
               schema:
@@ -851,6 +852,7 @@ paths:
                 error: "invalid id"
           x-error-messages:
             - "invalid id"
+            - "label must contain latin letters or digits"
             - "malformed request"
         "401":
           "$ref": "#/components/responses/Unauthorized"
@@ -867,7 +869,7 @@ paths:
           x-error-messages:
             - "food not found"
         "409":
-          description: "Trùng `label`.\n\n- `label already exists`"
+          description: "Trùng mã chuẩn của `label` với món khác (kể cả món cũ lưu label nguyên văn).\n\n- `label already exists`"
           content:
             application/json:
               schema:
@@ -5803,6 +5805,7 @@ paths:
                   food_name: "Mì Quảng"
                   confidence: 0.82
                 scan: null
+                threshold: 0.6
         "400":
           description: "Thiếu trường `file` / đọc ảnh lỗi.\n\n- `file (jpeg) required`"
           content:
@@ -9437,7 +9440,7 @@ components:
         name: {type: string}
         images: {type: integer}
         groups: {type: integer}
-        reason: {type: string}
+        reason: {type: string, description: "Câu tiếng Việt của AI vì sao món chưa vào lượt, vd `có 12 ảnh (cần ≥ 100)`. Go giữ nguyên."}
     TrainingMetrics:
       type: object
       nullable: true
@@ -9456,6 +9459,8 @@ components:
         groups: {type: integer}
         min_images: {type: integer, example: 100}
         min_groups: {type: integer, example: 5}
+        ready: {type: boolean, description: "Món đủ ảnh để vào lượt train: AI kiểm đúng cách lượt train kiểm (chia train / val / test). AI cũ không có trường này."}
+        reason: {type: string, nullable: true, description: "Câu tiếng Việt khi `ready` = false, vd `tập test có 12 ảnh (cần ≥ 20)`; null khi `ready` = true.", example: "có 2 ảnh (cần ≥ 100)"}
         samples:
           type: array
           items:
@@ -9969,6 +9974,7 @@ components:
         label:
           type: "string"
           maxLength: 255
+          description: "Chuẩn hoá như `FoodCreate.label`; món có sẵn tìm theo mã chuẩn."
         region:
           type: "string"
           enum:
@@ -10063,6 +10069,8 @@ components:
         label:
           type: "string"
           maxLength: 255
+          description: "Lưu dạng mã chuẩn = `AI/ai-service/labels_map.to_dish_code` (Go `food.CanonicalLabel`): đ/Đ -> d, bỏ dấu (NFKD), bỏ ký tự ngoài ASCII, viết thường, mỗi đoạn ký tự ngoài `[a-z0-9]` thành 1 `_`, bỏ `_` hai đầu. `Tàu hũ`, `Tau-Hu` -> `tau_hu`. Response trả label đã chuẩn hoá. Rỗng sau chuẩn hoá -> 400 `label must contain latin letters or digits`."
+          example: "Tàu hũ"
         search_key:
           type: "array"
           items:
@@ -10113,6 +10121,7 @@ components:
           type: "string"
           minLength: 1
           maxLength: 255
+          description: "Chuẩn hoá như `FoodCreate.label`."
         search_key:
           type: "array"
           items:
@@ -11339,6 +11348,7 @@ components:
           description: "`CONFIRM_FRAMES` trong .env, mặc định 5"
         threshold:
           type: "number"
+          description: "Ngưỡng của model AI đang chạy: Go nhớ theo lần dự đoán gần nhất; chưa biết (server vừa chạy, admin vừa đổi version, lượt train vừa Done) thì hỏi AI `GET /models`; AI lỗi hoặc không có ngưỡng thì `AI_MIN_CONFIDENCE`. Mỗi khung trả lại ngưỡng phiên đang dùng (`ScanSessionFrame.threshold`)."
         timeout_s:
           type: "integer"
           example: 8
@@ -11386,11 +11396,15 @@ components:
             - "$ref": "#/components/schemas/Scan"
           nullable: true
           description: "Có khi `confirmed`"
+        threshold:
+          type: "number"
+          description: "Ngưỡng phiên đang dùng: ngưỡng AI gửi kèm khung gần nhất của phiên (AI không gửi thì `AI_MIN_CONFIDENCE`)"
       required:
         - "status"
         - "streak"
         - "top"
         - "scan"
+        - "threshold"
     ScanStart:
       type: "object"
       properties:
@@ -11695,6 +11709,7 @@ components:
           format: "date"
         threshold:
           type: "number"
+          description: "Ngưỡng lượt quét mới nhất trong khoảng đã dùng (`scans.threshold`; lượt cũ không lưu thì `AI_MIN_CONFIDENCE`); không có lượt nào thì `AI_MIN_CONFIDENCE`. `recognized` / `not_recognized` tính theo ngưỡng lưu ở từng lượt."
         total:
           type: "integer"
         by_day:

@@ -4,15 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 )
 
 const restartError = "AI khởi động lại giữa lượt, bấm Train lại"
+
+var errBusy = &aiclient.TrainingHTTPError{Status: http.StatusConflict, Message: "training already running"}
 
 type Service struct {
 	repo *Repository
@@ -30,11 +34,8 @@ func (s *Service) Models(ctx context.Context) (aiclient.TrainingModels, error) {
 	if err != nil {
 		return models, err
 	}
-	var names foodNames
-	for _, version := range models.Versions {
-		names.addScores(version.Foods)
-	}
-	if err := names.load(ctx, s.repo); err != nil {
+	names, err := loadFoodNames(ctx, s.repo)
+	if err != nil {
 		return models, err
 	}
 	for i := range models.Versions {
@@ -52,7 +53,7 @@ func (s *Service) StartJob(ctx context.Context, startedBy uuid.UUID) (*TrainingJ
 		return nil, err
 	}
 	if active {
-		return nil, &aiclient.TrainingHTTPError{Status: http.StatusConflict, Message: "training already running"}
+		return nil, errBusy
 	}
 	foods, err := s.repo.labeledFoods(ctx)
 	if err != nil {
@@ -74,8 +75,17 @@ func (s *Service) StartJob(ctx context.Context, startedBy uuid.UUID) (*TrainingJ
 		err = applyStatus(job, state)
 	}
 	if err != nil {
-		markFailed(job, err.Error())
-		return nil, errors.Join(err, s.repo.updateJob(ctx, job))
+		// AI không nhận lượt (tắt, quá giờ, đang bận, lỗi): xoá dòng vừa tạo, lịch sử không thêm lượt "Không đạt" nào.
+		// Xoá lỗi thì dòng còn Pending: GET /training-jobs hỏi AI, AI không có lượt đó -> Failed với restartError.
+		if delErr := s.repo.deleteJob(ctx, job.JobID); delErr != nil {
+			log.Printf("training: xoa luot %d AI khong nhan loi: %v", job.JobID, delErr)
+		}
+		var upstream *aiclient.TrainingHTTPError
+		if errors.As(err, &upstream) && upstream.Status == http.StatusConflict {
+			return nil, errBusy
+		}
+		log.Printf("training: AI khong nhan luot %d: %v", job.JobID, err)
+		return nil, aiclient.ErrTrainingUnavailable
 	}
 	if err := s.repo.updateJob(ctx, job); err != nil {
 		return nil, err
@@ -112,16 +122,8 @@ func (s *Service) Jobs(ctx context.Context) ([]TrainingJob, error) {
 			return nil, err
 		}
 	}
-	var names foodNames
-	for _, job := range jobs {
-		for _, skipped := range job.Skipped {
-			names.ids = append(names.ids, skipped.FoodID)
-		}
-		if job.Metrics != nil {
-			names.addScores(job.Metrics.Foods)
-		}
-	}
-	if err := names.load(ctx, s.repo); err != nil {
+	names, err := loadFoodNames(ctx, s.repo)
+	if err != nil {
 		return nil, err
 	}
 	for i := range jobs {
@@ -159,34 +161,30 @@ func markFailed(job *TrainingJob, message string) {
 }
 
 type foodNames struct {
-	ids     []uint
-	labels  []string
-	byID    map[uint]string
-	byLabel map[string]string
+	byID   map[uint]string
+	byCode map[string]string
 }
 
-func (n *foodNames) addScores(scores []aiclient.TrainingFoodScore) {
-	for _, score := range scores {
-		if score.FoodID != nil {
-			n.ids = append(n.ids, *score.FoodID)
-		} else if score.Label != "" {
-			n.labels = append(n.labels, score.Label)
-		}
-	}
-}
-
-func (n *foodNames) load(ctx context.Context, repo *Repository) error {
-	foods, err := repo.foodNames(ctx, n.ids, n.labels)
+// loadFoodNames: tên món theo food_id (mọi món, kể cả lượt cũ gửi dòng nay không còn được chọn) và theo mã chuẩn của
+// label (AI trả mã chuẩn; dòng cũ lưu "Tau_Hu" vẫn khớp "tau_hu"). Theo mã dùng food.FoodsByCode: cùng món scan và
+// lượt train chọn khi 2 dòng cùng mã.
+func loadFoodNames(ctx context.Context, repo *Repository) (foodNames, error) {
+	foods, err := repo.foodNames(ctx)
 	if err != nil {
-		return err
+		return foodNames{}, err
 	}
-	n.byID = make(map[uint]string, len(foods))
-	n.byLabel = make(map[string]string, len(foods))
+	byCode, err := food.NewRepository(repo.db.WithContext(ctx)).FoodsByCode()
+	if err != nil {
+		return foodNames{}, err
+	}
+	n := foodNames{byID: make(map[uint]string, len(foods)), byCode: make(map[string]string, len(byCode))}
 	for _, dish := range foods {
 		n.byID[dish.FoodID] = dish.Name
-		n.byLabel[dish.Label] = dish.Name
 	}
-	return nil
+	for code, dish := range byCode {
+		n.byCode[code] = dish.Name
+	}
+	return n, nil
 }
 
 func (n foodNames) get(id *uint, label string) string {
@@ -194,7 +192,7 @@ func (n foodNames) get(id *uint, label string) string {
 		if name := n.byID[*id]; name != "" {
 			return name
 		}
-	} else if name := n.byLabel[label]; name != "" {
+	} else if name := n.byCode[food.CanonicalLabel(label)]; name != "" {
 		return name
 	}
 	if label != "" {

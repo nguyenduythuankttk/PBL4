@@ -42,7 +42,7 @@ func newTrainingFixture(t *testing.T, aiURL string) *trainingFixture {
 	f := &trainingFixture{
 		db:       testdb.Open(t),
 		operator: user.User{UserName: "operator", Email: "operator@example.test"},
-		dish:     food.Food{Name: "Tàu hũ", Label: "tau_hu"},
+		dish:     food.Food{Name: "Tàu hũ", Label: "Tau-Hu"}, // dòng cũ lưu nguyên văn: Go vẫn gửi AI mã "tau_hu", đọc tên theo mã
 		jwt:      make(map[string]string),
 	}
 	for range 2 {
@@ -142,7 +142,7 @@ func TestTrainingModelsAndSamples(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 			fmt.Fprint(w, `{"error":"model version not found"}`)
 		case "GET " + samplePath:
-			fmt.Fprintf(w, `{"food_id":%d,"count":2,"groups":1,"min_images":100,"min_groups":5,"samples":[]}`, foodID.Load())
+			fmt.Fprintf(w, `{"food_id":%d,"count":2,"groups":1,"min_images":100,"min_groups":5,"ready":false,"reason":"có 2 ảnh (cần ≥ 100)","samples":[]}`, foodID.Load())
 		case "POST " + samplePath:
 			body, err := io.ReadAll(r.Body)
 			if err != nil || !bytes.Equal(body, upload.Bytes()) || r.ContentLength != int64(upload.Len()) || r.Header.Get("Content-Type") != mp.FormDataContentType() {
@@ -188,7 +188,9 @@ func TestTrainingModelsAndSamples(t *testing.T) {
 		t.Fatalf("activate: %v", result)
 	}
 	trainingError(t, f.call("admin", "POST", "/models/99/activate", nil, ""), 404, "model version not found")
-	if result := trainingJSON[map[string]any](t, f.call("admin", "GET", samples, nil, ""), 200); result["min_images"] != float64(100) {
+	// ready / reason của AI tới web nguyên vẹn (web không tự tính lại điều kiện đủ ảnh)
+	if result := trainingJSON[map[string]any](t, f.call("admin", "GET", samples, nil, ""), 200); result["min_images"] != float64(100) ||
+		result["ready"] != false || result["reason"] != "có 2 ảnh (cần ≥ 100)" {
 		t.Fatalf("ảnh: %v", result)
 	}
 	if result := trainingJSON[map[string]int](t, f.call("admin", "POST", samples+"?group=video+s%E1%BB%91+1+%26+2", bytes.NewReader(upload.Bytes()), mp.FormDataContentType()), 200); result["added"] != 2 {
@@ -214,7 +216,7 @@ func TestTrainingModelsAndSamples(t *testing.T) {
 func TestTrainingJobs(t *testing.T) {
 	var polls atomic.Int32
 	var starts atomic.Int32
-	var foodID atomic.Uint64
+	var foodID, legacyID atomic.Uint64
 	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/train" {
 			var in struct {
@@ -222,12 +224,17 @@ func TestTrainingJobs(t *testing.T) {
 				Foods []aiclient.TrainingFood `json:"foods"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.JobID == 0 || len(in.Foods) != 1 ||
-				in.Foods[0] != (aiclient.TrainingFood{FoodID: uint(foodID.Load()), Label: "tau_hu", Name: "Tàu hũ"}) {
+				in.Foods[0] != (aiclient.TrainingFood{FoodID: uint(foodID.Load()), Label: "tau_hu", Name: "Tàu hũ nước đường"}) {
 				t.Errorf("payload /train: %+v, %v", in, err)
 			}
-			if starts.Add(1) == 3 {
+			switch starts.Add(1) {
+			case 3:
 				w.WriteHeader(409)
 				fmt.Fprint(w, `{"error":"training already running"}`)
+				return
+			case 4:
+				w.WriteHeader(500)
+				fmt.Fprint(w, `{"error":"boom"}`)
 				return
 			}
 			w.WriteHeader(201)
@@ -237,7 +244,7 @@ func TestTrainingJobs(t *testing.T) {
 		if r.Method == http.MethodGet && r.URL.Path == "/train/1" {
 			polls.Add(1)
 			id := foodID.Load()
-			fmt.Fprintf(w, `{"job_id":1,"status":"Done","version":2,"finished_at":"2026-11-26T11:00:00+07:00","skipped":[{"food_id":%d,"label":"tau_hu","images":10,"groups":1,"reason":"chưa đủ ảnh"}],"metrics":{"base_top1":0.91,"foods":[{"food_id":%d,"top1":0.85},{"food_id":null,"label":"tau_hu","top1":0.84}]}}`, id, id)
+			fmt.Fprintf(w, `{"job_id":1,"status":"Done","version":2,"finished_at":"2026-11-26T11:00:00+07:00","skipped":[{"food_id":%d,"label":"tau_hu","images":10,"groups":1,"reason":"chưa đủ ảnh"}],"metrics":{"base_top1":0.91,"foods":[{"food_id":%d,"top1":0.85},{"food_id":null,"label":"tau_hu","top1":0.84},{"food_id":%d,"top1":0.5}]}}`, id, id, legacyID.Load())
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/train/2" {
@@ -251,7 +258,14 @@ func TestTrainingJobs(t *testing.T) {
 	}))
 	defer ai.Close()
 	f := newTrainingFixture(t, ai.URL)
-	foodID.Store(uint64(f.dish.FoodID))
+	// dòng lưu đúng mã "tau_hu" (tạo sau) thắng dòng cũ "Tau-Hu" của fixture, như scan: /train gửi món này, tên theo mã
+	// cũng lấy món này; tên theo food_id vẫn đúng cho dòng cũ (version / lượt cũ có thể còn food_id đó)
+	exact := food.Food{Name: "Tàu hũ nước đường", Label: "tau_hu"}
+	if err := f.db.Create(&exact).Error; err != nil {
+		t.Fatal(err)
+	}
+	foodID.Store(uint64(exact.FoodID))
+	legacyID.Store(uint64(f.dish.FoodID))
 	create := func() *httptest.ResponseRecorder { return f.call("admin", "POST", "/training-jobs", nil, "") }
 	list := func() []training.TrainingJob {
 		return trainingJSON[[]training.TrainingJob](t, f.call("admin", "GET", "/training-jobs", nil, ""), 200)
@@ -289,9 +303,9 @@ func TestTrainingJobs(t *testing.T) {
 		}
 		job := jobs[0]
 		if job.Status != training.Done || job.Version == nil || *job.Version != 2 || job.FinishedAt == nil ||
-			len(job.Skipped) != 1 || job.Skipped[0].Name != f.dish.Name || job.Skipped[0].Reason != "chưa đủ ảnh" ||
-			job.Metrics == nil || len(job.Metrics.Foods) != 2 || job.Metrics.Foods[0].Name != f.dish.Name ||
-			job.Metrics.Foods[1].Name != f.dish.Name || job.Metrics.Foods[1].FoodID != nil {
+			len(job.Skipped) != 1 || job.Skipped[0].Name != exact.Name || job.Skipped[0].Reason != "chưa đủ ảnh" ||
+			job.Metrics == nil || len(job.Metrics.Foods) != 3 || job.Metrics.Foods[0].Name != exact.Name ||
+			job.Metrics.Foods[1].Name != exact.Name || job.Metrics.Foods[1].FoodID != nil || job.Metrics.Foods[2].Name != f.dish.Name {
 			t.Fatalf("job xong: %+v", job)
 		}
 	}
@@ -309,9 +323,10 @@ func TestTrainingJobs(t *testing.T) {
 		jobs[0].FinishedAt == nil || jobs[0].Error == nil || *jobs[0].Error != "AI khởi động lại giữa lượt, bấm Train lại" {
 		t.Fatalf("AI mất job Pending: %+v", jobs)
 	}
+	// AI không nhận lượt (bận / lỗi): không để lại dòng nào, lịch sử giữ nguyên 2 lượt
 	trainingError(t, create(), 409, "training already running")
-	jobs = list()
-	if len(jobs) != 3 || jobs[0].Status != training.Failed || jobs[0].Error == nil || *jobs[0].Error != "training already running" {
+	trainingError(t, create(), 503, "ai service unavailable")
+	if jobs = list(); len(jobs) != 2 || jobs[0].JobID != job.JobID || starts.Load() != 4 {
 		t.Fatalf("AI từ chối train: %+v", jobs)
 	}
 }
@@ -321,10 +336,52 @@ func TestTrainingAIUnavailable(t *testing.T) {
 	ai.Close()
 	f := newTrainingFixture(t, ai.URL)
 	trainingError(t, f.call("admin", "GET", "/models", nil, ""), 503, "ai service unavailable")
-	trainingError(t, f.call("admin", "POST", "/training-jobs", nil, ""), 503, "ai service unavailable")
-	jobs := trainingJSON[[]training.TrainingJob](t, f.call("admin", "GET", "/training-jobs", nil, ""), 200)
-	if len(jobs) != 1 || jobs[0].Status != training.Failed || jobs[0].FinishedAt == nil ||
-		jobs[0].Error == nil || *jobs[0].Error != "ai service unavailable" {
-		t.Fatalf("job khi AI tắt: %+v", jobs)
+	// bấm Train lại khi AI tắt: 503, không tạo dòng "Không đạt — ai service unavailable" nào
+	for range 2 {
+		trainingError(t, f.call("admin", "POST", "/training-jobs", nil, ""), 503, "ai service unavailable")
 	}
+	var rows int64
+	if err := f.db.Model(&training.TrainingJob{}).Count(&rows).Error; err != nil || rows != 0 {
+		t.Fatalf("job khi AI tắt: %d dòng, %v", rows, err)
+	}
+	if jobs := trainingJSON[[]training.TrainingJob](t, f.call("admin", "GET", "/training-jobs", nil, ""), 200); len(jobs) != 0 {
+		t.Fatalf("lịch sử khi AI tắt: %+v", jobs)
+	}
+}
+
+// Phiên quét điện thoại báo ngưỡng model AI đang chạy (app chỉ đọc ngưỡng lúc mở phiên). Go vừa chạy: hỏi AI GET /models.
+// Admin đổi version qua trang Huấn luyện: scan và training dùng chung 1 aiclient nên phiên sau hỏi lại, không báo ngưỡng
+// model cũ (live test: v2 dùng 0,4 mà app ghi 0,6).
+func TestScanSessionThresholdFollowsModel(t *testing.T) {
+	var current, models atomic.Int32
+	current.Store(1)
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /models":
+			models.Add(1)
+			fmt.Fprintf(w, `{"current":%d,"versions":[{"version":2,"threshold":0.4,"foods":[]},{"version":1,"threshold":0.7,"foods":[]}]}`, current.Load())
+		case "POST /models/2/activate":
+			current.Store(2)
+			fmt.Fprint(w, `{"current":2}`)
+		default:
+			t.Errorf("route AI ngoài dự kiến: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ai.Close()
+	f := newTrainingFixture(t, ai.URL)
+	open := func(want float64, calls int32) {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/api/v1/scan-sessions", nil)
+		req.Header.Set("Authorization", "Bearer "+f.jwt["user"])
+		rec := httptest.NewRecorder()
+		f.router.ServeHTTP(rec, req)
+		if got := trainingJSON[map[string]any](t, rec, 201)["threshold"]; got != want || models.Load() != calls {
+			t.Fatalf("mở phiên: ngưỡng %v, GET /models %d lần (muốn %v, %d)", got, models.Load(), want, calls)
+		}
+	}
+	open(0.7, 1)
+	open(0.7, 1) // đã nhớ, không hỏi lại AI
+	trainingJSON[map[string]int](t, f.call("admin", "POST", "/models/2/activate", nil, ""), 200)
+	open(0.4, 2)
 }

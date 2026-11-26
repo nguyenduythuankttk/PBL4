@@ -11,7 +11,8 @@ File này chỉ là HỢP ĐỒNG giữa web và Go.
 
 Xem thử giao diện bằng dữ liệu mẫu: mở http://localhost:8000/training/?demo=1
   -> Web/js/training/demo.js giả backend trong trình duyệt, trả đúng các JSON ở dưới. Nối xong thì bỏ ?demo=1.
-Khi backend chưa có route, Gin trả "404 page not found" và trang hiện khung vàng "Chưa nối backend: <API>".
+Khi backend chưa có route, Gin trả "404 page not found". Chế độ thường: trang ẩn phần đó (thẻ "Duyệt ảnh từ scan" ẩn khi API trả 404;
+khối "Thu trên kiosk" chỉ hiện ở ?demo=1, bật lại bằng COLLECT trong Web/js/training/index.js khi Go có API collect).
 
 Quy ước chung (giống các API admin khác)
 ----------------------------------------
@@ -23,6 +24,11 @@ Quy ước chung (giống các API admin khác)
 - Go không lưu ảnh huấn luyện, chỉ kiểm quyền rồi chuyển sang AI service (cfg.AIURL, gói Server/pkg/aiclient).
   AI chỉ mở 127.0.0.1:8001 + mạng Docker, không có xác thực: KHÔNG mở cổng AI ra ngoài.
 - Thêm món, gợi ý món KHÔNG kích hoạt train lại. Chỉ nút "Train lại" mới gọi POST /admin/training-jobs.
+- Label món = MÃ CHUẨN, giống hệt AI/ai-service/labels_map.to_dish_code (Go: food.CanonicalLabel): đ/Đ -> d, bỏ dấu (NFKD),
+  bỏ ký tự ngoài ASCII, viết thường, mỗi đoạn ký tự ngoài [a-z0-9] thành 1 "_", bỏ "_" hai đầu.
+  "Tàu hũ", "Tau-Hu", "Tau_Hu" -> "tau_hu"; " Bún bò Huế " -> "bun_bo_hue"; "Đậu đỏ" -> "dau_do".
+  AI dùng mã này làm tên lớp và trả mã này khi dự đoán. Go gửi AI mã chuẩn (/train, ?label= của ảnh) và đổi kết quả AI
+  sang món bằng cách so mã chuẩn (dòng cũ lưu nguyên văn "Tau_Hu" vẫn khớp "tau_hu"). Xem mục 7 (POST/PATCH /admin/foods).
 
 
 1. Model đang dùng + danh sách version
@@ -54,6 +60,9 @@ POST /api/v1/admin/models/:version/activate
   Go: AI POST /models/<v>/activate (đổi models/current, nạp lại lớp cuối trong RAM).
   200: {"current": 1}       404: {"error": "model version not found"}
   Web dùng: nút "Dùng version này" (rollback), sau đó tải lại GET /admin/models.
+  Đổi xong (và khi Go thấy lượt train Done: AI đã tự chuyển sang version mới), Go quên ngưỡng model đã nhớ; phiên quét
+  điện thoại mở sau đó hỏi lại AI GET /models nên báo đúng ngưỡng model mới. Scan và trang này dùng chung 1 aiclient
+  (Server/routes/routes.go).
 
 
 2. Lượt train
@@ -61,10 +70,15 @@ POST /api/v1/admin/models/:version/activate
 POST /api/v1/admin/training-jobs              (body rỗng)
   Go: tạo dòng training_jobs (Server/internal/training/model.go, NHỚ thêm vào AutoMigrate trong internal/app/migrate.go),
       gửi AI POST /train {"job_id": 12, "foods": [{"food_id": 31, "label": "bun_cha", "name": "Bún chả"}, ...mọi món có label]}.
+  "label" là mã chuẩn (mục Quy ước chung). 2 dòng cũ cùng mã chỉ gửi 1 món, đúng món scan dùng (food.FoodsByCode): dòng
+  lưu đúng mã, không có thì món food_id nhỏ nhất.
   Go lấy name tiếng Việt từ foods.name để AI có thể hiển thị tên món trong câu lỗi. AI cũ có thể bỏ qua trường này.
   201: một job (dạng như phần tử ở GET dưới), status "Running" hoặc "Pending".
-  409: {"error": "training already running"}  - đã có job Pending/Running.
-  503: {"error": "ai service unavailable"}
+  409: {"error": "training already running"}  - đã có job Pending/Running, hoặc AI trả 409 (đang bận).
+  503: {"error": "ai service unavailable"}     - AI tắt, quá giờ, trả lỗi khác hoặc trả dữ liệu hỏng.
+  AI không nhận lượt (409 / 503 ở trên) thì Go KHÔNG để lại dòng training_jobs nào: bấm "Train lại" lúc AI tắt không thêm
+  lượt "Không đạt" vào lịch sử. Câu Go tự ghi vào "error" của lượt là tiếng Việt ("AI khởi động lại giữa lượt, bấm Train
+  lại"); câu do AI gửi (lý do không đạt) giữ nguyên.
   Web dùng: nút "Train lại". Bấm xong web hỏi GET /admin/training-jobs mỗi 3 giây tới khi không còn job Pending/Running,
   rồi tải lại GET /admin/models.
 
@@ -81,7 +95,8 @@ GET /api/v1/admin/training-jobs
       "version": 3,                                // version mới tạo ra; null nếu Failed / chưa xong
       "error": null,                               // Failed: lý do, vd "Bún chả chỉ đạt 71% trên 18 ảnh kiểm tra (cần ≥ 80%)"
       "skipped": [                                 // món chưa đủ ảnh nên không vào lượt này
-        {"food_id": 32, "label": "banh_can_moi", "name": "Bánh căn", "images": 12, "groups": 1}
+        {"food_id": 32, "label": "banh_can_moi", "name": "Bánh căn", "images": 12, "groups": 1,
+         "reason": "có 12 ảnh (cần ≥ 100)"}      // câu tiếng Việt của AI, Go giữ nguyên tới web; web hiện nguyên câu
       ],
       "metrics": {                                 // null khi chưa xong / Failed
         "base_top1": 0.868,
@@ -90,7 +105,8 @@ GET /api/v1/admin/training-jobs
     }
   ]
   Bảng training_jobs lưu cả StartedBy (id admin), Version cho phép NULL, Skipped và Metrics (JSON).
-  AI trả thêm reason trong skipped và label / test_images trong metrics.foods. food_id trong metrics có thể null.
+  AI trả thêm reason trong skipped và label / test_images trong metrics.foods. food_id trong metrics có thể null
+  (30 món gốc): Go điền "name" theo mã chuẩn của label.
   AI cần base/base_features.npz trong AI_DATA_DIR trước khi kiểm tra số ảnh của từng món.
 
 
@@ -105,16 +121,20 @@ GET /api/v1/admin/foods/:id/training-samples
     "groups": 5,                 // số nhóm (1 ảnh lẻ = 1 nhóm, 1 video = 1 nhóm, 1 lượt thu kiosk = 1 nhóm, 1 scan = 1 nhóm)
     "min_images": 100,           // ngưỡng trong config.py của AI, Go chuyển nguyên
     "min_groups": 5,
+    "ready": false,              // món đã đủ để vào lượt train chưa: AI kiểm ĐÚNG cách lượt train kiểm (chia train/val/test)
+    "reason": "tập test có 12 ảnh (cần ≥ 20)",   // tiếng Việt khi ready = false, null khi ready = true
     "samples": [{"sha1": "3f2a...", "group": "video-1700000000-0", "created_at": "..."}]   // mới nhất trước
   }
-  Web: dòng "142 ảnh · 5 nhóm" + nhãn "Đủ để train" / "Cần ≥ 100 ảnh và ≥ 5 nhóm", lưới ảnh nhỏ (40 ảnh mỗi lần "Hiện thêm").
+  Go chuyển NGUYÊN JSON của AI (aiclient.Samples dùng json.RawMessage): trường AI thêm sau này tới web không cần sửa Go.
+  Web: dòng "142 ảnh · 5 nhóm" + nhãn "Đủ để train" khi ready, không thì hiện reason; lưới ảnh nhỏ (40 ảnh mỗi lần
+  "Hiện thêm"). AI cũ chưa có ready / reason: web dùng luật cũ count ≥ min_images và groups ≥ min_groups.
 
 POST /api/v1/admin/foods/:id/training-samples[?group=<id>]
   multipart/form-data, field "image" lặp lại 1..20 lần, mỗi file JPEG đã thu nhỏ (cạnh ngắn 320px, chất lượng 0.9).
   Không có ?group: mỗi ảnh là 1 nhóm riêng (ảnh lẻ, chọn thư mục). Có ?group: cả đợt chung 1 nhóm (khung tách từ 1 video;
   web gửi cùng group cho mọi đợt của video đó).
   Go: http.MaxBytesReader 8 MiB, chuyển nguyên multipart sang AI POST /samples/<food_id>?group=...&label=<label>.
-  Go luôn lấy label từ bảng foods.
+  Go luôn lấy label từ bảng foods và gửi mã chuẩn của nó.
   200: {"added": 18, "duplicate": 1, "near_duplicate": 1, "invalid": 0, "count": 160, "groups": 6}
   AI trả thêm invalid cho số ảnh không hợp lệ.
   Web: gửi từng đợt 20 ảnh, cộng dồn added / duplicate / near_duplicate để báo "thêm 18, bỏ 2 trùng".
@@ -170,13 +190,21 @@ POST /api/v1/admin/training-candidates/:scan_id    {"approve": true}   hoặc {"
 2) training-samples (GET/POST/ảnh/DELETE) -> thu ảnh bằng ảnh lẻ / thư mục / video.
 3) training-jobs (POST/GET)             -> nút "Train lại" chạy thật.
 4) collect (kiosk), training-candidates (duyệt scan).
-Mỗi bước: mở /training/ (không ?demo) và xem khung "Chưa nối backend" của phần đó biến mất.
+Mỗi bước: mở /training/ (không ?demo) và xem phần đó hiện ra với số thật (phần chưa nối thì bị ẩn, không còn khung vàng).
 Thêm route nào thì ghi vào docs/openapi.yaml và Postman như các API khác.
 
 
 7. Phần đã có sẵn, KHÔNG cần nối thêm
 -------------------------------------
 - Admin thêm món: POST /admin/foods (Web/html/foods/new.html). Admin thêm quán: POST /admin/stores (stores/new.html).
+  POST /admin/foods và PATCH /admin/foods/:id lưu "label" dạng mã chuẩn (Quy ước chung) và trả lại label đã chuẩn hoá
+  (web hiện giá trị đó). Sau chuẩn hoá rỗng (vd chỉ có dấu câu, chữ Nhật) -> 400 "label must contain latin letters or
+  digits" (câu mới, web cần thêm vào KNOWN_ERRORS). Trùng mã chuẩn với món khác, kể cả dòng cũ lưu nguyên văn ("Tau-Hu"
+  trùng "tau hu") -> 409 "label already exists" như trước. 2 dòng cũ đã trùng mã thì sửa dòng nào về mã đó cũng 409: đổi
+  label 1 dòng sang mã khác hoặc xoá 1 dòng.
+  POST /admin/foods/import cũng lưu mã chuẩn và tìm món có sẵn theo mã chuẩn: file ghi "Tau-Hu" khi đã có "tau_hu" thì
+  cập nhật món đó, không thêm món thứ 2; 2 món trong file cùng mã -> 400 "label already exists"; mã rỗng -> 400 "label
+  must contain latin letters or digits" (kèm index + label như trong file).
 - Người dùng gợi ý món (làm 22/11, đã có endpoint + test Server/routes/food_suggestion_test.go):
     POST /api/v1/food-suggestions        {"name", "description"?, "image_urls"?}  (cần đăng nhập)
          201 = phiếu mới, 200 = người này đã gợi ý món này rồi (không đếm thêm), 409 "food already exists",

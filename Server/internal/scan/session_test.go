@@ -235,9 +235,13 @@ func TestPhoneSessionConfirms(t *testing.T) {
 func TestPhoneFrameWindowUsesOneModel(t *testing.T) {
 	env, _ := newSessionEnv(t)
 	me := uuid.New()
-	id := env.open(me)
+	id := env.open(me) // AI chưa gửi ngưỡng lần nào: AI_MIN_CONFIDENCE 0,6
+	if _, got := env.frame(id, me, phoLow); got["threshold"] != 0.6 {
+		t.Fatalf("AI cũ không gửi ngưỡng: %v", got)
+	}
 	env.modelVersion.Store(1)
-	if code, got := env.frame(id, me, `[{"label":"pho","confidence":0.65}]`); code != 200 || got["streak"] != 0.0 {
+	// 0,65 đạt 0,6 nhưng dưới ngưỡng 0,7 của model: khung trả đúng ngưỡng AI vừa gửi (live test: v2 dùng 0,4, app ghi 0,6)
+	if code, got := env.frame(id, me, `[{"label":"pho","confidence":0.65}]`); code != 200 || got["streak"] != 0.0 || got["threshold"] != 0.7 {
 		t.Fatalf("khung dưới ngưỡng: %v", got)
 	}
 	if _, got := env.frame(id, me, phoHigh); got["streak"] != 1.0 {
@@ -255,6 +259,10 @@ func TestPhoneFrameWindowUsesOneModel(t *testing.T) {
 				t.Fatalf("scan v2: %v", got)
 			}
 		}
+	}
+	// phiên mới báo ngưỡng AI gửi gần nhất, không phải AI_MIN_CONFIDENCE
+	if code, got := env.do("POST", "/scan-sessions", me, 0, nil, ""); code != 201 || got["threshold"] != 0.7 {
+		t.Fatalf("mở phiên sau khi AI gửi ngưỡng: %d %v", code, got)
 	}
 }
 
@@ -324,7 +332,7 @@ func TestPhoneSessionTimesOut(t *testing.T) {
 	}
 	env.clock = start.Add(9 * time.Second)
 	calls := env.aiCalls.Load()
-	if code, got := env.frame(id, me, phoHigh); code != 200 || got["status"] != "not_recognized" || got["scan"] != nil || env.aiCalls.Load() != calls {
+	if code, got := env.frame(id, me, phoHigh); code != 200 || got["status"] != "not_recognized" || got["scan"] != nil || got["threshold"] != 0.6 || env.aiCalls.Load() != calls {
 		t.Fatalf("het gio: %d %v", code, got)
 	}
 	if code, _ := env.frame(id, me, phoHigh); code != 409 {

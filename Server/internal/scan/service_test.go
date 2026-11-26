@@ -197,6 +197,30 @@ func TestCreateKeepsGivenPredictionsAndSkipsAI(t *testing.T) {
 	}
 }
 
+// AI trả mã chuẩn (labels_map.to_dish_code). Món đổi theo mã chuẩn của label: dòng cũ lưu nguyên văn ("Tau_Hu", trước khi
+// Go chuẩn hoá label) vẫn khớp "tau_hu"; 2 dòng cũ cùng mã thì lấy món food_id nhỏ nhất, trừ khi có dòng lưu đúng mã
+// (món so label cũ khớp: "banh_can" thắng "Banh-Can" dù tạo sau). Lượt train gửi AI cùng món đó (food.FoodsByCode).
+// Label gửi tới không theo mã chuẩn (POST /devices/recognitions nhận label tuỳ ý) cũng so theo mã chuẩn: "Phở" -> "pho".
+func TestCreateMatchesLegacyLabel(t *testing.T) {
+	db := newTestDB(t)
+	legacy, twin := food.Food{Name: "Tàu hũ", Label: "Tau_Hu"}, food.Food{Name: "Tàu hũ nước đường", Label: "tau-hu"}
+	oldCan, exact := food.Food{Name: "Bánh căn cũ", Label: "Banh-Can"}, food.Food{Name: "Bánh căn", Label: "banh_can"}
+	for _, f := range []*food.Food{&legacy, &twin, &oldCan, &exact} {
+		if err := db.Create(f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := newTestService(t, db, `[{"label":"tau_hu","confidence":0.9},{"label":"banh_can","confidence":0.06},{"label":"Phở","confidence":0.04}]`, 0.6)
+	res, err := svc.Create(context.Background(), CreateInput{UserID: uuid.New(), Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Recognized || len(res.Results) != 3 || res.Results[0].FoodID != legacy.FoodID || res.Results[0].FoodName != "Tàu hũ" ||
+		res.Food == nil || res.Food.FoodID != legacy.FoodID || res.Results[1].FoodID != exact.FoodID || res.Results[2].FoodName != "Phở" {
+		t.Fatalf("dong cu khong khop ma AI: %+v", res)
+	}
+}
+
 func TestParsePredictions(t *testing.T) {
 	got, err := ParsePredictions(` [{"label":" pho ","confidence":1},{"label":"bun_bo_hue","confidence":0}] `)
 	if err != nil || len(got) != 2 || got[0].Label != "pho" || got[0].Confidence != 1 {

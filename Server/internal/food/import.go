@@ -9,21 +9,26 @@ import (
 	"gorm.io/gorm"
 )
 
-// Import: POST /admin/foods/import, upsert theo label, chạy lại nhiều lần không nhân bản.
-//   - Kiểm cả file trước; sai 1 món -> trả món đó (bad), không ghi gì.
-//   - Món có sẵn, dữ liệu y hệt -> skipped. Khác -> updated: miền, chay, dị ứng lấy đúng theo file (null = chưa rõ),
-//     tiếng có trong file thì ghi đè, tiếng không có trong file giữ nguyên.
-//   - Label mới -> created: món size M, chưa có ảnh; ghi thêm vào errors[] để admin thêm ảnh.
+// Import: POST /admin/foods/import, upsert theo mã chuẩn của label (CanonicalLabel, như POST /admin/foods), chạy lại
+// nhiều lần không nhân bản.
+//   - Kiểm cả file trước; sai 1 món -> trả món đó (bad, label như trong file), không ghi gì. 2 món cùng mã chuẩn là trùng.
+//   - Món có sẵn (tìm theo mã chuẩn, dòng cũ "Mi-Quang" cũng khớp "mi_quang"), dữ liệu y hệt -> skipped. Khác -> updated:
+//     miền, chay, dị ứng lấy đúng theo file (null = chưa rõ), tiếng có trong file thì ghi đè, tiếng không có giữ nguyên.
+//   - Mã mới -> created với label = mã chuẩn: món size M, chưa có ảnh; ghi thêm vào errors[] để admin thêm ảnh.
 //
 // Cả lần nhập chạy trong 1 giao dịch.
 func (svc *Service) Import(items []ImportItem) (res *ImportResponse, bad *ImportError, err error) {
 	seen := make(map[string]bool, len(items))
 	for i := range items {
 		it := &items[i]
-		it.Label = strings.TrimSpace(it.Label)
-		fail := func(msg string) *ImportError { return &ImportError{Index: i, Label: it.Label, Error: msg} }
+		raw := strings.TrimSpace(it.Label)
+		it.Label = raw
+		fail := func(msg string) *ImportError { return &ImportError{Index: i, Label: raw, Error: msg} }
 		if err := binding.Validator.ValidateStruct(it); err != nil {
 			return nil, fail(httpx.BindMessage(err)), nil
+		}
+		if it.Label = CanonicalLabel(raw); it.Label == "" {
+			return nil, fail(ErrInvalidLabel.Error()), nil
 		}
 		if seen[it.Label] {
 			return nil, fail("label already exists"), nil
@@ -39,17 +44,23 @@ func (svc *Service) Import(items []ImportItem) (res *ImportResponse, bad *Import
 		}
 	}
 
-	labels := make([]string, len(items))
-	for i := range items {
-		labels[i] = items[i].Label
-	}
-	var existing []Food
-	if err := svc.repo.db.Preload("Translations").Preload("Allergens").Where("label IN ?", labels).Find(&existing).Error; err != nil {
+	byCode, err := svc.repo.FoodsByCode()
+	if err != nil {
 		return nil, nil, err
 	}
-	byLabel := make(map[string]*Food, len(existing))
+	ids := make([]uint, 0, len(items))
+	for i := range items {
+		if f, ok := byCode[items[i].Label]; ok {
+			ids = append(ids, f.FoodID)
+		}
+	}
+	var existing []Food
+	if err := svc.repo.db.Preload("Translations").Preload("Allergens").Where("food_id IN ?", ids).Find(&existing).Error; err != nil {
+		return nil, nil, err
+	}
+	byLabel := make(map[string]*Food, len(existing)) // mã chuẩn -> món có sẵn
 	for i := range existing {
-		byLabel[existing[i].Label] = &existing[i]
+		byLabel[CanonicalLabel(existing[i].Label)] = &existing[i]
 	}
 	for i := range items {
 		if _, ok := items[i].Translations[LangVI]; !ok && byLabel[items[i].Label] == nil {
