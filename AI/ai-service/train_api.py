@@ -1,7 +1,7 @@
 """Route train thêm món của AI service (Go gọi sau khi kiểm quyền admin, chuyển nguyên JSON cho web).
 
 Hợp đồng: docs/huong-dan-noi-endpoint-retrain.txt mục 1–3 ("name" của món do Go điền từ bảng foods).
-  GET    /models                         {"current", "versions": [...]} mới nhất trước
+  GET    /models                         {"current", "versions": [...] mới nhất trước, "base_labels": [30 mã món gốc]}
   POST   /models/<v>/activate            {"current": v} | 404 {"error": "model version not found"}
   GET    /samples/<food_id>              {"food_id", "count", "groups", "min_images", "min_groups", "ready", "reason", "samples"}
                                          ready / reason (tiếng Việt, null khi đủ): cùng cách kiểm với lượt train
@@ -59,7 +59,13 @@ class TrainAPI:
             versions.append({"version": v, "created_at": man.get("created_at"), "source": man.get("source"),
                              "job_id": man.get("job_id"), "base_top1": met.get("base_top1", met.get("val_top1")),
                              "threshold": met.get("threshold"), "foods": foods})
-        return {"current": self.clf.version, "versions": versions}
+        # 30 món gốc = nhãn không có food_id của bản nhà máy (v1): web dùng để chỉ cho thêm ảnh món mới
+        try:
+            base = sorted(x["label"] for x in store.info(1 if store.exists(1) else self.clf.version)["labels"]
+                          if x.get("food_id") is None)
+        except Exception:  # thiếu v1 / version hỏng: web quay về hiện mọi món
+            base = []
+        return {"current": self.clf.version, "versions": versions, "base_labels": base}
 
     # ---------- định tuyến ----------
     def handle(self, method, raw_path, headers, read_body):

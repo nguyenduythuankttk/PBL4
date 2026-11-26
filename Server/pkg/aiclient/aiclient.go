@@ -215,6 +215,8 @@ type TrainingModel struct {
 type TrainingModels struct {
 	Current  uint            `json:"current"`
 	Versions []TrainingModel `json:"versions"`
+	// mã 30 món gốc của model nhà máy (AI không train thêm các món này); AI cũ không trả thì rỗng
+	BaseLabels []string `json:"base_labels,omitempty"`
 }
 
 type TrainingSkippedFood struct {

@@ -175,6 +175,10 @@ if __name__ == "__main__":
         assert clf.version == 1 and clf.threshold == 0.6 and "tau_hu" not in clf.labels
         assert clf.predict(x_moi, 1)[0][0] in ("banh_beo", "bun_bo_hue", "pho")
         activate(2, "bật lại")
+        # GET /models trả mã 30 món gốc (ở đây 3 món gốc giả) để web chỉ cho thêm ảnh món mới; món mới không nằm trong đó
+        from train_api import TrainAPI
+        m = TrainAPI(clf, samples, None, activate).models()
+        assert m["base_labels"] == ["banh_beo", "bun_bo_hue", "pho"] and m["current"] == 2, m
         assert clf.version == 2
 
         def lop(v):
@@ -184,7 +188,9 @@ if __name__ == "__main__":
         # 6) admin đổi mã món đã train (tau_hu -> "Dau hu"): đổi tên lớp TẠI CHỖ, 1 food_id chỉ 1 lớp, cổng không báo
         #    "2 món quá giống nhau"; món đổi tên là món cũ (G2), không phải món mới (G3)
         out = chay(6, [{"food_id": 31, "label": "Dau hu", "name": "Đậu hũ"}])
-        assert out["version"] == 3 and out["skipped"] == [] and out["metrics"]["foods"] == [], out
+        assert out["version"] == 3 and out["skipped"] == [], out
+        # món học lại (không phải món mới) vẫn có điểm trên ảnh kiểm tra (trước đây bảng version hiện "–")
+        assert [(f["label"], f["food_id"]) for f in out["metrics"]["foods"]] == [("dau_hu", 31)] and out["metrics"]["foods"][0]["top1"] is not None, out
         assert lop(3) == goc3 + [("dau_hu", 31)] and clf.labels[-1] == "dau_hu", lop(3)
         assert clf.predict(x_moi, 1)[0][0] == "dau_hu"
         assert "dau_hu" in [r["label"] for r in models.info(3)["metrics"]["old_foods"]]
@@ -201,7 +207,7 @@ if __name__ == "__main__":
         out = chay(7, foods2)
         assert out["version"] == 4 and out["skipped"] == [], out
         assert lop(4) == goc3 + [("dau_hu", 31), ("banh_flan", 32)], lop(4)
-        assert [f["label"] for f in out["metrics"]["foods"]] == ["banh_flan"], out
+        assert [f["label"] for f in out["metrics"]["foods"]] == ["banh_flan", "dau_hu"], out  # món mới trước, món học lại sau
         assert set(models.info(4)["manifest"]["samples"]) == {"31", "32"}  # ảnh món 31 được dùng để train thật
 
         # 8) không món Go gửi nào đủ ảnh (món đã train cũng không) -> lỗi, nêu từng món, KHÔNG ra version mới
@@ -225,6 +231,22 @@ if __name__ == "__main__":
         assert out["skipped"] == [{"food_id": 32, "label": "banh_flan", "images": 0, "groups": 0,
                                    "reason": "không còn ảnh huấn luyện, bỏ khỏi version mới"}], out["skipped"]
         assert clf.labels == ["banh_beo", "bun_bo_hue", "pho", "dau_hu"] and clf.predict(x_moi, 1)[0][0] == "dau_hu"
+
+        # 9b) không có gì mới (cùng ảnh, cùng mã món) + món mới yêu cầu bị bỏ qua vì 1 nhóm (Gà nướng 27/11):
+        #     KHÔNG ra version thừa, câu báo nêu món bị bỏ qua và lý do
+        samples.add(33, [anh(rng, 7 * i) for i in range(25)], group="anh-1-lan-chon", source="folder", label="ga_nuong")
+        foods3 = foods2 + [{"food_id": 33, "label": "ga_nuong", "name": "Gà nướng"}]
+        try:
+            chay(10, foods3)
+            raise AssertionError("phải lỗi")
+        except JobFailed as e:
+            assert str(e).startswith("Không có món mới hay ảnh mới nào để train nên không tạo version (vẫn dùng v5). Bỏ qua: ")                 and "Gà nướng: có 1 nhóm ảnh" in str(e), e
+            assert 33 in [x["food_id"] for x in e.skipped], e.skipped
+        assert models.version_numbers() == [1, 2, 3, 4, 5] and clf.version == 5
+        # thêm ảnh cho món đã train -> có thay đổi -> ra version mới
+        samples.add(31, [anh(rng, 3) for _ in range(6)], group="them-2", source="video")
+        out = chay(11, foods2)
+        assert out["version"] == 6, out
 
         # 10) đọc / ghi cùng 1 file JSON từ nhiều luồng (Windows: os.replace đè lúc luồng khác đang mở đọc)
         p = Path(tmp) / "data" / "tranh_chap.json"

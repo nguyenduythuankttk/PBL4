@@ -135,7 +135,7 @@ func TestTrainingModelsAndSamples(t *testing.T) {
 		samplePath := fmt.Sprintf("/samples/%d", foodID.Load())
 		switch r.Method + " " + r.URL.Path {
 		case "GET /models":
-			fmt.Fprintf(w, `{"current":1,"versions":[{"version":1,"source":"system","threshold":0.7,"foods":[{"food_id":%d,"label":"tau_hu","top1":0.9,"test_images":25}]}]}`, foodID.Load())
+			fmt.Fprintf(w, `{"current":1,"versions":[{"version":1,"source":"system","threshold":0.7,"foods":[{"food_id":%d,"label":"tau_hu","top1":0.9,"test_images":25}]}],"base_labels":["banh_beo","pho"]}`, foodID.Load())
 		case "POST /models/1/activate":
 			fmt.Fprint(w, `{"current":1}`)
 		case "POST /models/99/activate":
@@ -183,6 +183,10 @@ func TestTrainingModelsAndSamples(t *testing.T) {
 	if models.Current != 1 || len(models.Versions) != 1 || len(models.Versions[0].Foods) != 1 ||
 		models.Versions[0].Foods[0].Name != f.dish.Name || models.Versions[0].Threshold == nil || *models.Versions[0].Threshold != 0.7 {
 		t.Fatalf("models: %+v", models)
+	}
+	// mã 30 món gốc AI trả đi nguyên tới web (trang Huấn luyện AI chỉ cho thêm ảnh món ngoài danh sách này)
+	if len(models.BaseLabels) != 2 || models.BaseLabels[1] != "pho" {
+		t.Fatalf("base_labels: %+v", models.BaseLabels)
 	}
 	if result := trainingJSON[map[string]int](t, f.call("admin", "POST", "/models/1/activate", nil, ""), 200); result["current"] != 1 {
 		t.Fatalf("activate: %v", result)

@@ -121,6 +121,15 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
             ds[fid] = samples.dataset(fid, use_aug=use_aug)
             lop.append((go[fid], fid, None))
     skipped = [s for s in skipped if s["food_id"] not in ds and s["food_id"] not in seen] + bo
+    # Chỉ ra version mới khi có gì đổi so với version đang chạy: món mới được train, món đã có thêm / bớt ảnh, lớp đổi tên
+    # hoặc bị bỏ. Không thì lượt này chỉ học lại y nguyên (v3 ≈ v2, 27/11: Gà nướng bị bỏ qua mà vẫn "Xong") -> báo rõ, giữ model.
+    da_dung = manifest0.get("samples") or {}
+    doi = [fid for _, fid, i in lop if fid is not None and (
+        i is None or {r["sha1"] for r in samples.index(fid)} != {x for xs in (da_dung.get(str(fid)) or {}).values() for x in xs})]
+    if not (doi or bo or any(i is not None and lb != lop0[i]["label"] for lb, _, i in lop)):
+        ly_do = "; ".join(f"{names.get(s['label']) or s['label'] or s['food_id']}: {s['reason']}" for s in skipped)
+        raise JobFailed(f"Không có món mới hay ảnh mới nào để train nên không tạo version (vẫn dùng v{v_cur})"
+                        + (f". Bỏ qua: {ly_do}." if ly_do else "."), skipped)
     labels = [lb for lb, _, _ in lop]
     food_of = {lb: fid for lb, fid, _ in lop if fid is not None}
     giu = [i for _, _, i in lop if i is not None]  # hàng W0 của lớp giữ lại, đứng trước món mới (train_head.khoi_tao)
@@ -154,6 +163,10 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     g = danh_gia(p_old, nhan_cu, p_new, labels, yv_code, base["codes"], cfg, names=names)
     foods_metrics = [{"food_id": food_of.get(f["label"]), "label": f["label"], "top1": f["top1"], "test_images": f["n"]}
                      for f in g["foods"]]
+    # món đã thêm ở version trước, lượt này học lại: điểm trên ảnh kiểm tra lấy từ bảng món cũ (trước đây hiện "–")
+    moi_lb = {f["label"] for f in g["foods"]}
+    foods_metrics += [{"food_id": food_of[r["label"]], "label": r["label"], "top1": r["top1_moi"], "test_images": r["n"]}
+                      for r in g["cu"] if r["label"] in food_of and r["label"] not in moi_lb]
     metrics = {"base_top1": g["base_top1_moi"], "base_top1_before": g["base_top1_cu"], "foods": foods_metrics,
                "threshold": g["threshold"], "threshold_table": g["threshold_table"], "gate": g["checks"],
                "old_foods": g["cu"][:10], "train": info}

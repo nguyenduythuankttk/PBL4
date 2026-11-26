@@ -71,10 +71,13 @@ if __name__ == "__main__":
     assert not check(r, "G1") and check(r, "G3"), r["checks"]
     assert any("30 món gốc" in m for m in r["messages"])
 
-    # ---------- G2 trượt: chỉ món b tụt 10 điểm (G1 vẫn đạt do trung bình) ----------
+    # ---------- G2 (giới hạn 10 điểm từ 27/11): b tụt đúng 10 điểm -> đạt; tụt 12,5 điểm -> trượt (G1 vẫn đạt do trung bình) ----------
     cfg = type("C", (), {k: getattr(config, k) for k in dir(config) if k.isupper()})
     cfg.G1_GIAM_TOI_DA = 5.0
+    assert config.G2_GIAM_TOI_DA == 10.0
     r = danh_gia(*make_case(full, {"a": 36, "b": 31, "c": 36}, 24), cfg, names={"b": "Bánh khọt"})
+    assert check(r, "G2"), r["checks"]
+    r = danh_gia(*make_case(full, {"a": 36, "b": 30, "c": 36}, 24), cfg, names={"b": "Bánh khọt"})
     assert check(r, "G1") and not check(r, "G2"), r["checks"]
     assert any("Bánh khọt tụt" in m for m in r["messages"]), r["messages"]
 
