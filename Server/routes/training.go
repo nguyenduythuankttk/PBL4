@@ -1,0 +1,21 @@
+package routes
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/nguyenduythuankttk/PBL4/server/config"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/training"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+	"gorm.io/gorm"
+)
+
+func registerTraining(admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
+	h := training.NewHandler(training.NewService(training.NewRepository(db), aiclient.New(cfg.AIURL)))
+	admin.GET("/models", h.Models)
+	admin.POST("/models/:version/activate", h.ActivateModel)
+	admin.POST("/training-jobs", h.StartJob)
+	admin.GET("/training-jobs", h.Jobs)
+	admin.GET("/foods/:id/training-samples", h.Samples)
+	admin.POST("/foods/:id/training-samples", h.AddSamples)
+	admin.GET("/foods/:id/training-samples/:sha1.jpg", h.SampleImage)
+	admin.DELETE("/foods/:id/training-samples/:sha1", h.DeleteSample)
+}

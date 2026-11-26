@@ -37,6 +37,7 @@ func Register(r *gin.Engine, db *gorm.DB, mdb *mongo.Database, cfg *config.Confi
 	registerUpload(api, db, cfg, images)
 	registerDevice(api, admin, db, cfg)
 	registerScan(api, admin, db, cfg, images)
+	registerTraining(admin, db, cfg)
 	registerStats(admin, db, cfg, images)
 	registerCheckin(api, db, cfg)
 	registerTranslate(api, db, mdb, cfg)

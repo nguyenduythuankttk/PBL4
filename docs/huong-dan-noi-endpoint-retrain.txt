@@ -1,15 +1,15 @@
 HƯỚNG DẪN NỐI ENDPOINT CHO TRANG "HUẤN LUYỆN AI" (22/11/2026)
 ==============================================================
 
-Trang web admin /training/ (Web/html/training/index.html, Web/js/training/index.js) đã có ĐỦ GIAO DIỆN nhưng
-backend CHƯA có API nào cho nó. File này liệt kê từng API mà trang gọi, đúng dạng JSON trang đang đọc, để người làm
-backend (Go + AI service) nối vào mà không phải sửa web.
+Trang web admin /training/ (Web/html/training/index.html, Web/js/training/index.js) đã có giao diện.
+Go đã có API cho model, lượt train và kho ảnh (mục 1–3). Hai phần thu ảnh trên kiosk và duyệt ảnh scan (mục 4–5)
+đang chờ nối. File này liệt kê các API và dạng JSON trang đọc.
 
 Kế hoạch kỹ thuật đầy đủ (tách model, train lớp cuối, cổng kiểm định, lưu ảnh trong volume AI):
 docs/ke-hoach-them-mon-train-lai-ai.md (file .md bị .gitignore, chỉ có trên máy đã viết; xin bản đó nếu thiếu).
 File này chỉ là HỢP ĐỒNG giữa web và Go.
 
-Xem thử giao diện khi chưa có backend: mở http://localhost:8000/training/?demo=1
+Xem thử giao diện bằng dữ liệu mẫu: mở http://localhost:8000/training/?demo=1
   -> Web/js/training/demo.js giả backend trong trình duyệt, trả đúng các JSON ở dưới. Nối xong thì bỏ ?demo=1.
 Khi backend chưa có route, Gin trả "404 page not found" và trang hiện khung vàng "Chưa nối backend: <API>".
 
@@ -48,6 +48,7 @@ GET /api/v1/admin/models
   }
   Web dùng: thẻ "Model đang dùng" (version, nguồn, top-1, số món mới) và bảng "Version model".
   "name" do Go điền từ bảng foods (AI chỉ biết food_id/label).
+  AI hiện trả thêm threshold theo version. base_top1, top1 và test_images có thể null khi thiếu số liệu.
 
 POST /api/v1/admin/models/:version/activate
   Go: AI POST /models/<v>/activate (đổi models/current, nạp lại lớp cuối trong RAM).
@@ -67,7 +68,7 @@ POST /api/v1/admin/training-jobs              (body rỗng)
   rồi tải lại GET /admin/models.
 
 GET /api/v1/admin/training-jobs
-  Go: 20 job mới nhất. Job còn "Running" thì hỏi AI GET /train/<job_id> để cập nhật; AI trả 404 (AI khởi động lại giữa
+  Go: 20 job mới nhất. Job còn "Pending" hoặc "Running" thì hỏi AI GET /train/<job_id> để cập nhật; AI trả 404 (AI khởi động lại giữa
       lượt) thì đánh "Failed" với error "AI khởi động lại giữa lượt, bấm Train lại".
   200: mảng, mới nhất trước:
   [
@@ -87,8 +88,9 @@ GET /api/v1/admin/training-jobs
       }
     }
   ]
-  Bảng training_jobs hiện chỉ có JobID, StartedBy, Status, Error, CreatedAt, FinishedAt: cần thêm Version *int,
-  Skipped + Metrics (JSON, có thể dùng serializer:json như cột search_key của foods).
+  Bảng training_jobs lưu cả StartedBy (id admin), Version cho phép NULL, Skipped và Metrics (JSON).
+  AI trả thêm reason trong skipped và label / test_images trong metrics.foods. food_id trong metrics có thể null.
+  AI cần base/base_features.npz trong AI_DATA_DIR trước khi kiểm tra số ảnh của từng món.
 
 
 3. Ảnh huấn luyện của 1 món
@@ -100,18 +102,20 @@ GET /api/v1/admin/foods/:id/training-samples
     "food_id": 31,
     "count": 142,                // số ảnh
     "groups": 5,                 // số nhóm (1 ảnh lẻ = 1 nhóm, 1 video = 1 nhóm, 1 lượt thu kiosk = 1 nhóm, 1 scan = 1 nhóm)
-    "min_images": 30,            // ngưỡng để món được vào lượt train (để trong config.py của AI)
-    "min_groups": 3,
+    "min_images": 100,           // ngưỡng trong config.py của AI, Go chuyển nguyên
+    "min_groups": 5,
     "samples": [{"sha1": "3f2a...", "group": "video-1700000000-0", "created_at": "..."}]   // mới nhất trước
   }
-  Web: dòng "142 ảnh · 5 nhóm" + nhãn "Đủ để train" / "Cần ≥ 30 ảnh và ≥ 3 nhóm", lưới ảnh nhỏ (40 ảnh mỗi lần "Hiện thêm").
+  Web: dòng "142 ảnh · 5 nhóm" + nhãn "Đủ để train" / "Cần ≥ 100 ảnh và ≥ 5 nhóm", lưới ảnh nhỏ (40 ảnh mỗi lần "Hiện thêm").
 
 POST /api/v1/admin/foods/:id/training-samples[?group=<id>]
   multipart/form-data, field "image" lặp lại 1..20 lần, mỗi file JPEG đã thu nhỏ (cạnh ngắn 320px, chất lượng 0.9).
   Không có ?group: mỗi ảnh là 1 nhóm riêng (ảnh lẻ, chọn thư mục). Có ?group: cả đợt chung 1 nhóm (khung tách từ 1 video;
   web gửi cùng group cho mọi đợt của video đó).
-  Go: http.MaxBytesReader 8 MB, chuyển nguyên multipart sang AI POST /samples/<food_id>?group=...
-  200: {"added": 18, "duplicate": 1, "near_duplicate": 1, "count": 160, "groups": 6}
+  Go: http.MaxBytesReader 8 MiB, chuyển nguyên multipart sang AI POST /samples/<food_id>?group=...&label=<label>.
+  Go luôn lấy label từ bảng foods.
+  200: {"added": 18, "duplicate": 1, "near_duplicate": 1, "invalid": 0, "count": 160, "groups": 6}
+  AI trả thêm invalid cho số ảnh không hợp lệ.
   Web: gửi từng đợt 20 ảnh, cộng dồn added / duplicate / near_duplicate để báo "thêm 18, bỏ 2 trùng".
 
 GET /api/v1/admin/foods/:id/training-samples/:sha1.jpg

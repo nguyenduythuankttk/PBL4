@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -137,4 +139,171 @@ func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameR
 		return nil, err
 	}
 	return &out, nil
+}
+
+type TrainingFood struct {
+	FoodID uint   `json:"food_id"`
+	Label  string `json:"label"`
+}
+
+type TrainingFoodScore struct {
+	FoodID     *uint    `json:"food_id"`
+	Label      string   `json:"label,omitempty"`
+	Name       string   `json:"name"`
+	Top1       *float64 `json:"top1"`
+	TestImages *int     `json:"test_images"`
+}
+
+type TrainingModel struct {
+	Version   uint                `json:"version"`
+	CreatedAt *time.Time          `json:"created_at"`
+	Source    *string             `json:"source"`
+	JobID     *uint               `json:"job_id"`
+	BaseTop1  *float64            `json:"base_top1"`
+	Threshold *float64            `json:"threshold"`
+	Foods     []TrainingFoodScore `json:"foods"`
+}
+
+type TrainingModels struct {
+	Current  uint            `json:"current"`
+	Versions []TrainingModel `json:"versions"`
+}
+
+type TrainingSkippedFood struct {
+	TrainingFood
+	Name   string `json:"name"`
+	Images int    `json:"images"`
+	Groups int    `json:"groups"`
+	Reason string `json:"reason,omitempty"`
+}
+
+type TrainingMetrics struct {
+	BaseTop1 *float64            `json:"base_top1"`
+	Foods    []TrainingFoodScore `json:"foods"`
+}
+
+type TrainingStatus struct {
+	JobID      uint                  `json:"job_id"`
+	Status     string                `json:"status"`
+	FinishedAt *time.Time            `json:"finished_at"`
+	Version    *int                  `json:"version"`
+	Error      *string               `json:"error"`
+	Skipped    []TrainingSkippedFood `json:"skipped"`
+	Metrics    *TrainingMetrics      `json:"metrics"`
+}
+
+type TrainingHTTPError struct {
+	Status  int
+	Message string
+}
+
+func (e *TrainingHTTPError) Error() string { return e.Message }
+
+const (
+	trainingTimeout     = 15 * time.Second
+	sampleUploadTimeout = 60 * time.Second
+)
+
+var ErrTrainingUnavailable = errors.New("ai service unavailable")
+
+func (c *Client) Models(ctx context.Context) (TrainingModels, error) {
+	var out TrainingModels
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, "/models", "", nil, &out)
+	return out, err
+}
+
+func (c *Client) ActivateModel(ctx context.Context, version uint) (json.RawMessage, error) {
+	var out json.RawMessage
+	path := fmt.Sprintf("/models/%d/activate", version)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodPost, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) Samples(ctx context.Context, foodID uint) (json.RawMessage, error) {
+	var out json.RawMessage
+	path := fmt.Sprintf("/samples/%d", foodID)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) AddSamples(ctx context.Context, foodID uint, label, group, contentType string, body []byte) (json.RawMessage, error) {
+	var out json.RawMessage
+	query := url.Values{"label": {label}}
+	if group != "" {
+		query.Set("group", group)
+	}
+	path := fmt.Sprintf("/samples/%d?%s", foodID, query.Encode())
+	err := c.trainingRequest(ctx, sampleUploadTimeout, http.MethodPost, path, contentType, body, &out)
+	return out, err
+}
+
+func (c *Client) SampleImage(ctx context.Context, foodID uint, sha1 string) ([]byte, error) {
+	var out []byte
+	path := fmt.Sprintf("/samples/%d/%s.jpg", foodID, url.PathEscape(sha1))
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) DeleteSample(ctx context.Context, foodID uint, sha1 string) error {
+	path := fmt.Sprintf("/samples/%d/%s", foodID, url.PathEscape(sha1))
+	return c.trainingRequest(ctx, trainingTimeout, http.MethodDelete, path, "", nil, nil)
+}
+
+func (c *Client) Train(ctx context.Context, jobID uint, foods []TrainingFood) (TrainingStatus, error) {
+	var out TrainingStatus
+	body, err := json.Marshal(struct {
+		JobID uint           `json:"job_id"`
+		Foods []TrainingFood `json:"foods"`
+	}{jobID, foods})
+	if err != nil {
+		return out, err
+	}
+	err = c.trainingRequest(ctx, trainingTimeout, http.MethodPost, "/train", "application/json", body, &out)
+	return out, err
+}
+
+func (c *Client) TrainStatus(ctx context.Context, jobID uint) (TrainingStatus, error) {
+	var out TrainingStatus
+	path := fmt.Sprintf("/train/%d", jobID)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) trainingRequest(ctx context.Context, timeout time.Duration, method, path, contentType string, body []byte, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	// AI đọc body theo Content-Length. bytes.Reader giúp net/http đặt đúng kích thước.
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var failure struct {
+			Error string `json:"error"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&failure); err != nil || failure.Error == "" {
+			return ErrTrainingUnavailable
+		}
+		return &TrainingHTTPError{Status: resp.StatusCode, Message: failure.Error}
+	}
+	switch dest := out.(type) {
+	case nil: // 204
+		return nil
+	case *[]byte: // ảnh JPEG
+		*dest, err = io.ReadAll(resp.Body)
+	default:
+		err = json.NewDecoder(resp.Body).Decode(out)
+	}
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	return nil
 }

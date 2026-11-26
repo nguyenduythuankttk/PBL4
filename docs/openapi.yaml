@@ -34,7 +34,380 @@ tags:
   - name: "Check-in"
   - name: "Quản trị: thống kê"
   - name: "Dịch máy"
+  - name: "Quản trị: huấn luyện AI"
 paths:
+  /api/v1/admin/models:
+    get:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Xem model đang dùng và các version"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Version hiện tại và danh sách version mới nhất trước."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingModels"}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  /api/v1/admin/models/{version}/activate:
+    post:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Kích hoạt một version model"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: "Đã kích hoạt."
+          content:
+            application/json:
+              schema: {type: object, required: [current], properties: {current: {type: integer}}}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "Tham số không hợp lệ: `invalid version`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "`model version not found`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "`training already running`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  /api/v1/admin/training-jobs:
+    get:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Xem 20 lượt train mới nhất"
+      description: "Đồng bộ lượt Pending hoặc Running với AI. Nếu AI không còn lượt đó, lưu Failed cùng lý do."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Lịch sử train mới nhất trước."
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/TrainingJob"}}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+    post:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Bắt đầu train lại model"
+      description: "Gửi yêu cầu với body rỗng. Go bổ sung danh sách món có label."
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: "Lượt train đã được tạo."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingJob"}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "AI từ chối dữ liệu train."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "409":
+          description: "`training already running`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  /api/v1/admin/foods/{id}/training-samples:
+    get:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Xem kho ảnh huấn luyện của một món"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: "Số ảnh, số nhóm, ngưỡng và danh sách ảnh."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingSamples"}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "Tham số không hợp lệ: `invalid id`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "`food not found`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+    post:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Thêm tối đa 20 ảnh huấn luyện vào một món"
+      description: "Tổng dung lượng multipart tối đa 8 MiB. Go lấy label từ món trong danh mục."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: group
+          in: query
+          required: false
+          description: "Mã nhóm ảnh. Nếu không gửi, mỗi ảnh là một nhóm."
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: {type: string, format: binary}
+      responses:
+        "200":
+          description: "Kết quả thêm ảnh."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingSampleUpload"}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "`invalid id`, `malformed request`, `image required` hoặc `too many images (max 20)`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "`food not found`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "413":
+          description: "`request too large (max 8MB)`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  /api/v1/admin/foods/{id}/training-samples/{sha1}.jpg:
+    get:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Lấy ảnh huấn luyện JPEG"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: sha1
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{40}$'
+      responses:
+        "200":
+          description: "Ảnh JPEG."
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "Tham số không hợp lệ: `invalid id`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "`food not found` hoặc `sample not found`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  /api/v1/admin/foods/{id}/training-samples/{sha1}:
+    delete:
+      tags: ["Quản trị: huấn luyện AI"]
+      summary: "Xoá một ảnh huấn luyện"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: sha1
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{40}$'
+      responses:
+        "204":
+          description: "Đã xoá."
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "400":
+          description: "Tham số không hợp lệ: `invalid id`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "`food not found` hoặc `sample not found`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "500":
+          description: "Lỗi cơ sở dữ liệu hoặc lỗi nội bộ."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "503":
+          description: "AI không phản hồi hoặc không có model hai khúc. AI không phản hồi trả `ai service unavailable`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   /api/v1/admin/devices:
     get:
       tags:
@@ -9009,6 +9382,97 @@ components:
       x-error-messages:
         - "internal server error"
   schemas:
+    TrainingModels:
+      type: object
+      required: [current, versions]
+      properties:
+        current: {type: integer}
+        versions:
+          type: array
+          items: {$ref: "#/components/schemas/TrainingModel"}
+    TrainingModel:
+      type: object
+      required: [version, created_at, source, job_id, base_top1, threshold, foods]
+      properties:
+        version: {type: integer}
+        created_at: {type: string, format: date-time, nullable: true}
+        source: {type: string, nullable: true, enum: [kaggle, system, null]}
+        job_id: {type: integer, nullable: true}
+        base_top1: {type: number, nullable: true}
+        threshold: {type: number, nullable: true}
+        foods:
+          type: array
+          items: {$ref: "#/components/schemas/TrainingFoodScore"}
+    TrainingFoodScore:
+      type: object
+      required: [food_id, name, top1, test_images]
+      properties:
+        food_id: {type: integer, nullable: true}
+        label: {type: string}
+        name: {type: string}
+        top1: {type: number, nullable: true}
+        test_images: {type: integer, nullable: true}
+    TrainingJob:
+      type: object
+      required: [job_id, status, created_at, finished_at, version, error, skipped, metrics]
+      properties:
+        job_id: {type: integer}
+        status: {type: string, enum: [Pending, Running, Done, Failed]}
+        created_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time, nullable: true}
+        version: {type: integer, nullable: true}
+        error: {type: string, nullable: true}
+        skipped:
+          type: array
+          items: {$ref: "#/components/schemas/TrainingSkippedFood"}
+        metrics: {$ref: "#/components/schemas/TrainingMetrics"}
+    TrainingSkippedFood:
+      type: object
+      required: [food_id, label, name, images, groups]
+      properties:
+        food_id: {type: integer}
+        label: {type: string}
+        name: {type: string}
+        images: {type: integer}
+        groups: {type: integer}
+        reason: {type: string}
+    TrainingMetrics:
+      type: object
+      nullable: true
+      required: [base_top1, foods]
+      properties:
+        base_top1: {type: number, nullable: true}
+        foods:
+          type: array
+          items: {$ref: "#/components/schemas/TrainingFoodScore"}
+    TrainingSamples:
+      type: object
+      required: [food_id, count, groups, min_images, min_groups, samples]
+      properties:
+        food_id: {type: integer}
+        count: {type: integer}
+        groups: {type: integer}
+        min_images: {type: integer, example: 100}
+        min_groups: {type: integer, example: 5}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [sha1, group, created_at]
+            properties:
+              sha1: {type: string, pattern: '^[0-9a-f]{40}$'}
+              group: {type: string}
+              created_at: {type: string, format: date-time}
+    TrainingSampleUpload:
+      type: object
+      required: [added, duplicate, near_duplicate, invalid, count, groups]
+      properties:
+        added: {type: integer}
+        duplicate: {type: integer}
+        near_duplicate: {type: integer}
+        invalid: {type: integer}
+        count: {type: integer}
+        groups: {type: integer}
     Error:
       type: "object"
       properties:
