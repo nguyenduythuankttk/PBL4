@@ -22,7 +22,7 @@ from urllib.parse import urlparse
 import cv2
 
 import config
-from classifier import Classifier
+from classifier import make_classifier
 from console import use_utf8_output
 from decision import DecisionMaker
 from http_util import bind_or_exit
@@ -57,15 +57,15 @@ class DemoApp:
     def __init__(self, source):
         self.source = source
         self.prep = Preprocessor(config.MODEL_DIR / "preprocess.json")
-        self.clf = Classifier(config.MODEL_DIR)
-        self.decider = DecisionMaker(config.CONF_THRESHOLD, config.CONFIRM_FRAMES, config.RESET_FRAMES)
+        self.clf = make_classifier()
+        self.decider = DecisionMaker(self.clf.threshold, config.CONFIRM_FRAMES, config.RESET_FRAMES)  # ngưỡng của version model
         self.reader = LatestFrameReader(source)
         self.reporter = Reporter()
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
         self.state = {
             "status": "waiting", "current": None, "confirmed": None, "streak": 0, "top3": [],
-            "history": [], "threshold": config.CONF_THRESHOLD, "confirm_frames": config.CONFIRM_FRAMES,
+            "history": [], "threshold": self.clf.threshold, "confirm_frames": config.CONFIRM_FRAMES,
             "source": str(source), "infer_ms": None, "report_to_go": bool(self.reporter.device_key),
         }
         self._jpg_lock = threading.Lock()
@@ -116,7 +116,7 @@ class DemoApp:
             d = self.decider.update(top)
             if d.just_confirmed:
                 # gửi đúng khung vừa chốt kèm kết quả (Go lưu đúng con số này), chạy ở luồng nền
-                self.reporter.report(frame, top, d.streak)
+                self.reporter.report(frame, top, d.streak, threshold=self.decider.threshold, model_version=self.clf.version)
             self._update_state(top, d, infer_ms)
 
     def _update_state(self, top, d, infer_ms):
@@ -135,7 +135,7 @@ class DemoApp:
                 s["confirmed"] = None
             if d.confirmed:
                 s["status"] = "confirmed"
-            elif conf >= config.CONF_THRESHOLD:
+            elif conf >= self.decider.threshold:
                 s["status"] = "confirming"
             else:
                 s["status"] = "none"
