@@ -86,11 +86,15 @@ func (s *Service) List(ctx context.Context, viewer string, targetID uint, q List
 	if err != nil {
 		return nil, err
 	}
+	return result, s.presentList(viewer, result)
+}
+
+func (s *Service) presentList(viewer string, result *ListResponse) error {
 	items := make([]*Response, len(result.Items))
 	for i := range result.Items {
 		items[i] = &result.Items[i]
 	}
-	return result, s.present(viewer, items...)
+	return s.present(viewer, items...)
 }
 
 // present gắn tên + ảnh người viết (đánh giá và trả lời, tra bảng users 1 lần) và đếm react theo người xem
@@ -98,6 +102,22 @@ func (s *Service) present(viewer string, items ...*Response) error {
 	var ids []string
 	for _, r := range items {
 		ids = append(append(ids, r.UserID), post.ReplyUsers(r.Replies)...)
+	}
+	var ownerID string
+	if s.repo.target == StoreTarget {
+		for _, r := range items {
+			if len(r.Replies) == 0 {
+				continue
+			}
+			var st store.Store
+			if err := s.repo.db.Select("owner_id").Where("store_id = ?", r.StoreID).Take(&st).Error; err != nil {
+				return targetError(StoreTarget, err)
+			}
+			if st.OwnerID != nil {
+				ownerID = st.OwnerID.String()
+			}
+			break // Mọi đánh giá trong danh sách thuộc cùng một quán.
+		}
 	}
 	authors, err := post.Authors(s.repo.db, ids)
 	if err != nil {
@@ -108,7 +128,15 @@ func (s *Service) present(viewer string, items ...*Response) error {
 			r.Author = &a
 		}
 		r.ReactionSummary = post.Summarize(r.Reactions, viewer)
-		r.ReplyItems = post.ReplyResponses(r.Replies, authors, viewer)
+		replies := post.ReplyResponses(r.Replies, authors, viewer)
+		r.ReplyItems = make([]ReplyResponse, len(replies))
+		for i, reply := range replies {
+			r.ReplyItems[i].CommentResponse = reply
+			if s.repo.target == StoreTarget {
+				isOwner := ownerID != "" && reply.UserID == ownerID
+				r.ReplyItems[i].IsStoreOwner = &isOwner
+			}
+		}
 	}
 	return nil
 }

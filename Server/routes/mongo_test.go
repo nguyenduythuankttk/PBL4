@@ -18,9 +18,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/nguyenduythuankttk/PBL4/server/config"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/checkin"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/post"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/scan"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
@@ -122,6 +124,45 @@ func TestMongoReviewsAndPosts(t *testing.T) {
 	rid := created["review_id"].(string)
 	call(409, a, "POST", "/stores/1/reviews", map[string]any{"score": 5})
 	rating(3, 2) // gồm cả đánh giá 2 sao đã chép từ MySQL
+	t.Run("seller dashboard and owner replies", func(t *testing.T) {
+		owner := user.User{UserName: "seller", Email: "seller@x.vn", Role: "seller"}
+		must(db.Create(&owner).Error)
+		must(db.Model(&store.Store{}).Where("store_id = 1").Update("owner_id", owner.UserID).Error)
+		seller := token(owner.UserID, "seller")
+		const own = "/users/me/store"
+		for _, p := range []string{"/reviews", "/stats"} {
+			check(call(404, a, "GET", own+p, nil)["error"] == "you have no store", "không có quán", p)
+			call(401, "", "GET", own+p, nil)
+		}
+		check(call(400, seller, "GET", own+"/stats?range=99d", nil)["error"] == "invalid range", "range", nil)
+		check(call(400, seller, "GET", own+"/reviews?filter=no", nil)["error"] == "invalid filter", "filter", nil)
+		call(400, seller, "GET", own+"/reviews?size=31", nil)
+		must(db.AutoMigrate(&checkin.Checkin{}, &scan.Scan{}, &scan.ScanResult{}))
+		stats := call(200, seller, "GET", own+"/stats", nil)
+		rat := stats["rating"].(map[string]any)
+		dist := rat["distribution"].(map[string]any)
+		check(stats["range"] == "7d" && len(dist) == 5 && dist["2"] == 1.0 && dist["4"] == 1.0 && dist["5"] == 0.0 && rat["average"] == 3.0 && rat["count"] == 2.0, "điểm và phân bố", rat)
+		actual := call(200, seller, "GET", own+"/stats?range=30d", nil)
+		check(len(actual["checkins"].(map[string]any)["daily"].([]any)) == 30, "30 ngày", nil)
+		const prefix = "/stores/1/reviews/"
+		replyPath := prefix + rid + "/replies"
+		call(201, b, "POST", replyPath, map[string]any{"content": "Khách trả lời"})
+		before := call(200, seller, "GET", own+"/reviews?filter=unanswered", nil)
+		check(before["total"] == 2.0, "trả lời của khách", before)
+		ownerReply := call(201, seller, "POST", replyPath, map[string]any{"content": "Quán cảm ơn"})
+		page := call(200, seller, "GET", own+"/reviews?filter=all&size=1", nil)
+		summary := page["summary"].(map[string]any)
+		check(page["total"] == 2.0 && summary["unanswered"] == 1.0 && summary["average"] == 3.0 && summary["count"] == 2.0 && page["page"] == 1.0 && page["size"] == 1.0, "summary", page)
+		for _, item := range []any{page["items"].([]any)[0], call(200, "", "GET", prefix+rid, nil), call(200, "", "GET", "/stores/1/reviews", nil)["items"].([]any)[0]} {
+			rr := item.(map[string]any)["replies"].([]any)
+			check(len(rr) == 2 && rr[0].(map[string]any)["is_store_owner"] == false && rr[1].(map[string]any)["is_store_owner"] == true, "cờ chủ quán", rr)
+		}
+		remaining := call(200, seller, "GET", own+"/reviews?filter=unanswered", nil)
+		check(remaining["total"] == 1.0 && remaining["items"].([]any)[0].(map[string]any)["review_id"] != rid, "chưa trả lời", remaining)
+		call(204, seller, "DELETE", replyPath+"/"+ownerReply["comment_id"].(string), nil)
+		check(call(200, seller, "GET", own+"/reviews?filter=unanswered", nil)["total"] == 2.0, "sau khi xoá trả lời", nil)
+		must(db.Model(&store.Store{}).Where("store_id = 1").Update("owner_id", nil).Error)
+	})
 	list := call(200, "", "GET", "/stores/1/reviews", nil)
 	items := list["items"].([]any)
 	check(list["total"] == 2.0 && name(items[0]) == "alice" && name(items[1]) == "bob", "tổng đánh giá + người viết", list)

@@ -42,9 +42,23 @@ type Response struct {
 	Reactions            map[string]string `json:"-" bson:"reactions,omitempty"`
 	Replies              []post.Reply      `json:"-" bson:"replies,omitempty"`
 	post.ReactionSummary `bson:"-"`
-	ReplyItems           []*post.CommentResponse `json:"replies" bson:"-"`
-	CreatedAt            time.Time               `json:"created_at" bson:"created_at"`
-	UpdatedAt            time.Time               `json:"updated_at" bson:"updated_at"`
+	ReplyItems           []ReplyResponse `json:"replies" bson:"-"`
+	CreatedAt            time.Time       `json:"created_at" bson:"created_at"`
+	UpdatedAt            time.Time       `json:"updated_at" bson:"updated_at"`
+}
+
+type ReplyResponse struct {
+	*post.CommentResponse
+	IsStoreOwner *bool `json:"is_store_owner,omitempty"`
+}
+
+type OwnerListResponse struct {
+	*ListResponse
+	Summary struct {
+		Average    float64 `json:"average"`
+		Count      int     `json:"count"`
+		Unanswered int64   `json:"unanswered"`
+	} `json:"summary"`
 }
 
 type ListResponse struct {

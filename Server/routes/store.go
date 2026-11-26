@@ -52,6 +52,8 @@ func registerStore(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config,
 		own.DELETE("", deleteReviews(reviews), h.LeaveStore) // 204 = xoá quán thì xoá cả đánh giá
 		own.POST("/images", h.AddImages)
 		own.DELETE("/images/:image_id", h.DeleteImage)
+		own.GET("/stats", h.Stats(reviews.Distribution))
+		own.GET("/reviews", review.NewHandler(review.NewService(reviews), images).OwnerList)
 		own.GET("/qr-token", h.QRToken)
 		own.POST("/qr-token", h.QRToken)
 	}

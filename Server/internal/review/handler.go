@@ -29,7 +29,7 @@ func NewHandler(svc *Service, images *upload.Uploader) *Handler {
 
 func respondError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ErrReviewNotFound), errors.Is(err, store.ErrStoreNotFound), errors.Is(err, food.ErrFoodNotFound):
+	case errors.Is(err, store.ErrNoStore), errors.Is(err, ErrReviewNotFound), errors.Is(err, store.ErrStoreNotFound), errors.Is(err, food.ErrFoodNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrEmptyUpdate):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

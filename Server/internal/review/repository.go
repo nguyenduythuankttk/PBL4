@@ -72,7 +72,10 @@ func (r *Repository) Find(ctx context.Context, targetID uint, reviewID bson.Obje
 }
 
 func (r *Repository) List(ctx context.Context, targetID uint, q ListQuery) (*ListResponse, error) {
-	filter := bson.M{r.target.column(): targetID}
+	return r.list(ctx, bson.M{r.target.column(): targetID}, q)
+}
+
+func (r *Repository) list(ctx context.Context, filter bson.M, q ListQuery) (*ListResponse, error) {
 	result := &ListResponse{Items: []Response{}, Page: q.Page, Size: q.Size}
 	var err error
 	if result.Total, err = r.coll.CountDocuments(ctx, filter); err != nil {
