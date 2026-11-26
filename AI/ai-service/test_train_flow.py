@@ -118,6 +118,13 @@ if __name__ == "__main__":
         except JobFailed as e:
             assert str(e).startswith("Không có món nào đủ ảnh để train") and "cần ≥ 20" in str(e), e
             assert e.skipped and e.skipped[0]["food_id"] == 31 and e.skipped[0]["images"] == 5, e.skipped
+            assert "(tau_hu: " in str(e), e  # Go không gửi "name" -> dùng mã món như cũ
+        # 2b) Go gửi kèm "name" (tên tiếng Việt từ foods.name) -> câu lỗi dùng tên đó
+        try:
+            chay(2, [{"food_id": 31, "label": "tau_hu", "name": "Tàu hũ"}])
+            raise AssertionError("phải lỗi")
+        except JobFailed as e:
+            assert "(Tàu hũ: " in str(e) and "tau_hu" not in str(e), e
 
         # 3) đủ ảnh (5 nhóm), THIẾU base_features -> câu lỗi rõ cho admin, version giữ nguyên
         for g in range(1, 5):

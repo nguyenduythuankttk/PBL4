@@ -54,7 +54,7 @@ if __name__ == "__main__":
 
     # 2) gửi đúng hợp đồng. report() gửi ở luồng nền nên chờ tối đa 10 giây cho request tới server giả
     rep = Reporter(go_url, device_key="key-test")
-    rep.report(frame, top, 5)
+    rep.report(frame, top, 5, threshold=0.65, model_version=2)
     deadline = time.monotonic() + 10
     while not received and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -64,6 +64,8 @@ if __name__ == "__main__":
     assert req["key"] == "key-test", req["key"]
     assert req["fields"]["image"][:3] == b"\xff\xd8\xff", "field image phải là JPEG"
     assert req["fields"]["frames_confirmed"] == b"5", req["fields"]["frames_confirmed"]
+    # ngưỡng + version của model lúc chốt, như /predict (Go lưu theo scan: form "threshold", "model_version")
+    assert req["fields"]["threshold"] == b"0.65" and req["fields"]["model_version"] == b"2", req["fields"]
     preds = json.loads(req["fields"]["predictions"])
     assert len(preds) == TOPK == 5, preds
     # label là mã món (khớp foods.label), confidence làm tròn 4 chữ số như web hiển thị
@@ -75,6 +77,8 @@ if __name__ == "__main__":
         reply["code"] = code
         rep._send(b"\xff\xd8\xff", preds, 5)
     assert len(received) == 3
+    # không có ngưỡng / version (bản gọi cũ): không gửi 2 trường này, Go dùng AI_MIN_CONFIDENCE
+    assert "threshold" not in received[1]["fields"] and "model_version" not in received[1]["fields"]
 
     # 4) Go tắt hẳn: cũng chỉ in thông báo
     httpd.shutdown()

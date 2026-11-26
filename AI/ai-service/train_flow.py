@@ -44,8 +44,16 @@ def doc_base(path, skipped=None):
 
 
 def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=True, log=print, fit=train_head.fit):
-    """foods: [{"food_id", "label"}] (mọi món Go đang có). Trả {"version", "skipped", "metrics"}; lỗi -> JobFailed."""
+    """foods: [{"food_id", "label", "name"?}] (mọi món Go đang có). Trả {"version", "skipped", "metrics"}; lỗi -> JobFailed.
+
+    "name" (tên tiếng Việt Go lấy từ foods.name) chỉ dùng cho câu lỗi gửi admin; thiếu thì dùng mã món như cũ.
+    """
     v_cur = clf.version
+    names = {}  # mã món -> tên tiếng Việt cho câu lỗi
+    for f in foods:
+        code, name = to_dish_code(str(f.get("label") or "")), str(f.get("name") or "").strip()
+        if code and name:
+            names[code] = name
     _, W0, b0, labels0, _, manifest0 = models.load(v_cur)
     # 30 món gốc = nhãn không có food_id của bản gốc nhà máy (v1); không cần đọc base_features ở bước này
     goc = {x["label"] for x in models.info(1 if models.exists(1) else v_cur)["labels"] if x.get("food_id") is None}
@@ -78,7 +86,7 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
                 food_of[lb] = int(fid)
     idx = {lb: i for i, lb in enumerate(labels)}
     if not food_of:
-        ly_do = "; ".join(f"{s['label'] or s['food_id']}: {s['reason']}" for s in skipped)
+        ly_do = "; ".join(f"{names.get(s['label']) or s['label'] or s['food_id']}: {s['reason']}" for s in skipped)
         raise JobFailed("Không có món nào đủ ảnh để train" + (f" ({ly_do})." if ly_do else ": chưa thêm ảnh cho món nào."), skipped)
     base = doc_base(base_path, skipped)  # có món đủ ảnh rồi mới cần đặc trưng 30 món gốc
     if set(base["codes"]) != goc:
@@ -91,7 +99,7 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     for lb, fid in food_of.items():
         ds = samples.dataset(fid, use_aug=use_aug)
         if not len(ds["train"]) or not len(ds["val"]):
-            raise JobFailed(f"{lb}: không có ảnh train / val sau khi chia tập (món {fid})", skipped)
+            raise JobFailed(f"{names.get(lb, lb)}: không có ảnh train / val sau khi chia tập (món {fid})", skipped)
         Xs.append(ds["train"])
         ys.append(np.array([lb] * len(ds["train"])))
         Xv.append(ds["val"])
@@ -109,7 +117,7 @@ def run(job_id, foods, clf, models, samples, base_path, cfg, activate, use_aug=T
     p_new = train_head.softmax(X_val @ W.T + b)
 
     # 4. cổng
-    g = danh_gia(p_old, labels0, p_new, labels, yv_code, base["codes"], cfg, names=None)
+    g = danh_gia(p_old, labels0, p_new, labels, yv_code, base["codes"], cfg, names=names)
     foods_metrics = [{"food_id": food_of.get(f["label"]), "label": f["label"], "top1": f["top1"], "test_images": f["n"]}
                      for f in g["foods"]]
     metrics = {"base_top1": g["base_top1_moi"], "base_top1_before": g["base_top1_cu"], "foods": foods_metrics,

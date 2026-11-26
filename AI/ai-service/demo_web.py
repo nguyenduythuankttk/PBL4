@@ -116,7 +116,7 @@ class DemoApp:
             d = self.decider.update(top)
             if d.just_confirmed:
                 # gửi đúng khung vừa chốt kèm kết quả (Go lưu đúng con số này), chạy ở luồng nền
-                self.reporter.report(frame, top, d.streak)
+                self.reporter.report(frame, top, d.streak, threshold=self.decider.threshold, model_version=self.clf.version)
             self._update_state(top, d, infer_ms)
 
     def _update_state(self, top, d, infer_ms):
