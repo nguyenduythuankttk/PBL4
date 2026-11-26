@@ -1,5 +1,5 @@
 // Trang Huấn luyện AI: thu ảnh cho món, duyệt ảnh từ scan, train lại lớp cuối, chọn version model.
-// CHỈ có giao diện: các API /admin/training-*, /admin/models, /admin/devices/:id/collect chưa có ở backend.
+// Kho ảnh, lượt train và version model dùng API Go. Thu ảnh kiosk và duyệt ảnh scan đang chờ nối.
 // Hợp đồng JSON + cách nối: docs/huong-dan-noi-endpoint-retrain.txt. Xem thử với dữ liệu mẫu: /training/?demo=1
 import { Camera, Check, CirclePlay, Film, FolderOpen, ImagePlus, RotateCcw, Trash2, X } from 'lucide'
 import { api as realApi, apiBlob as realBlob, errorMessage, isApiError } from '../shared/api.js'
@@ -55,6 +55,7 @@ function failed(el, err, endpoint, retry) {
   )
 }
 
+const MODEL_SOURCE = { factory: 'Model gốc', kaggle: 'Kaggle (cả model)', system: 'Hệ thống (lớp cuối)' }
 const percent = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
 
 // ================= model đang dùng + nút Train lại =================
@@ -108,7 +109,7 @@ function drawTrain() {
     return h`<div class="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
       <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div><dt class="text-xs text-muted">Version</dt><dd class="font-display text-3xl font-black text-fg tabular">v${models.current}</dd></div>
-        <div><dt class="text-xs text-muted">Nguồn</dt><dd class="mt-1.5 text-sm font-semibold text-fg">${cur?.source === 'kaggle' ? 'Kaggle (cả model)' : 'Hệ thống (lớp cuối)'}</dd></div>
+        <div><dt class="text-xs text-muted">Nguồn</dt><dd class="mt-1.5 text-sm font-semibold text-fg">${MODEL_SOURCE[cur?.source] ?? '—'}</dd></div>
         <div><dt class="text-xs text-muted">Top-1 trên 30 món gốc</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${percent(cur?.base_top1)}</dd></div>
         <div><dt class="text-xs text-muted">Món mới đã học</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${cur?.foods.length ?? 0}</dd></div>
       </dl>
@@ -118,7 +119,7 @@ function drawTrain() {
       </div>
     </div>`
   })()
-  section(trainEl, 'Model đang dùng', 'Train lại chỉ học lại lớp cuối (backbone giữ nguyên). Món chưa đủ 30 ảnh / 3 nhóm sẽ bị bỏ qua và ghi vào kết quả.', body)
+  section(trainEl, 'Model đang dùng', 'Train lại chỉ học lại lớp cuối (backbone giữ nguyên). Mục Ảnh huấn luyện hiển thị số ảnh và số nhóm cần có cho món đã chọn.', body)
   if (models?.error) failed(trainEl.querySelector('[data-error]'), models.error, 'GET /admin/models', loadModels)
   trainEl.querySelector('[data-train]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget
@@ -195,7 +196,7 @@ function drawVersions() {
       </tr></thead>
       <tbody class="divide-y divide-line">${models.versions.map(
         (v, i) => h`<tr class="align-top">
-          <td class="px-4 py-3 whitespace-nowrap"><span class="font-semibold text-fg tabular">v${v.version}</span> <span class="text-xs text-muted">${v.source === 'kaggle' ? 'Kaggle' : 'Hệ thống'}</span></td>
+          <td class="px-4 py-3 whitespace-nowrap"><span class="font-semibold text-fg tabular">v${v.version}</span> <span class="text-xs text-muted">${MODEL_SOURCE[v.source] ?? '—'}</span></td>
           <td class="px-4 py-3 whitespace-nowrap text-muted">${formatDateTime(v.created_at)}</td>
           <td class="px-4 py-3 whitespace-nowrap tabular">${percent(v.base_top1)}</td>
           <td class="px-4 py-3">${v.foods.length ? v.foods.map((f) => h`<span class="mr-1 mb-1 inline-block">${badge(`${f.name} ${percent(f.top1)}`, f.top1 >= 0.8 ? 'success' : 'warning')}</span>`) : h`<span class="text-muted">—</span>`}</td>
@@ -482,6 +483,7 @@ async function addFiles(kind, files) {
         const form = new FormData()
         p.blobs.slice(i, i + BATCH).forEach((b, j) => form.append('image', b, `${i + j}.jpg`))
         const r = await api(`/admin/foods/${id}/training-samples`, { method: 'POST', body: form, query: { group: p.group } })
+        sum.failed += r.invalid ?? 0
         sum.added += r.added
         sum.duplicate += r.duplicate
         sum.near_duplicate += r.near_duplicate

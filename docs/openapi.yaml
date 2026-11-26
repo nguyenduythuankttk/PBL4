@@ -9396,7 +9396,7 @@ components:
       properties:
         version: {type: integer}
         created_at: {type: string, format: date-time, nullable: true}
-        source: {type: string, nullable: true, enum: [kaggle, system, null]}
+        source: {type: string, nullable: true, enum: [factory, kaggle, system, null]}
         job_id: {type: integer, nullable: true}
         base_top1: {type: number, nullable: true}
         threshold: {type: number, nullable: true}

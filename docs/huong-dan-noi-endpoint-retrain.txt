@@ -36,14 +36,14 @@ GET /api/v1/admin/models
       {
         "version": 2,
         "created_at": "2026-11-21T09:10:00+07:00",
-        "source": "system",                         // "system" = train lớp cuối trong hệ thống | "kaggle" = cả model
-        "job_id": 4,                                // null với version nạp từ Kaggle
+        "source": "system",                         // "factory" = model gốc | "system" = train lớp cuối | "kaggle" = cả model
+        "job_id": 4,                                // null với model gốc hoặc version nạp từ Kaggle
         "base_top1": 0.8692,                        // top-1 trên tập val của 30 món gốc (0..1)
         "foods": [                                  // món MỚI (ngoài 30 món gốc) có trong version này
           {"food_id": 31, "label": "bun_cha", "name": "Bún chả", "top1": 0.84, "test_images": 25}
         ]
       },
-      {"version": 1, "created_at": "...", "source": "kaggle", "job_id": null, "base_top1": 0.8728, "foods": []}
+      {"version": 1, "created_at": "...", "source": "factory", "job_id": null, "base_top1": 0.8728, "foods": []}
     ]
   }
   Web dùng: thẻ "Model đang dùng" (version, nguồn, top-1, số món mới) và bảng "Version model".
