@@ -93,6 +93,19 @@ func TestScanStatsAndExport(t *testing.T) {
 		return w
 	}
 
+	// Cùng confidence, chỉ lượt có ngưỡng NULL được xếp vào món Phở.
+	threshold := 0.7
+	put(scan.Scan{Source: scan.UPLOAD, CreatedAt: at(19, 9), Threshold: &threshold}, "pho", 0.65, "", 0)
+	put(scan.Scan{Source: scan.UPLOAD, CreatedAt: at(19, 10)}, "pho", 0.65, "", 0)
+	mixed := call("/stats?from=2026-11-19&to=2026-11-19")
+	var versionStats Stats
+	if err := json.Unmarshal(mixed.Body.Bytes(), &versionStats); err != nil {
+		t.Fatal(err)
+	}
+	if mixed.Code != 200 || versionStats.Recognized != 1 || versionStats.NotRecognized != 1 || versionStats.RecognizedRate != 0.5 || versionStats.Threshold != 0.6 || len(versionStats.TopFoods) != 1 || versionStats.TopFoods[0].Count != 1 {
+		t.Fatalf("thống kê hai ngưỡng: %+v", versionStats)
+	}
+
 	w := call("/stats?from=2026-11-15&to=2026-11-17")
 	var st Stats
 	json.Unmarshal(w.Body.Bytes(), &st)

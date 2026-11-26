@@ -60,7 +60,8 @@ POST /api/v1/admin/models/:version/activate
 -------------
 POST /api/v1/admin/training-jobs              (body rỗng)
   Go: tạo dòng training_jobs (Server/internal/training/model.go, NHỚ thêm vào AutoMigrate trong internal/app/migrate.go),
-      gửi AI POST /train {"job_id": 12, "foods": [{"food_id": 31, "label": "bun_cha"}, ...mọi món đang có]}.
+      gửi AI POST /train {"job_id": 12, "foods": [{"food_id": 31, "label": "bun_cha", "name": "Bún chả"}, ...mọi món có label]}.
+  Go lấy name tiếng Việt từ foods.name để AI có thể hiển thị tên món trong câu lỗi. AI cũ có thể bỏ qua trường này.
   201: một job (dạng như phần tử ở GET dưới), status "Running" hoặc "Pending".
   409: {"error": "training already running"}  - đã có job Pending/Running.
   503: {"error": "ai service unavailable"}

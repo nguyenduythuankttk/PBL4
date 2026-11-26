@@ -222,7 +222,7 @@ func TestTrainingJobs(t *testing.T) {
 				Foods []aiclient.TrainingFood `json:"foods"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.JobID == 0 || len(in.Foods) != 1 ||
-				in.Foods[0] != (aiclient.TrainingFood{FoodID: uint(foodID.Load()), Label: "tau_hu"}) {
+				in.Foods[0] != (aiclient.TrainingFood{FoodID: uint(foodID.Load()), Label: "tau_hu", Name: "Tàu hũ"}) {
 				t.Errorf("payload /train: %+v, %v", in, err)
 			}
 			if starts.Add(1) == 3 {

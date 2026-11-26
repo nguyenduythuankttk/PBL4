@@ -3036,6 +3036,8 @@ paths:
                 predictions:
                   type: "string"
                   description: "Chuỗi JSON, confidence giảm dần, `label` = `foods.label`: `[{\"label\":\"mi_quang\",\"confidence\":0.93}]` (1–10 phần tử)."
+                threshold: {type: number, minimum: 0, maximum: 1, description: "Ngưỡng AI lúc chốt, tùy chọn."}
+                model_version: {type: integer, minimum: 1, description: "Version model lúc chốt, tùy chọn."}
                 frames_confirmed:
                   type: "integer"
                   minimum: 1
@@ -11265,7 +11267,11 @@ components:
           description: "Dự đoán cao nhất đạt ngưỡng. false = không nhận diện được: app / web không hiện như món đã nhận diện"
         threshold:
           type: "number"
-          description: "Ngưỡng đang dùng (`AI_MIN_CONFIDENCE`)"
+          description: "Ngưỡng của scan. Khi thiếu ngưỡng đã lưu, dùng AI_MIN_CONFIDENCE."
+        model_version:
+          type: integer
+          nullable: true
+          description: "Version model dùng cho scan, null khi AI chưa cung cấp."
         frames_confirmed:
           type: "integer"
           nullable: true

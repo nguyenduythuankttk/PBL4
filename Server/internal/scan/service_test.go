@@ -80,6 +80,47 @@ func TestCreateMarksRecognizedByThreshold(t *testing.T) {
 	}
 }
 
+func TestScanKeepsModelThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		name, metadata string
+		threshold      float64
+		recognized     bool
+		versioned      bool
+	}{
+		{"version 2", `,"threshold":0.7,"model_version":2`, 0.7, false, true},
+		{"AI cũ", "", 0.6, true, false},
+		{"ngưỡng bằng 0", `,"threshold":0,"model_version":2`, 0, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newTestDB(t)
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"predictions":[{"label":"pho","confidence":0.65}]` + tc.metadata + `}`))
+			}))
+			defer ai.Close()
+			svc := NewService(NewRepository(db), food.NewRepository(db), aiclient.New(ai.URL), 0.6)
+			userID := uuid.New()
+			got, err := svc.Create(t.Context(), CreateInput{UserID: userID, Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved Scan
+			if err := db.First(&saved, got.ScanID).Error; err != nil {
+				t.Fatal(err)
+			}
+			if (saved.Threshold != nil) != tc.versioned || (saved.ModelVersion != nil) != tc.versioned {
+				t.Fatalf("metadata trong DB: %+v", saved)
+			}
+			got, err = svc.Get(got.ScanID, userID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Recognized != tc.recognized || got.Threshold != tc.threshold || (got.Food != nil) != tc.recognized || (tc.versioned && (got.ModelVersion == nil || *got.ModelVersion != 2)) {
+				t.Fatalf("scan: %+v", got)
+			}
+		})
+	}
+}
+
 // recognized được tính lúc trả về, không lưu thành cột: GET /scans và GET /scans/:id cho cùng kết quả với lúc tạo,
 // và khi đổi AI_MIN_CONFIDENCE thì scan cũ được đánh giá lại theo ngưỡng mới.
 func TestRecognizedIsComputedOnRead(t *testing.T) {

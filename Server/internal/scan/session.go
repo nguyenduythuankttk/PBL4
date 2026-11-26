@@ -34,6 +34,7 @@ const (
 // Cùng 1 món >= threshold ở confirmFrames khung liên tiếp thì chốt; kết quả = trung bình top-k của đúng các khung đó.
 // Bỏ phần reset_frames của decision.py: phiên điện thoại kết thúc ngay khi chốt nên không có "nhấc món ra rồi đặt lại".
 type decider struct {
+	modelVersion  int
 	threshold     float64
 	confirmFrames int
 	candidate     string
@@ -190,13 +191,23 @@ func (s *Sessions) Frame(c *gin.Context) {
 	}
 	// app chờ từng khung: hạn như khung camera (AI_TIMEOUT_FRAMES), không phải hạn ảnh chụp 1 lần
 	ctx, cancel := context.WithTimeout(c.Request.Context(), s.h.svc.ai.FrameTimeout)
-	preds, err := s.h.svc.ai.Predict(ctx, data)
+	prediction, err := s.h.svc.ai.PredictWithModel(ctx, data)
 	cancel()
 	if err != nil {
 		log.Printf("scan session: goi AI loi: %v", err)
 		respondError(c, ErrAIUnavailable)
 		return
 	}
+	// Hai version có thể trả cùng nhãn. Chỉ lấy trung bình các khung cùng model và ngưỡng.
+	threshold := EffectiveThreshold(prediction.Threshold, s.h.svc.minConfidence)
+	var version int
+	if prediction.ModelVersion != nil {
+		version = *prediction.ModelVersion
+	}
+	if version != ps.dec.modelVersion || threshold != ps.dec.threshold {
+		ps.dec = decider{threshold: threshold, modelVersion: version, confirmFrames: s.confirmFrames}
+	}
+	preds := prediction.Predictions
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 	streak, result := ps.dec.update(preds)
 
@@ -207,7 +218,7 @@ func (s *Sessions) Frame(c *gin.Context) {
 		}
 	}
 	if result != nil {
-		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt)
+		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt, prediction.ModelMetadata)
 		if !ok {
 			ps.dec.candidate, ps.dec.window = "", nil // lưu lỗi: đếm lại, khung sau vẫn chốt được
 			return
@@ -219,13 +230,13 @@ func (s *Sessions) Frame(c *gin.Context) {
 }
 
 // save lưu khung vừa chốt thành scan (source Phone). Lỗi thì đã ghi response và xoá ảnh vừa tải.
-func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time) (*Response, bool) {
+func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time, model aiclient.ModelMetadata) (*Response, bool) {
 	url, ok := s.h.images.PutBytes(c, img)
 	if !ok {
 		return nil, false
 	}
 	res, err := s.h.svc.Create(c.Request.Context(), CreateInput{
-		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
+		UserID: userID, Source: PHONE, Image: img, ImageURL: url, ModelMetadata: model, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
 	})
 	if err != nil {
 		s.h.images.Discard(c, []string{url})

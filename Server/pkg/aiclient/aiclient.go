@@ -19,11 +19,23 @@ type Prediction struct {
 	Confidence float64 `json:"confidence"` // 0..1
 }
 
+// ModelMetadata là thông tin model đi kèm đúng lần dự đoán. AI cũ bỏ qua cả hai trường.
+type ModelMetadata struct {
+	Threshold    *float64 `json:"threshold"`
+	ModelVersion *int     `json:"model_version"`
+}
+
+type PredictResult struct {
+	ModelMetadata
+	Predictions []Prediction `json:"predictions"`
+}
+
 // ErrBadImage: service AI không giải mã được ảnh (trả 400)
 var ErrBadImage = errors.New("aiclient: cannot decode image")
 
 // FrameResult: trạng thái chốt của 1 camera sau khi AI nhận thêm 1 khung (POST /frames/:device_id)
 type FrameResult struct {
+	ModelMetadata
 	Status        string       `json:"status"`         // none | confirming (đang gom khung) | confirmed
 	Streak        int          `json:"streak"`         // số khung liền cùng 1 món vượt ngưỡng
 	JustConfirmed bool         `json:"just_confirmed"` // true đúng 1 lần, lúc vừa chốt: Go lưu scan với Result
@@ -53,6 +65,14 @@ func New(baseURL string) *Client {
 // Service AI trả về: {"predictions": [{"label": "pho_bo", "confidence": 0.92}, ...]}
 // Nhóm AI dùng format khác thì chỉ sửa hàm này.
 func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error) {
+	result, err := c.PredictWithModel(ctx, image)
+	if err != nil {
+		return nil, err
+	}
+	return result.Predictions, nil
+}
+
+func (c *Client) PredictWithModel(ctx context.Context, image []byte) (*PredictResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.PredictTimeout)
 	defer cancel()
 	var body bytes.Buffer
@@ -83,13 +103,11 @@ func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error
 		return nil, fmt.Errorf("aiclient: status %d", resp.StatusCode)
 	}
 
-	var out struct {
-		Predictions []Prediction `json:"predictions"`
-	}
+	var out PredictResult
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
-	return out.Predictions, nil
+	return &out, nil
 }
 
 // ResetFrames xoá trạng thái chốt của camera deviceID ở AI: POST {baseURL}/frames/{deviceID}/reset.
@@ -144,6 +162,7 @@ func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameR
 type TrainingFood struct {
 	FoodID uint   `json:"food_id"`
 	Label  string `json:"label"`
+	Name   string `json:"name"`
 }
 
 type TrainingFoodScore struct {
@@ -171,7 +190,6 @@ type TrainingModels struct {
 
 type TrainingSkippedFood struct {
 	TrainingFood
-	Name   string `json:"name"`
 	Images int    `json:"images"`
 	Groups int    `json:"groups"`
 	Reason string `json:"reason,omitempty"`

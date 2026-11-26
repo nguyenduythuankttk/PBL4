@@ -45,12 +45,12 @@ func NewService(repo *Repository, foods *food.Reponsitory, ai *aiclient.Client, 
 func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error) {
 	preds := in.Predictions
 	if len(preds) == 0 {
-		var err error
-		preds, err = s.ai.Predict(ctx, in.Image)
+		result, err := s.ai.PredictWithModel(ctx, in.Image)
 		if err != nil {
 			log.Printf("scan: goi AI loi: %v", err)
 			return nil, ErrAIUnavailable
 		}
+		preds, in.ModelMetadata = result.Predictions, result.ModelMetadata
 	}
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 
@@ -77,6 +77,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Response, error)
 		Longitude:       in.Longitude,
 		FramesConfirmed: in.FramesConfirmed,
 		StartedAt:       in.StartedAt,
+		Threshold:       in.Threshold,
+		ModelVersion:    in.ModelVersion,
 	}
 	seen := make(map[uint]bool, len(foods))
 	var unknown []string // label AI trả về mà bảng foods chưa có
@@ -143,13 +145,11 @@ func (s *Service) foodsOf(scans []Scan) (map[uint]*food.Food, error) {
 	return byID, nil
 }
 
-// recognized: kết quả hạng 1 đạt ngưỡng. Tính lúc trả về (không lưu cột riêng) nên scan cũ cũng có giá trị,
-// và đổi AI_MIN_CONFIDENCE thì mọi scan được đánh giá lại theo ngưỡng mới.
-// Không dựa vào thứ tự của slice: tìm đúng dòng rank = 1.
-func (s *Service) recognized(results []ScanResult) bool {
+// recognized so kết quả hạng 1 với ngưỡng của lượt quét.
+func recognized(results []ScanResult, threshold float64) bool {
 	for _, r := range results {
 		if r.Rank == 1 {
-			return r.Confidence >= s.minConfidence
+			return r.Confidence >= threshold
 		}
 	}
 	return false
@@ -167,7 +167,8 @@ func (svc *Service) toResponse(s *Scan, foods map[uint]*food.Food) Response {
 			results[i].FoodName = f.Name // giữ tên vi như trước; tên 3 thứ tiếng ở "food"
 		}
 	}
-	recognized := svc.recognized(s.ScanResults)
+	threshold := EffectiveThreshold(s.Threshold, svc.minConfidence)
+	recognized := recognized(s.ScanResults, threshold)
 	// food: món đã xác nhận; chưa xác nhận thì món hạng 1 khi nhận diện được; còn lại null
 	var brief *food.Brief
 	if s.ConfirmedFoodID != nil {
@@ -194,7 +195,8 @@ func (svc *Service) toResponse(s *Scan, foods map[uint]*food.Food) Response {
 		ConfirmedAt:     s.ConfirmedAt,
 		CreatedAt:       s.CreatedAt,
 		Recognized:      recognized,
-		Threshold:       svc.minConfidence,
+		Threshold:       threshold,
+		ModelVersion:    s.ModelVersion,
 		FramesConfirmed: s.FramesConfirmed,
 		Results:         results,
 	}

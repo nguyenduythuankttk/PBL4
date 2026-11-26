@@ -39,7 +39,7 @@ func (r *Repository) updateJob(ctx context.Context, job *TrainingJob) error {
 
 func (r *Repository) labeledFoods(ctx context.Context) ([]aiclient.TrainingFood, error) {
 	foods := make([]aiclient.TrainingFood, 0)
-	err := r.db.WithContext(ctx).Model(&food.Food{}).Select("food_id", "label").
+	err := r.db.WithContext(ctx).Model(&food.Food{}).Select("food_id", "label", "name").
 		Where("TRIM(label) <> ''").Order("food_id").Find(&foods).Error
 	return foods, err
 }

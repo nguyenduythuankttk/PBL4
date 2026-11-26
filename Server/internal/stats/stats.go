@@ -126,7 +126,7 @@ func (h *Handler) load(from, to time.Time) ([]row, map[uint]*foodRef, error) {
 		switch {
 		case r.actual != nil:
 			r.resolved = r.actual
-		case r.predict != nil && r.conf >= h.threshold:
+		case r.predict != nil && r.conf >= scan.EffectiveThreshold(r.Threshold, h.threshold):
 			r.resolved = r.predict
 		}
 		rows[i] = r
@@ -194,7 +194,7 @@ func compute(rows []row, from, to time.Time, threshold float64) Stats {
 	for _, r := range rows {
 		perDay[r.CreatedAt.In(time.Local).Format(day)]++
 		st.BySource[string(r.Source)]++
-		if r.predict != nil && r.conf >= threshold {
+		if r.predict != nil && r.conf >= scan.EffectiveThreshold(r.Threshold, threshold) {
 			st.Recognized++
 		} else {
 			st.NotRecognized++

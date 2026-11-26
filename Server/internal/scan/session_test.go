@@ -80,13 +80,14 @@ func TestDeciderMatchesDecisionPy(t *testing.T) {
 }
 
 type sessionEnv struct {
-	t       *testing.T
-	r       *gin.Engine
-	s       *Sessions
-	clock   time.Time
-	reply   atomic.Value // JSON predictions AI giả trả cho khung kế tiếp
-	aiCalls atomic.Int32
-	camSeen atomic.Int32 // số khung camera AI giả nhận từ lần reset cuối
+	t            *testing.T
+	r            *gin.Engine
+	s            *Sessions
+	clock        time.Time
+	reply        atomic.Value // JSON predictions AI giả trả cho khung kế tiếp
+	modelVersion atomic.Int32
+	aiCalls      atomic.Int32
+	camSeen      atomic.Int32 // số khung camera AI giả nhận từ lần reset cuối
 }
 
 func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
@@ -101,9 +102,13 @@ func newSessionEnv(t *testing.T) (*sessionEnv, *device.Service) {
 		case strings.HasPrefix(r.URL.Path, "/frames/"):
 			// như decision.py khi món nằm yên dưới camera: chốt đúng 1 lần ở khung thứ 5, sau đó chỉ "confirmed"
 			n := env.camSeen.Add(1)
-			fmt.Fprintf(w, `{"status":"confirmed","streak":%d,"just_confirmed":%t,"top":%s,"result":%s}`, n, n == 5, phoHigh, phoHigh)
+			fmt.Fprintf(w, `{"model_version":3,"threshold":0.75,"status":"confirmed","streak":%d,"just_confirmed":%t,"top":%s,"result":%s}`, n, n == 5, phoHigh, phoHigh)
 		default:
-			fmt.Fprintf(w, `{"predictions":%s}`, env.reply.Load())
+			if v := env.modelVersion.Load(); v > 0 {
+				fmt.Fprintf(w, `{"predictions":%s,"threshold":0.7,"model_version":%d}`, env.reply.Load(), v)
+			} else {
+				fmt.Fprintf(w, `{"predictions":%s}`, env.reply.Load())
+			}
 		}
 	}))
 	t.Cleanup(ai.Close)
@@ -227,6 +232,32 @@ func TestPhoneSessionConfirms(t *testing.T) {
 	}
 }
 
+func TestPhoneFrameWindowUsesOneModel(t *testing.T) {
+	env, _ := newSessionEnv(t)
+	me := uuid.New()
+	id := env.open(me)
+	env.modelVersion.Store(1)
+	if code, got := env.frame(id, me, `[{"label":"pho","confidence":0.65}]`); code != 200 || got["streak"] != 0.0 {
+		t.Fatalf("khung dưới ngưỡng: %v", got)
+	}
+	if _, got := env.frame(id, me, phoHigh); got["streak"] != 1.0 {
+		t.Fatalf("khung v1: %v", got)
+	}
+	env.modelVersion.Store(2)
+	for i := 1; i <= 5; i++ {
+		code, got := env.frame(id, me, phoHigh)
+		if code != 200 || got["streak"] != float64(i) {
+			t.Fatalf("khung %d v2: %v", i, got)
+		}
+		if i == 5 {
+			sc, ok := got["scan"].(map[string]any)
+			if !ok || sc["model_version"] != 2.0 || sc["threshold"] != 0.7 {
+				t.Fatalf("scan v2: %v", got)
+			}
+		}
+	}
+}
+
 // Mỗi người 1 phiên: mở phiên mới thì phiên cũ của người đó bị huỷ (404); phiên của người khác vẫn chạy.
 func TestPhoneSessionNewCancelsOld(t *testing.T) {
 	env, _ := newSessionEnv(t)
@@ -269,7 +300,7 @@ func TestDeviceRescanSameFood(t *testing.T) {
 		}
 		_, latest := env.do("GET", "/devices/me/latest", uuid.Nil, dev, nil, "")
 		sc, _ := latest["scan"].(map[string]any)
-		if got["scan_id"] == nil || latest["status"] != "confirmed" || sc == nil || sc["scan_id"] != got["scan_id"] {
+		if got["scan_id"] == nil || latest["status"] != "confirmed" || sc == nil || sc["scan_id"] != got["scan_id"] || sc["threshold"] != 0.75 || sc["model_version"] != 3.0 {
 			t.Fatalf("luot %d: khung thu 5 %v, me/latest %v", luot, got, latest)
 		}
 		ids = append(ids, got["scan_id"])

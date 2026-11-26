@@ -33,8 +33,19 @@ type Scan struct {
 	FramesConfirmed *uint
 	// Lúc bấm "Quét" (máy quét: POST /devices/scan-start; điện thoại: mở phiên quét). Thống kê thời gian từ bấm tới
 	// lúc chốt món (N9). NULL = ảnh chụp 1 lần, hoặc scan lưu trước khi có cột này.
-	StartedAt *time.Time
+	StartedAt    *time.Time
+	Threshold    *float64
+	ModelVersion *int
 }
+
+// EffectiveThreshold dùng ngưỡng dự phòng khi AI chưa cung cấp ngưỡng cho scan.
+func EffectiveThreshold(stored *float64, fallback float64) float64 {
+	if stored != nil {
+		return *stored
+	}
+	return fallback
+}
+
 type ScanResult struct {
 	ScanID     uint    `gorm:"primaryKey"`
 	Rank       uint    `gorm:"primaryKey"`
