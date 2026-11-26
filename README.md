@@ -41,7 +41,18 @@ Cả hai luồng đều qua ngưỡng `AI_MIN_CONFIDENCE`: dưới ngưỡng th�
 | Arduino IDE + gói **esp32 by Espressif** | — | Nạp firmware |
 | Android Studio | — | App |
 
-**Model `food30.onnx` (~94 MB) không có trên GitHub** (quá nặng): xin nhóm trưởng rồi đặt vào `AI/ai-service/model/food30.onnx`.
+## Chuẩn bị model AI
+
+Các file này không có trên GitHub (repo chưa có bản Release): xin người phụ trách AI rồi đặt vào các đường dẫn tính từ gốc repo. `backbone.onnx` + `head.npz` tự tách được từ `food30.onnx` bằng `AI/tools/tach_model.py`; `base_features.npz` tính 1 lần trên Kaggle bằng `AI/tools/build_base_features.py`.
+
+| File | Đường dẫn | Dùng cho |
+|---|---|---|
+| `food30.onnx` | `AI/ai-service/model/food30.onnx` | Nhận diện 30 món bằng model gốc |
+| `backbone.onnx` | `AI/ai-service/model/backbone.onnx` | Trích đặc trưng ảnh để train thêm món |
+| `head.npz` | `AI/ai-service/model/head.npz` | Lớp phân loại ban đầu |
+| `base_features.npz` | `AI/ai-service/data/base/base_features.npz` | Đặc trưng của 30 món gốc để train và kiểm định |
+
+Hướng dẫn chạy AI và quản lý các phiên bản model nằm trong [AI/ai-service/README.txt](AI/ai-service/README.txt).
 
 ## Cấu hình (không commit file nào dưới đây)
 

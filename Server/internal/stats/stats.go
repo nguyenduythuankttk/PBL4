@@ -36,7 +36,7 @@ const day = "2006-01-02"
 type Handler struct {
 	db        *gorm.DB
 	images    *upload.Uploader
-	threshold float64 // AI_MIN_CONFIDENCE: dưới ngưỡng = "Chưa rõ"
+	threshold float64 // AI_MIN_CONFIDENCE: ngưỡng của lượt quét không lưu ngưỡng (scans.threshold NULL)
 	now       func() time.Time
 }
 
@@ -126,7 +126,7 @@ func (h *Handler) load(from, to time.Time) ([]row, map[uint]*foodRef, error) {
 		switch {
 		case r.actual != nil:
 			r.resolved = r.actual
-		case r.predict != nil && r.conf >= h.threshold:
+		case r.predict != nil && r.conf >= scan.EffectiveThreshold(r.Threshold, h.threshold):
 			r.resolved = r.predict
 		}
 		rows[i] = r
@@ -179,7 +179,7 @@ type duration struct {
 type Stats struct {
 	From           string         `json:"from"`
 	To             string         `json:"to"`
-	Threshold      float64        `json:"threshold"`
+	Threshold      float64        `json:"threshold"` // của lượt mới nhất trong khoảng; không có lượt: AI_MIN_CONFIDENCE
 	Total          int            `json:"total"`
 	ByDay          []dayCount     `json:"by_day"` // đủ mọi ngày trong khoảng, ngày không có lượt = 0
 	BySource       map[string]int `json:"by_source"`
@@ -215,7 +215,7 @@ func compute(rows []row, from, to time.Time, threshold float64) Stats {
 	for _, r := range rows {
 		perDay[r.CreatedAt.In(time.Local).Format(day)]++
 		st.BySource[string(r.Source)]++
-		if r.predict != nil && r.conf >= threshold {
+		if r.predict != nil && r.conf >= scan.EffectiveThreshold(r.Threshold, threshold) {
 			st.Recognized++
 		} else {
 			st.NotRecognized++
@@ -250,6 +250,10 @@ func compute(rows []row, from, to time.Time, threshold float64) Stats {
 		if r.StartedAt != nil && !r.CreatedAt.Before(*r.StartedAt) {
 			secs = append(secs, r.CreatedAt.Sub(*r.StartedAt).Seconds())
 		}
+	}
+	// Nhận diện được / "Chưa rõ" ở trên theo ngưỡng lưu ở từng lượt; số báo lên là ngưỡng lượt mới nhất (rows theo created_at)
+	if len(rows) > 0 {
+		st.Threshold = scan.EffectiveThreshold(rows[len(rows)-1].Threshold, threshold)
 	}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		st.ByDay = append(st.ByDay, dayCount{Date: d.Format(day), Count: perDay[d.Format(day)]})

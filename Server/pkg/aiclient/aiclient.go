@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -17,11 +20,23 @@ type Prediction struct {
 	Confidence float64 `json:"confidence"` // 0..1
 }
 
+// ModelMetadata là thông tin model đi kèm đúng lần dự đoán. AI cũ bỏ qua cả hai trường.
+type ModelMetadata struct {
+	Threshold    *float64 `json:"threshold"`
+	ModelVersion *int     `json:"model_version"`
+}
+
+type PredictResult struct {
+	ModelMetadata
+	Predictions []Prediction `json:"predictions"`
+}
+
 // ErrBadImage: service AI không giải mã được ảnh (trả 400)
 var ErrBadImage = errors.New("aiclient: cannot decode image")
 
 // FrameResult: trạng thái chốt của 1 camera sau khi AI nhận thêm 1 khung (POST /frames/:device_id)
 type FrameResult struct {
+	ModelMetadata
 	Status        string       `json:"status"`         // none | confirming (đang gom khung) | confirmed
 	Streak        int          `json:"streak"`         // số khung liền cùng 1 món vượt ngưỡng
 	JustConfirmed bool         `json:"just_confirmed"` // true đúng 1 lần, lúc vừa chốt: Go lưu scan với Result
@@ -36,6 +51,32 @@ type Client struct {
 	// FrameTimeout dùng cho cả khung camera và khung phiên quét điện thoại (app chờ từng khung).
 	PredictTimeout time.Duration
 	FrameTimeout   time.Duration
+	// ngưỡng của model AI đang chạy, nhớ theo lần dự đoán / khung / GET /models gần nhất. nil = chưa biết: Go vừa chạy,
+	// model vừa đổi (activate, lượt train Done), hoặc AI cũ không gửi ngưỡng. Scan và training dùng chung 1 Client
+	// (routes.Register) để activate / train qua trang admin xoá được ngưỡng cũ.
+	threshold atomic.Pointer[float64]
+}
+
+// Threshold: ngưỡng của model AI đang chạy, phiên quét mới báo cho app. Chưa biết thì hỏi AI GET /models (hạn
+// FrameTimeout). nil khi AI lỗi hoặc không có ngưỡng: nơi gọi dùng AI_MIN_CONFIDENCE.
+func (c *Client) Threshold(ctx context.Context) *float64 {
+	if t := c.threshold.Load(); t != nil {
+		return t
+	}
+	ctx, cancel := context.WithTimeout(ctx, c.FrameTimeout)
+	defer cancel()
+	_, _ = c.Models(ctx) // Models nhớ ngưỡng của version đang chạy
+	return c.threshold.Load()
+}
+
+// forgetThreshold: AI vừa đổi model, ngưỡng đã nhớ hết đúng; lần sau Threshold hỏi lại AI.
+func (c *Client) forgetThreshold() { c.threshold.Store(nil) }
+
+func (c *Client) remember(m ModelMetadata) {
+	if m.Threshold != nil {
+		v := *m.Threshold // bản sao: con trỏ gốc còn đi tiếp vào scan
+		c.threshold.Store(&v)
+	}
 }
 
 func New(baseURL string) *Client {
@@ -51,6 +92,14 @@ func New(baseURL string) *Client {
 // Service AI trả về: {"predictions": [{"label": "pho_bo", "confidence": 0.92}, ...]}
 // Nhóm AI dùng format khác thì chỉ sửa hàm này.
 func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error) {
+	result, err := c.PredictWithModel(ctx, image)
+	if err != nil {
+		return nil, err
+	}
+	return result.Predictions, nil
+}
+
+func (c *Client) PredictWithModel(ctx context.Context, image []byte) (*PredictResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.PredictTimeout)
 	defer cancel()
 	var body bytes.Buffer
@@ -81,13 +130,12 @@ func (c *Client) Predict(ctx context.Context, image []byte) ([]Prediction, error
 		return nil, fmt.Errorf("aiclient: status %d", resp.StatusCode)
 	}
 
-	var out struct {
-		Predictions []Prediction `json:"predictions"`
-	}
+	var out PredictResult
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
-	return out.Predictions, nil
+	c.remember(out.ModelMetadata)
+	return &out, nil
 }
 
 // ResetFrames xoá trạng thái chốt của camera deviceID ở AI: POST {baseURL}/frames/{deviceID}/reset.
@@ -136,5 +184,186 @@ func (c *Client) Frame(ctx context.Context, deviceID uint, jpeg []byte) (*FrameR
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
+	c.remember(out.ModelMetadata)
 	return &out, nil
+}
+
+type TrainingFood struct {
+	FoodID uint   `json:"food_id"`
+	Label  string `json:"label"`
+	Name   string `json:"name"`
+}
+
+type TrainingFoodScore struct {
+	FoodID     *uint    `json:"food_id"`
+	Label      string   `json:"label,omitempty"`
+	Name       string   `json:"name"`
+	Top1       *float64 `json:"top1"`
+	TestImages *int     `json:"test_images"`
+}
+
+type TrainingModel struct {
+	Version   uint                `json:"version"`
+	CreatedAt *time.Time          `json:"created_at"`
+	Source    *string             `json:"source"`
+	JobID     *uint               `json:"job_id"`
+	BaseTop1  *float64            `json:"base_top1"`
+	Threshold *float64            `json:"threshold"`
+	Foods     []TrainingFoodScore `json:"foods"`
+}
+
+type TrainingModels struct {
+	Current  uint            `json:"current"`
+	Versions []TrainingModel `json:"versions"`
+}
+
+type TrainingSkippedFood struct {
+	TrainingFood
+	Images int    `json:"images"`
+	Groups int    `json:"groups"`
+	Reason string `json:"reason,omitempty"`
+}
+
+type TrainingMetrics struct {
+	BaseTop1 *float64            `json:"base_top1"`
+	Foods    []TrainingFoodScore `json:"foods"`
+}
+
+type TrainingStatus struct {
+	JobID      uint                  `json:"job_id"`
+	Status     string                `json:"status"`
+	FinishedAt *time.Time            `json:"finished_at"`
+	Version    *int                  `json:"version"`
+	Error      *string               `json:"error"`
+	Skipped    []TrainingSkippedFood `json:"skipped"`
+	Metrics    *TrainingMetrics      `json:"metrics"`
+}
+
+type TrainingHTTPError struct {
+	Status  int
+	Message string
+}
+
+func (e *TrainingHTTPError) Error() string { return e.Message }
+
+const (
+	trainingTimeout     = 15 * time.Second
+	sampleUploadTimeout = 60 * time.Second
+)
+
+var ErrTrainingUnavailable = errors.New("ai service unavailable")
+
+func (c *Client) Models(ctx context.Context) (TrainingModels, error) {
+	var out TrainingModels
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, "/models", "", nil, &out)
+	if err == nil {
+		for _, v := range out.Versions {
+			if v.Version == out.Current {
+				c.remember(ModelMetadata{Threshold: v.Threshold})
+			}
+		}
+	}
+	return out, err
+}
+
+func (c *Client) ActivateModel(ctx context.Context, version uint) (json.RawMessage, error) {
+	var out json.RawMessage
+	path := fmt.Sprintf("/models/%d/activate", version)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodPost, path, "", nil, &out)
+	if err == nil {
+		c.forgetThreshold()
+	}
+	return out, err
+}
+
+func (c *Client) Samples(ctx context.Context, foodID uint) (json.RawMessage, error) {
+	var out json.RawMessage
+	path := fmt.Sprintf("/samples/%d", foodID)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) AddSamples(ctx context.Context, foodID uint, label, group, contentType string, body []byte) (json.RawMessage, error) {
+	var out json.RawMessage
+	query := url.Values{"label": {label}}
+	if group != "" {
+		query.Set("group", group)
+	}
+	path := fmt.Sprintf("/samples/%d?%s", foodID, query.Encode())
+	err := c.trainingRequest(ctx, sampleUploadTimeout, http.MethodPost, path, contentType, body, &out)
+	return out, err
+}
+
+func (c *Client) SampleImage(ctx context.Context, foodID uint, sha1 string) ([]byte, error) {
+	var out []byte
+	path := fmt.Sprintf("/samples/%d/%s.jpg", foodID, url.PathEscape(sha1))
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	return out, err
+}
+
+func (c *Client) DeleteSample(ctx context.Context, foodID uint, sha1 string) error {
+	path := fmt.Sprintf("/samples/%d/%s", foodID, url.PathEscape(sha1))
+	return c.trainingRequest(ctx, trainingTimeout, http.MethodDelete, path, "", nil, nil)
+}
+
+func (c *Client) Train(ctx context.Context, jobID uint, foods []TrainingFood) (TrainingStatus, error) {
+	var out TrainingStatus
+	body, err := json.Marshal(struct {
+		JobID uint           `json:"job_id"`
+		Foods []TrainingFood `json:"foods"`
+	}{jobID, foods})
+	if err != nil {
+		return out, err
+	}
+	err = c.trainingRequest(ctx, trainingTimeout, http.MethodPost, "/train", "application/json", body, &out)
+	return out, err
+}
+
+func (c *Client) TrainStatus(ctx context.Context, jobID uint) (TrainingStatus, error) {
+	var out TrainingStatus
+	path := fmt.Sprintf("/train/%d", jobID)
+	err := c.trainingRequest(ctx, trainingTimeout, http.MethodGet, path, "", nil, &out)
+	if err == nil && out.Status == "Done" { // lượt đạt cổng: AI đã chuyển sang version mới (train_flow.py)
+		c.forgetThreshold()
+	}
+	return out, err
+}
+
+func (c *Client) trainingRequest(ctx context.Context, timeout time.Duration, method, path, contentType string, body []byte, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	// AI đọc body theo Content-Length. bytes.Reader giúp net/http đặt đúng kích thước.
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var failure struct {
+			Error string `json:"error"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&failure); err != nil || failure.Error == "" {
+			return ErrTrainingUnavailable
+		}
+		return &TrainingHTTPError{Status: resp.StatusCode, Message: failure.Error}
+	}
+	switch dest := out.(type) {
+	case nil: // 204
+		return nil
+	case *[]byte: // ảnh JPEG
+		*dest, err = io.ReadAll(resp.Body)
+	default:
+		err = json.NewDecoder(resp.Body).Decode(out)
+	}
+	if err != nil {
+		return ErrTrainingUnavailable
+	}
+	return nil
 }

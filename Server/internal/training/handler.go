@@ -1,0 +1,173 @@
+package training
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/nguyenduythuankttk/PBL4/server/middleware"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
+	"gorm.io/gorm"
+)
+
+const maxSamplesBody = 8 << 20
+
+var sampleSHA1 = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+type Handler struct {
+	svc *Service
+}
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func (h *Handler) Models(c *gin.Context) {
+	out, err := h.svc.Models(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) ActivateModel(c *gin.Context) {
+	version, ok := httpx.ParseID(c, "version")
+	if !ok {
+		return
+	}
+	out, err := h.svc.ai.ActivateModel(c.Request.Context(), version)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", out)
+}
+
+func (h *Handler) StartJob(c *gin.Context) {
+	startedBy, ok := middleware.UserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	out, err := h.svc.StartJob(c.Request.Context(), startedBy)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, out)
+}
+
+func (h *Handler) Jobs(c *gin.Context) {
+	out, err := h.svc.Jobs(c.Request.Context())
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) Samples(c *gin.Context) {
+	id, _, ok := h.sampleFood(c)
+	if !ok {
+		return
+	}
+	out, err := h.svc.ai.Samples(c.Request.Context(), id)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", out)
+}
+
+func (h *Handler) AddSamples(c *gin.Context) {
+	id, label, ok := h.sampleFood(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSamplesBody)
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "request too large (max 8MB)"})
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "malformed request"})
+		}
+		return
+	}
+	out, err := h.svc.ai.AddSamples(c.Request.Context(), id, label, c.Query("group"), c.GetHeader("Content-Type"), body)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", out)
+}
+
+func (h *Handler) SampleImage(c *gin.Context) {
+	id, _, ok := h.sampleFood(c)
+	if !ok {
+		return
+	}
+	// Gin coi cả hậu tố .jpg là một phần của tên tham số.
+	sha1, hasSuffix := strings.CutSuffix(c.Param("sha1.jpg"), ".jpg")
+	if !hasSuffix || !sampleSHA1.MatchString(sha1) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "sample not found"})
+		return
+	}
+	out, err := h.svc.ai.SampleImage(c.Request.Context(), id, sha1)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Data(http.StatusOK, "image/jpeg", out)
+}
+
+func (h *Handler) DeleteSample(c *gin.Context) {
+	id, _, ok := h.sampleFood(c)
+	if !ok {
+		return
+	}
+	sha1 := c.Param("sha1")
+	if !sampleSHA1.MatchString(sha1) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "sample not found"})
+		return
+	}
+	if err := h.svc.ai.DeleteSample(c.Request.Context(), id, sha1); err != nil {
+		respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) sampleFood(c *gin.Context) (uint, string, bool) {
+	id, ok := httpx.ParseID(c, "id")
+	if !ok {
+		return 0, "", false
+	}
+	label, err := h.svc.repo.foodLabel(c.Request.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "food not found"})
+		} else {
+			respondError(c, err)
+		}
+		return 0, "", false
+	}
+	return id, label, true
+}
+
+func respondError(c *gin.Context, err error) {
+	var ai *aiclient.TrainingHTTPError
+	switch {
+	case errors.As(err, &ai):
+		c.JSON(ai.Status, gin.H{"error": ai.Message})
+	case errors.Is(err, aiclient.ErrTrainingUnavailable):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": aiclient.ErrTrainingUnavailable.Error()})
+	default:
+		_ = c.Error(err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	}
+}

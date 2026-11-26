@@ -80,6 +80,47 @@ func TestCreateMarksRecognizedByThreshold(t *testing.T) {
 	}
 }
 
+func TestScanKeepsModelThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		name, metadata string
+		threshold      float64
+		recognized     bool
+		versioned      bool
+	}{
+		{"version 2", `,"threshold":0.7,"model_version":2`, 0.7, false, true},
+		{"AI cũ", "", 0.6, true, false},
+		{"ngưỡng bằng 0", `,"threshold":0,"model_version":2`, 0, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newTestDB(t)
+			ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"predictions":[{"label":"pho","confidence":0.65}]` + tc.metadata + `}`))
+			}))
+			defer ai.Close()
+			svc := NewService(NewRepository(db), food.NewRepository(db), aiclient.New(ai.URL), 0.6)
+			userID := uuid.New()
+			got, err := svc.Create(t.Context(), CreateInput{UserID: userID, Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved Scan
+			if err := db.First(&saved, got.ScanID).Error; err != nil {
+				t.Fatal(err)
+			}
+			if (saved.Threshold != nil) != tc.versioned || (saved.ModelVersion != nil) != tc.versioned {
+				t.Fatalf("metadata trong DB: %+v", saved)
+			}
+			got, err = svc.Get(got.ScanID, userID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Recognized != tc.recognized || got.Threshold != tc.threshold || (got.Food != nil) != tc.recognized || (tc.versioned && (got.ModelVersion == nil || *got.ModelVersion != 2)) {
+				t.Fatalf("scan: %+v", got)
+			}
+		})
+	}
+}
+
 // recognized được tính lúc trả về, không lưu thành cột: GET /scans và GET /scans/:id cho cùng kết quả với lúc tạo,
 // và khi đổi AI_MIN_CONFIDENCE thì scan cũ được đánh giá lại theo ngưỡng mới.
 func TestRecognizedIsComputedOnRead(t *testing.T) {
@@ -153,6 +194,30 @@ func TestCreateKeepsGivenPredictionsAndSkipsAI(t *testing.T) {
 	}
 	if !called || res.Results[0].FoodName != "Bún bò Huế" || res.FramesConfirmed != nil {
 		t.Fatalf("anh chup 1 lan: called=%v res=%+v", called, res)
+	}
+}
+
+// AI trả mã chuẩn (labels_map.to_dish_code). Món đổi theo mã chuẩn của label: dòng cũ lưu nguyên văn ("Tau_Hu", trước khi
+// Go chuẩn hoá label) vẫn khớp "tau_hu"; 2 dòng cũ cùng mã thì lấy món food_id nhỏ nhất, trừ khi có dòng lưu đúng mã
+// (món so label cũ khớp: "banh_can" thắng "Banh-Can" dù tạo sau). Lượt train gửi AI cùng món đó (food.FoodsByCode).
+// Label gửi tới không theo mã chuẩn (POST /devices/recognitions nhận label tuỳ ý) cũng so theo mã chuẩn: "Phở" -> "pho".
+func TestCreateMatchesLegacyLabel(t *testing.T) {
+	db := newTestDB(t)
+	legacy, twin := food.Food{Name: "Tàu hũ", Label: "Tau_Hu"}, food.Food{Name: "Tàu hũ nước đường", Label: "tau-hu"}
+	oldCan, exact := food.Food{Name: "Bánh căn cũ", Label: "Banh-Can"}, food.Food{Name: "Bánh căn", Label: "banh_can"}
+	for _, f := range []*food.Food{&legacy, &twin, &oldCan, &exact} {
+		if err := db.Create(f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := newTestService(t, db, `[{"label":"tau_hu","confidence":0.9},{"label":"banh_can","confidence":0.06},{"label":"Phở","confidence":0.04}]`, 0.6)
+	res, err := svc.Create(context.Background(), CreateInput{UserID: uuid.New(), Source: UPLOAD, Image: []byte("jpeg"), ImageURL: "http://img/1.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Recognized || len(res.Results) != 3 || res.Results[0].FoodID != legacy.FoodID || res.Results[0].FoodName != "Tàu hũ" ||
+		res.Food == nil || res.Food.FoodID != legacy.FoodID || res.Results[1].FoodID != exact.FoodID || res.Results[2].FoodName != "Phở" {
+		t.Fatalf("dong cu khong khop ma AI: %+v", res)
 	}
 }
 

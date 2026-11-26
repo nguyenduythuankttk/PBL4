@@ -73,7 +73,7 @@ func TestCheckinFlow(t *testing.T) {
 	admin := api.Group("/admin", middleware.RequireAuth(cfg), middleware.RequireRole("admin"))
 	registerStore(api, admin, db, cfg, nil, nil)
 	registerDevice(api, admin, db, cfg)
-	registerScan(api, admin, db, cfg, nil)
+	registerScan(api, admin, db, cfg, nil, newAIClient(cfg))
 	registerCheckin(api, db, cfg)
 
 	token := func(id uuid.UUID, role string) string {

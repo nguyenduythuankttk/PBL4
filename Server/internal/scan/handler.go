@@ -164,6 +164,7 @@ func (h *Handler) UploadRecognition(c *gin.Context) {
 		Latitude:        form.Lat,
 		Longitude:       form.Lng,
 		Predictions:     preds,
+		ModelMetadata:   aiclient.ModelMetadata{Threshold: form.Threshold, ModelVersion: form.ModelVersion},
 		FramesConfirmed: &form.FramesConfirmed,
 		StartedAt:       h.startedAt(deviceID),
 	})
@@ -216,7 +217,7 @@ func (h *Handler) UploadFrame(c *gin.Context) {
 		frames := uint(fr.Streak)
 		res, err := h.svc.Create(c.Request.Context(), CreateInput{
 			UserID: userID, DeviceID: &deviceID, Source: ESP32, Image: data, ImageURL: url,
-			Predictions: fr.Result, FramesConfirmed: &frames, StartedAt: h.startedAt(deviceID),
+			ModelMetadata: fr.ModelMetadata, Predictions: fr.Result, FramesConfirmed: &frames, StartedAt: h.startedAt(deviceID),
 		})
 		if err != nil {
 			h.images.Discard(c, []string{url})

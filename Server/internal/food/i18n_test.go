@@ -41,6 +41,7 @@ func newI18nRouter(db *gorm.DB) *gin.Engine {
 	r := gin.New()
 	r.GET("/foods", h.ListFoods)
 	r.GET("/foods/:id", h.GetFood)
+	r.POST("/admin/foods", h.CreateFood)
 	r.PATCH("/admin/foods/:id", h.UpdateFood)
 	r.DELETE("/admin/foods/:id", h.DeleteFood)
 	r.POST("/admin/foods/import", h.Import)
@@ -333,5 +334,109 @@ func TestImportRealFile(t *testing.T) {
 	first := dump(t, db)
 	if w, out = do(t, r, call{method: "POST", path: "/admin/foods/import", body: string(data)}); out["skipped"] != 30.0 || dump(t, db) != first {
 		t.Fatalf("lan 2: %d %v", w.Code, out)
+	}
+}
+
+// Label lưu dạng mã chuẩn = AI labels_map.to_dish_code: AI dùng mã này làm tên lớp và trả về khi dự đoán.
+// Trùng so theo mã chuẩn, kể cả với dòng cũ lưu nguyên văn trước khi Go chuẩn hoá (AI sẽ gộp 2 món vào 1 lớp).
+func TestLabelIsCanonical(t *testing.T) {
+	for in, want := range map[string]string{
+		"Tàu hũ": "tau_hu", "Tau-Hu": "tau_hu", " Bún bò Huế ": "bun_bo_hue", "Đậu đỏ": "dau_do",
+		"__Chè  3 màu!!": "che_3_mau", "ﬁsh ½": "fish_12", "日本": "", " - ": "",
+	} {
+		if got := CanonicalLabel(in); got != want {
+			t.Errorf("CanonicalLabel(%q) = %q, muon %q", in, got, want)
+		}
+	}
+
+	db := newI18nDB(t)
+	r := newI18nRouter(db)
+	create := func(label string) (*httptest.ResponseRecorder, map[string]any) {
+		return do(t, r, call{method: "POST", path: "/admin/foods",
+			body: fmt.Sprintf(`{"name":"Món","label":%q,"search_key":[],"image_urls":["http://img/1.jpg"],"sizes":["M"]}`, label)})
+	}
+	if w, out := create("Tàu hũ"); w.Code != 201 || out["label"] != "tau_hu" {
+		t.Fatalf("tao: %d %v", w.Code, out)
+	}
+	if w, out := create("Tau-Hu"); w.Code != 409 || out["error"] != "label already exists" {
+		t.Fatalf("trung ma chuan: %d %v", w.Code, out)
+	}
+	if w, out := create("日本!"); w.Code != 400 || out["error"] != "label must contain latin letters or digits" {
+		t.Fatalf("label rong sau chuan hoa: %d %v", w.Code, out)
+	}
+
+	legacy := Food{Name: "Bánh căn", Label: "Banh-Can"} // dòng cũ, lưu nguyên văn
+	if err := db.Create(&legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := create("banh can"); w.Code != 409 {
+		t.Fatalf("trung dong cu: %d", w.Code)
+	}
+	path := fmt.Sprintf("/admin/foods/%d", legacy.FoodID)
+	for _, tc := range []struct {
+		label, want string
+		code        int
+	}{
+		{"Banh-Can", "banh_can", 200}, // sửa món, gửi lại label cũ: lưu mã chuẩn
+		{" Bún bò Huế ", "bun_bo_hue", 200},
+		{"Tau Hu", "", 409}, // mã của món tàu hũ
+		{"?", "", 400},
+	} {
+		w, out := do(t, r, call{method: "PATCH", path: path, body: fmt.Sprintf(`{"label":%q}`, tc.label)})
+		if w.Code != tc.code || (tc.want != "" && out["label"] != tc.want) {
+			t.Fatalf("PATCH %q: %d %v", tc.label, w.Code, out)
+		}
+	}
+
+	// 2 dòng cũ đã trùng mã: sửa dòng nào về mã đó cũng 409, kể cả dòng food_id nhỏ (dòng scan / train đang chọn)
+	twinA, twinB := Food{Name: "Bánh xèo", Label: "Banh-Xeo"}, Food{Name: "Bánh xèo miền Tây", Label: "BANH XEO"}
+	for _, f := range []*Food{&twinA, &twinB} {
+		if err := db.Create(f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []uint{twinA.FoodID, twinB.FoodID} {
+		if w, out := do(t, r, call{method: "PATCH", path: fmt.Sprintf("/admin/foods/%d", id), body: `{"label":"banh xeo"}`}); w.Code != 409 {
+			t.Fatalf("PATCH dong cu trung ma %d: %d %v", id, w.Code, out)
+		}
+	}
+}
+
+// Import lưu mã chuẩn như POST /admin/foods và tìm món có sẵn theo mã chuẩn: file ghi "Tau-Hu" khi đã có "tau_hu" không
+// thêm món thứ 2 cùng mã (AI gộp 2 món vào 1 lớp, món sau không bao giờ được nhận ra); dòng cũ "Mi-Quang" được cập nhật.
+func TestImportCanonicalLabel(t *testing.T) {
+	db := newI18nDB(t)
+	r := newI18nRouter(db)
+	if err := db.Create(&Food{Name: "Mì Quảng", Label: "Mi-Quang"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	item := func(label, name string) string {
+		return fmt.Sprintf(`{"label":%q,"region":"trung","allergens":[],"translations":{"vi":{"name":%q}}}`, label, name)
+	}
+	imp := func(items ...string) (*httptest.ResponseRecorder, map[string]any) {
+		return do(t, r, call{method: "POST", path: "/admin/foods/import", body: "[" + strings.Join(items, ",") + "]"})
+	}
+	if w, out := imp(item("Tàu hũ", "Tàu hũ"), item("tau-hu", "Tàu hũ")); w.Code != 400 ||
+		out["error"] != "label already exists" || out["index"] != 1.0 || out["label"] != "tau-hu" {
+		t.Fatalf("2 mon cung ma trong file: %d %v", w.Code, out)
+	}
+	if w, out := imp(item("日本", "Món Nhật")); w.Code != 400 || out["error"] != "label must contain latin letters or digits" || out["label"] != "日本" {
+		t.Fatalf("label rong sau chuan hoa: %d %v", w.Code, out)
+	}
+	for _, tc := range []struct {
+		file             []string
+		created, skipped float64
+	}{
+		{[]string{item("mi quang", "Mì Quảng"), item("Tàu hũ", "Tàu hũ")}, 1, 0}, // dòng cũ Mi-Quang: updated
+		{[]string{item("Mi_Quang", "Mì Quảng"), item("Tau-Hu", "Tàu hũ")}, 0, 2}, // lần 2 ghi khác: vẫn 2 món đó
+	} {
+		w, out := imp(tc.file...)
+		var labels []string
+		if err := db.Model(&Food{}).Order("food_id").Pluck("label", &labels).Error; err != nil {
+			t.Fatal(err)
+		}
+		if w.Code != 200 || out["created"] != tc.created || out["skipped"] != tc.skipped || strings.Join(labels, ",") != "Mi-Quang,tau_hu" {
+			t.Fatalf("import %v: %d %v, labels %v", tc.file, w.Code, out, labels)
+		}
 	}
 }

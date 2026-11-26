@@ -33,7 +33,11 @@ let collecting = null
 
 const summary = (id) => {
   const s = samples[id] ?? []
-  return { count: s.length, groups: new Set(s.map((x) => x.group)).size }
+  const count = s.length
+  const groups = new Set(s.map((x) => x.group)).size
+  // ready / reason như AI (bản mẫu chỉ xét số ảnh, số nhóm)
+  const reason = [count < 30 && `có ${count} ảnh (cần ≥ 30)`, groups < 3 && `có ${groups} nhóm ảnh (cần ≥ 3)`].filter(Boolean).join('; ') || null
+  return { count, groups, ready: !reason, reason }
 }
 const wait = (ms = 250) => new Promise((ok) => setTimeout(ok, ms))
 const fail = (status, error) => Object.assign(new Error(error), { status, code: error })

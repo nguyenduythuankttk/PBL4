@@ -34,6 +34,8 @@ type DeviceQuery struct {
 //	frames_confirmed  số khung liên tiếp cùng 1 món vượt ngưỡng trước khi chốt (vd 5)
 //	lat, lng          tuỳ chọn
 type RecognitionForm struct {
+	Threshold       *float64              `form:"threshold" binding:"omitempty,min=0,max=1"`
+	ModelVersion    *int                  `form:"model_version" binding:"omitempty,min=1"`
 	Image           *multipart.FileHeader `form:"image"            binding:"required"`
 	Predictions     string                `form:"predictions"      binding:"required"`
 	FramesConfirmed uint                  `form:"frames_confirmed" binding:"required,min=1,max=1000"`
@@ -53,6 +55,7 @@ type ConfirmRequest struct {
 
 // CreateInput là dữ liệu handler gom lại (từ app hoặc ESP32) để đưa cho service
 type CreateInput struct {
+	aiclient.ModelMetadata
 	UserID    uuid.UUID
 	DeviceID  *uint
 	Source    SourceType
@@ -91,8 +94,9 @@ type Response struct {
 	// Recognized: dự đoán cao nhất đạt ngưỡng. false = "không nhận diện được / không phải món ăn",
 	// khi đó Results vẫn có top-5 để xem chi tiết nhưng app/web không được hiện như món đã nhận diện.
 	Recognized bool `json:"recognized"`
-	// Threshold: ngưỡng đang dùng (AI_MIN_CONFIDENCE), để app/web vẽ vạch ngưỡng mà không ghi cứng con số.
-	Threshold float64 `json:"threshold"`
+	// Threshold: ngưỡng của lượt quét (scan cũ dùng AI_MIN_CONFIDENCE), để app/web vẽ vạch ngưỡng mà không ghi cứng con số.
+	Threshold    float64 `json:"threshold"`
+	ModelVersion *int    `json:"model_version"`
 	// FramesConfirmed: số khung liên tiếp đã chốt (luồng stream). null = ảnh chụp 1 lần, không qua bước chốt.
 	FramesConfirmed *uint `json:"frames_confirmed"`
 	// Food (N2): món của scan, tên 3 thứ tiếng + mã dị ứng, để kiosk / app khỏi gọi thêm /foods/:id.

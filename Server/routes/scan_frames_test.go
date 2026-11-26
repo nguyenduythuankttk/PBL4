@@ -84,7 +84,8 @@ func TestDeviceFramesConfirmOnceViaAI(t *testing.T) {
 	router := func(aiURL string) *gin.Engine {
 		r := gin.New()
 		api := r.Group("/api/v1")
-		registerScan(api, api.Group("/admin"), db, &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: aiURL, AIMinConfidence: 0.6}, upload.New(local))
+		cfg := &config.Config{JWT: config.JWTConfig{Secert: "test"}, AIURL: aiURL, AIMinConfidence: 0.6}
+		registerScan(api, api.Group("/admin"), db, cfg, upload.New(local), newAIClient(cfg))
 		return r
 	}
 	r := router(ai.URL)

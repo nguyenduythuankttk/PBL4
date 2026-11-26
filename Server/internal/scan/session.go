@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nguyenduythuankttk/PBL4/server/internal/device"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
 	"github.com/nguyenduythuankttk/PBL4/server/middleware"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/httpx"
@@ -34,6 +35,7 @@ const (
 // Cùng 1 món >= threshold ở confirmFrames khung liên tiếp thì chốt; kết quả = trung bình top-k của đúng các khung đó.
 // Bỏ phần reset_frames của decision.py: phiên điện thoại kết thúc ngay khi chốt nên không có "nhấc món ra rồi đặt lại".
 type decider struct {
+	modelVersion  int
 	threshold     float64
 	confirmFrames int
 	candidate     string
@@ -129,8 +131,11 @@ func (s *Sessions) Open(c *gin.Context) {
 		return
 	}
 	now := s.now()
+	// ngưỡng của model AI đang chạy (aiclient nhớ, chưa biết thì hỏi AI GET /models); AI lỗi thì AI_MIN_CONFIDENCE.
+	// app chỉ đọc ngưỡng ở đây; khung nào AI gửi ngưỡng khác thì phiên đếm lại theo ngưỡng đó.
+	threshold := EffectiveThreshold(s.h.svc.ai.Threshold(c.Request.Context()), s.h.svc.minConfidence)
 	ps := &phoneSession{userID: userID, startedAt: now, expiresAt: now.Add(sessionTTL), status: SessionScanning,
-		dec: decider{threshold: s.h.svc.minConfidence, confirmFrames: s.confirmFrames}}
+		dec: decider{threshold: threshold, confirmFrames: s.confirmFrames}}
 	id := uuid.NewString()
 	s.mu.Lock()
 	// dọn phiên hết hạn; mỗi người 1 phiên: phiên cũ của người này bị huỷ, khung gửi vào đó trả 404
@@ -146,7 +151,7 @@ func (s *Sessions) Open(c *gin.Context) {
 		"status":         ps.status,
 		"fps":            sessionFPS,
 		"confirm_frames": s.confirmFrames,
-		"threshold":      s.h.svc.minConfidence,
+		"threshold":      threshold,
 		"timeout_s":      int(sessionTimeout / time.Second),
 		"expires_at":     ps.expiresAt.UTC(),
 	})
@@ -185,29 +190,42 @@ func (s *Sessions) Frame(c *gin.Context) {
 	}
 	if s.now().Sub(ps.startedAt) > sessionTimeout {
 		ps.status = SessionNotRecognized
-		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil})
+		c.JSON(http.StatusOK, gin.H{"status": ps.status, "streak": 0, "top": nil, "scan": nil, "threshold": ps.dec.threshold})
 		return
 	}
 	// app chờ từng khung: hạn như khung camera (AI_TIMEOUT_FRAMES), không phải hạn ảnh chụp 1 lần
 	ctx, cancel := context.WithTimeout(c.Request.Context(), s.h.svc.ai.FrameTimeout)
-	preds, err := s.h.svc.ai.Predict(ctx, data)
+	prediction, err := s.h.svc.ai.PredictWithModel(ctx, data)
 	cancel()
 	if err != nil {
 		log.Printf("scan session: goi AI loi: %v", err)
 		respondError(c, ErrAIUnavailable)
 		return
 	}
+	// Hai version có thể trả cùng nhãn. Chỉ lấy trung bình các khung cùng model và ngưỡng.
+	threshold := EffectiveThreshold(prediction.Threshold, s.h.svc.minConfidence)
+	var version int
+	if prediction.ModelVersion != nil {
+		version = *prediction.ModelVersion
+	}
+	if version != ps.dec.modelVersion || threshold != ps.dec.threshold {
+		ps.dec = decider{threshold: threshold, modelVersion: version, confirmFrames: s.confirmFrames}
+	}
+	preds := prediction.Predictions
 	sort.SliceStable(preds, func(i, j int) bool { return preds[i].Confidence > preds[j].Confidence })
 	streak, result := ps.dec.update(preds)
 
-	out := gin.H{"status": ps.status, "streak": streak, "top": nil, "scan": nil}
+	// threshold: ngưỡng AI gửi kèm khung này (khung chốt dùng đúng ngưỡng đó), app vẽ vạch ngưỡng không ghi cứng
+	out := gin.H{"status": ps.status, "streak": streak, "top": nil, "scan": nil, "threshold": ps.dec.threshold}
 	if len(preds) > 0 {
-		if foods, err := s.h.svc.foods.FindByLabels([]string{preds[0].Label}); err == nil && len(foods) > 0 {
-			out["top"] = gin.H{"food_id": foods[0].FoodID, "food_name": foods[0].Name, "confidence": preds[0].Confidence}
+		if byCode, err := s.h.svc.foods.FoodsByCode(); err == nil {
+			if f, ok := byCode[food.CanonicalLabel(preds[0].Label)]; ok {
+				out["top"] = gin.H{"food_id": f.FoodID, "food_name": f.Name, "confidence": preds[0].Confidence}
+			}
 		}
 	}
 	if result != nil {
-		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt)
+		res, ok := s.save(c, userID, data, result, uint(streak), ps.startedAt, prediction.ModelMetadata)
 		if !ok {
 			ps.dec.candidate, ps.dec.window = "", nil // lưu lỗi: đếm lại, khung sau vẫn chốt được
 			return
@@ -219,13 +237,13 @@ func (s *Sessions) Frame(c *gin.Context) {
 }
 
 // save lưu khung vừa chốt thành scan (source Phone). Lỗi thì đã ghi response và xoá ảnh vừa tải.
-func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time) (*Response, bool) {
+func (s *Sessions) save(c *gin.Context, userID uuid.UUID, img []byte, result []aiclient.Prediction, frames uint, startedAt time.Time, model aiclient.ModelMetadata) (*Response, bool) {
 	url, ok := s.h.images.PutBytes(c, img)
 	if !ok {
 		return nil, false
 	}
 	res, err := s.h.svc.Create(c.Request.Context(), CreateInput{
-		UserID: userID, Source: PHONE, Image: img, ImageURL: url, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
+		UserID: userID, Source: PHONE, Image: img, ImageURL: url, ModelMetadata: model, Predictions: result, FramesConfirmed: &frames, StartedAt: &startedAt,
 	})
 	if err != nil {
 		s.h.images.Discard(c, []string{url})
