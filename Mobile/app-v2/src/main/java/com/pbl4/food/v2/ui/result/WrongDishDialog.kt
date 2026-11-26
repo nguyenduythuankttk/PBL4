@@ -84,9 +84,9 @@ fun WrongDishDialog(
             guesses.forEachIndexed { i, g ->
                 ChoiceRow(g.foodId == selected, seed = 401 + i, onClick = { onSelect(g.foodId) }) {
                     Radio(g.foodId == selected, w * 0.07f)
-                    FoodSticker(contentDescription = g.name, size = w * 0.15f)
+                    FoodSticker(contentDescription = g.name, size = w * 0.15f, sourceLanguage = g.lang)
                     Text(
-                        translatedText(g.name), style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.Normal), color = c.ink,
+                        translatedText(g.name, g.lang), style = scaled(BumpScale.sp(0.08f, 24f, 32f), FontWeight.Normal), color = c.ink,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }

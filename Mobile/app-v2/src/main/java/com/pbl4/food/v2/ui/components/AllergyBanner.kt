@@ -30,7 +30,7 @@ fun AllergyBanner(allergens: List<String>, modifier: Modifier = Modifier) {
     val c = BumpTheme.colors
     val shape = BumpTheme.shapes.button
     // Rỗng = chưa có thông tin dị ứng: vẫn hiện dải (spec 1.15), không để khách hiểu nhầm là "không có chất gây dị ứng".
-    // Tên chất dị ứng KHÔNG dịch máy (hợp đồng đa ngôn ngữ, an toàn cho khách): giữ nguyên văn tới khi có nhãn cố định theo mã.
+    // Tên chất dị ứng KHÔNG dịch máy (hợp đồng đa ngôn ngữ, an toàn cho khách): đã lấy theo mã từ values-<lang> (allergenNames).
     val text = if (allergens.isEmpty()) stringResource(R.string.detail_allergy_unknown)
     else stringResource(R.string.detail_allergy, allergens.joinToString(stringResource(R.string.list_separator)))
     Row(

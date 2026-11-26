@@ -109,7 +109,7 @@ private fun ProfileTab.icon(): Int = when (this) {
 data class ProfilePost(val id: String, val imageUrl: String?, val reactions: Int)
 
 @Immutable
-data class BookDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean)
+data class BookDish(val label: String, val name: String, val foodId: Long?, val tried: Boolean, val lang: String = "vi")
 
 /**
  * 1 bưu thiếp = 1 quán đã check-in (Q1 17/11). [note] = ngày đến "17/11/2026"; [foodLabel] = món của lượt quét khi
@@ -119,10 +119,13 @@ data class BookDish(val label: String, val name: String, val foodId: Long?, val 
 data class Postcard(val storeName: String, val note: String, val foodLabel: String? = null, val stallVariant: Int = 0)
 
 @Immutable
-data class ScanItem(val id: Long, val foodName: String, val foodId: Long?, val createdAtMillis: Long?, val confidence: Float, val recognized: Boolean)
+data class ScanItem(
+    val id: Long, val foodName: String, val foodId: Long?, val createdAtMillis: Long?, val confidence: Float, val recognized: Boolean,
+    val lang: String = "vi",
+)
 
 @Immutable
-data class SavedItem(val id: Long, val name: String, val isStore: Boolean, val stallVariant: Int = 0)
+data class SavedItem(val id: Long, val name: String, val isStore: Boolean, val stallVariant: Int = 0, val lang: String = "vi")
 
 /** 1 mốc Dấu chân = 1 lần check-in quán ([dateText] đã định dạng "12/11"; [stallVariant] chọn tranh quán). */
 @Immutable
@@ -368,7 +371,7 @@ private fun BookTab(book: List<BookDish>, tried: Int, postcards: List<Postcard>,
             // 5 × 0,17W + 4 khe 0,03W = 0,97W: rộng hơn lề trang nên tràn đều 2 bên (SUA-LAN-2 mục 4)
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.requiredWidth(w * 0.97f)) {
                 chunk.forEach { dish ->
-                    val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name))
+                    val description = stringResource(if (dish.tried) R.string.cd_dish_tried else R.string.cd_dish_untried, translatedText(dish.name, dish.lang))
                     Box(
                         Modifier
                             .size(w * 0.17f)
@@ -442,7 +445,7 @@ private fun ScansList(scans: List<ScanItem>, w: Dp, onScan: (ScanItem) -> Unit) 
     if (scans.isEmpty()) { EmptyLine(stringResource(R.string.profile_scans_empty), BumpIcons.Camera); return }
     Column {
         scans.forEachIndexed { i, scan ->
-            val name = if (scan.recognized) translatedText(scan.foodName) else stringResource(R.string.profile_scan_unknown)
+            val name = if (scan.recognized) translatedText(scan.foodName, scan.lang) else stringResource(R.string.profile_scan_unknown)
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { onScan(scan) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -538,7 +541,7 @@ private fun SavedGrid(saved: List<SavedItem>, w: Dp, onFood: (Long) -> Unit, onS
                             Column(Modifier.fillMaxSize().background(c.paper), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                                 if (item.isStore) StallPicture(Modifier.size(cell * 0.62f), item.stallVariant)
                                 else FoodSticker("", size = cell * 0.62f, food = item.name)
-                                Text(if (item.isStore) item.name else translatedText(item.name), style = scaled(BumpScale.sp(0.05f, 15f, 20f), FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                Text(if (item.isStore) item.name else translatedText(item.name, item.lang), style = scaled(BumpScale.sp(0.05f, 15f, 20f), FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                             }
                         }
                         ColorIcon(BumpIcons.Bookmark, w * 0.075f, Modifier.align(Alignment.TopEnd).offset(x = -(w * 0.02f), y = -(w * 0.01f)), fill = c.brick)

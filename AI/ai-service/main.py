@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 import config
-from classifier import Classifier
+from classifier import make_classifier
 from console import use_utf8_output
 from decision import DecisionMaker
 from labels_map import to_dish_code
@@ -25,11 +25,11 @@ WINDOW = "PBL4 - nhan dien mon an"
 GREEN, YELLOW, GRAY, WHITE = (0, 200, 0), (0, 200, 255), (170, 170, 170), (255, 255, 255)
 
 
-def draw(frame, top, d):
+def draw(frame, top, d, d_threshold):
     label, conf = top[0]
     if d.confirmed:
         text, color = f"DA CHOT: {d.confirmed}", GREEN
-    elif conf >= config.CONF_THRESHOLD:
+    elif conf >= d_threshold:
         text, color = f"Dang xac nhan: {label} ({d.streak}/{config.CONFIRM_FRAMES})", YELLOW
     else:
         text, color = "Khong nhan dien duoc", GRAY
@@ -41,7 +41,7 @@ def draw(frame, top, d):
     #     cv2.putText(frame, f"{lb}: {c:.1%}", (10, 54 + 22 * i), cv2.FONT_HERSHEY_SIMPLEX, 0.55, WHITE, 1)
     # --- Bản mới: chỉ hiện 1 dòng (1 món) ---
     # Chỉ kèm % khi khung hiện tại đúng là món đang hiển thị
-    if conf >= config.CONF_THRESHOLD and (not d.confirmed or label == d.confirmed):
+    if conf >= d_threshold and (not d.confirmed or label == d.confirmed):
         text += f" - {conf:.1%}"
     cv2.rectangle(frame, (0, 0), (frame.shape[1], 40), (0, 0, 0), -1)
     cv2.putText(frame, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
@@ -57,7 +57,7 @@ def run_image(path, prep, clf):
 
 
 def run_live(source, prep, clf):
-    decider = DecisionMaker(config.CONF_THRESHOLD, config.CONFIRM_FRAMES, config.RESET_FRAMES)
+    decider = DecisionMaker(clf.threshold, config.CONFIRM_FRAMES, config.RESET_FRAMES)  # ngưỡng của version model
     reporter = Reporter()
     reader = LatestFrameReader(source).start()
     interval = 1.0 / config.INFER_FPS
@@ -79,7 +79,7 @@ def run_live(source, prep, clf):
                     print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
                     # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi kèm kết quả ở luồng nền
                     reporter.report(frame, top, d.streak)
-            draw(frame, top, d)
+            draw(frame, top, d, decider.threshold)
             cv2.imshow(WINDOW, frame)
             key = cv2.waitKey(15) & 0xFF
             if key == ord("q") or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
@@ -97,7 +97,7 @@ def main():
     args = ap.parse_args()
 
     prep = Preprocessor(config.MODEL_DIR / "preprocess.json")
-    clf = Classifier(config.MODEL_DIR)
+    clf = make_classifier()
     if args.image:
         run_image(args.image, prep, clf)
     else:

@@ -45,6 +45,8 @@ if __name__ == "__main__":
 
     code, out = post(url, *multipart("file", jpg))
     assert code == 200 and out["predictions"][0] == {"label": "bun_bo_hue", "confidence": 0.9}, out
+    # 26/11: thêm ngưỡng + version của model đang chạy (classifier giả không có -> giá trị dự phòng)
+    assert out["threshold"] == config.CONF_THRESHOLD and out["model_version"] == 1, out
     assert post(url, "image/jpeg", jpg)[0] == 200
     assert post(url, "image/jpeg", b"not an image")[0] == 400
 
@@ -54,6 +56,7 @@ if __name__ == "__main__":
     assert outs[0]["status"] == "confirming" and outs[0]["streak"] == 1 and not outs[0]["just_confirmed"], outs[0]
     done = outs[config.CONFIRM_FRAMES - 1]
     assert done["just_confirmed"] and done["status"] == "confirmed", done
+    assert done["threshold"] == config.CONF_THRESHOLD and done["model_version"] == 1, done
     assert done["result"][0] == {"label": "bun_bo_hue", "confidence": 0.9} and len(done["result"]) == 2, done
     assert outs[-1]["status"] == "confirmed" and not outs[-1]["just_confirmed"] and "result" not in outs[-1], outs[-1]
     assert post(f"http://127.0.0.1:{httpd.server_port}/frames/8", "image/jpeg", jpg)[1]["streak"] == 1

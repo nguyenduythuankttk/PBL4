@@ -35,6 +35,7 @@ import com.pbl4.food.v2.data.AppGraph
 import com.pbl4.food.v2.data.AppLanguage
 import com.pbl4.food.v2.data.LanguageState
 import com.pbl4.food.v2.data.TranslationKey
+import com.pbl4.food.v2.data.isVietnameseCopy
 import com.pbl4.food.v2.data.needsTranslation
 import com.pbl4.food.v2.data.splitTranslationText
 import kotlinx.coroutines.CoroutineScope
@@ -97,13 +98,23 @@ fun currentAppLanguage(): String = LocalLanguage.current.tag
 @Composable
 fun languageSelection(): String = LocalLanguage.current.selection
 
-/** Read only the Vietnamese source resource, translate the full sentence, then interpolate locally. */
+/**
+ * Bản dịch sẵn trong values-en/ja (sinh từ i18n/ui.tsv) đi trước: không cần mạng, đúng nghĩa ("Đăng nhập" là "Log in",
+ * dịch máy ra "Logging in"). Chỉ câu values-* còn chép y tiếng Việt (ô en/ja trống), hoặc ngôn ngữ ngoài 3 thứ tiếng,
+ * mới dịch máy cả câu. Tham số luôn điền tại máy, sau khi đã có câu.
+ */
 @Composable
 fun stringResource(id: Int, vararg formatArgs: Any): String {
-    val resources = rememberSourceResources()
+    val resources = rememberResources("vi")
     val source = resources.getString(id)
     val name = resources.getResourceEntryName(id)
-    val template = if (isFixedLabel(name)) source else translatedText(source)
+    val target = currentAppLanguage()
+    val prepared = rememberResources(target).getString(id)
+    val template = when {
+        isFixedLabel(name) -> source
+        !isVietnameseCopy(prepared, source, target) -> prepared
+        else -> translatedText(source)
+    }
     return if (formatArgs.isEmpty()) template else {
         val locale = Locale.forLanguageTag(currentAppLanguage())
         runCatching { String.format(locale, template, *formatArgs) }
@@ -137,38 +148,43 @@ fun translatedText(text: String, sourceLanguage: String = "vi"): String {
 
 /** Untranslated Vietnamese source text, e.g. a query the Vietnamese catalog must match. */
 @Composable
-fun sourceString(id: Int): String = rememberSourceResources().getString(id)
+fun sourceString(id: Int): String = rememberResources("vi").getString(id)
 
 /** Keyed on the configuration, so a configuration change is picked up. */
 @Composable
-private fun rememberSourceResources(): Resources {
+private fun rememberResources(tag: String): Resources {
     val context = LocalContext.current
     val config = LocalConfiguration.current
-    return remember(context, config) { sourceResources(context) }
+    return remember(context, config, tag) { localeResources(context, tag) }
 }
 
-private fun sourceResources(context: Context): Resources = context.createConfigurationContext(
-    Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("vi")) },
+private fun localeResources(context: Context, tag: String): Resources = context.createConfigurationContext(
+    Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) },
 ).resources
 
 // Language and brand names stay as written ("Google" must not become "グーグル").
+// list_separator is not fixed any more: values-ja has "、", and ", " has no letter, so it is never machine-translated.
 private fun isFixedLabel(name: String) = name == "app_name" || name in setOf("lang_vi", "lang_en", "lang_ja", "login_google") ||
-    name.startsWith("lang_short_") || name.startsWith("showcase_sample_") || name == "list_separator"
+    name.startsWith("lang_short_") || name.startsWith("showcase_sample_")
 
 private val toastScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 fun localizedToast(context: Context, id: Int, long: Boolean = false) {
     val application = context.applicationContext
     toastScope.launch {
-        val source = sourceResources(application).getString(id)
+        val source = localeResources(application, "vi").getString(id)
         val target = AppLanguage.current(application)
+        val prepared = localeResources(application, target).getString(id) // như stringResource: bản dịch sẵn đi trước
+        val copy = isVietnameseCopy(prepared, source, target)
         val repository = AppGraph.translations
         val key = TranslationKey("vi", target, source)
-        if (needsTranslation(source, "vi", target)) {
+        if (copy && needsTranslation(source, "vi", target)) {
             repository.request(key)
             withTimeoutOrNull(2_000) { repository.state.first { key in it.values || key in it.failed } }
         }
         // A rapid language switch must not show a toast translated for the previous language.
+        // (A prepared string never waits, so its language cannot change before it shows.)
         val latest = key.copy(target = AppLanguage.current(application))
-        Toast.makeText(application, repository.state.value.values[latest] ?: source, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        val text = if (!copy) prepared else repository.state.value.values[latest] ?: source
+        Toast.makeText(application, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 }

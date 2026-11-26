@@ -96,7 +96,8 @@ private val BowlFoods = setOf(
 
 /**
  * Sticker món (spec 1.5): tranh vẽ tay có sẵn viền kem (asset-food-*). [food] = mã hoặc tên món; null thì lấy theo [contentDescription].
- * [contentDescription] là tên nguồn tiếng Việt, được dịch tại đây; không truyền câu đã dịch/định dạng vào tham số này.
+ * [contentDescription] là tên món như API trả, được dịch tại đây từ [sourceLanguage] (tiếng của tên đó, mặc định vi);
+ * không truyền câu đã dịch/định dạng vào tham số này.
  * [untried] = sticker khóa: bát / đĩa trống nét chì (bowl_empty / plate_empty, lượt C), không lộ món.
  * Món ngoài 30 lớp: icon tô vẽ tay trong nền tròn kem (không vẽ món bằng code, quy tắc 0A).
  */
@@ -108,10 +109,11 @@ fun FoodSticker(
     size: Dp = 200.dp,
     untried: Boolean = false,
     food: String? = null,
+    sourceLanguage: String = "vi",
 ) {
     val c = BumpTheme.colors
     // Keep the original name for asset lookup; only the spoken label is translated.
-    val label = translatedText(contentDescription)
+    val label = translatedText(contentDescription, sourceLanguage)
     val key = food ?: contentDescription
     val res = foodStickerRes(key)
     val filter = if (untried) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null

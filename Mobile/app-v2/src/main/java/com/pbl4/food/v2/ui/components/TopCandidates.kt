@@ -23,8 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.pbl4.food.v2.R
 import com.pbl4.food.v2.ui.theme.BumpTheme
 
-/** Một món trong kết quả nhận diện: tên + độ tin cậy 0..1 (lấy từ API, không tự tính); [foodId] để mở Trang 6. */
-data class Candidate(val name: String, val confidence: Float, val foodId: Long = 0)
+/**
+ * Một món trong kết quả nhận diện: tên + độ tin cậy 0..1 (lấy từ API, không tự tính); [foodId] để mở Trang 6;
+ * [lang] = tiếng của [name] (xem parseScan), truyền vào translatedText.
+ */
+data class Candidate(val name: String, val confidence: Float, val foodId: Long = 0, val lang: String = "vi")
 
 /**
  * Hộp "các món gần giống" ở Trang 5 (spec 1.14): tối đa 4 dòng, mỗi dòng tên món + thanh vàng nghệ tô đặc.
@@ -46,7 +49,7 @@ fun TopCandidates(candidates: List<Candidate>, modifier: Modifier = Modifier, ba
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         candidates.forEach { item ->
-            val name = translatedText(item.name)
+            val name = translatedText(item.name, item.lang)
             val description = stringResource(R.string.cd_candidate, name, percentOf(item.confidence))
             Row(
                 Modifier

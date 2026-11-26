@@ -46,7 +46,7 @@ fun buildRegions(region: FoodRegion, foods: List<FoodBrief>, triedNewestFirst: L
     val labels = FoodRegions.byRegion.getValue(region)
     val dishes = labels
         .sortedByDescending { it in tried } // sắp xếp ổn định: giữ thứ tự bảng trong từng nhóm
-        .map { l -> RegionDish(l, byLabel[l]?.name ?: fallbackName(l), byLabel[l]?.id, l in tried) }
+        .map { l -> RegionDish(l, byLabel[l]?.name ?: fallbackName(l), byLabel[l]?.id, l in tried, byLabel[l]?.lang ?: "vi") }
     return RegionsUiState(
         region = region,
         dishes = dishes,
@@ -62,7 +62,7 @@ fun buildBook(foods: List<FoodBrief>, triedNewestFirst: List<String>): List<Book
     val tried = triedNewestFirst.toSet()
     return FoodRegion.entries.flatMap { FoodRegions.byRegion.getValue(it) }
         .sortedByDescending { it in tried }
-        .map { l -> BookDish(l, byLabel[l]?.name ?: fallbackName(l), byLabel[l]?.id, l in tried) }
+        .map { l -> BookDish(l, byLabel[l]?.name ?: fallbackName(l), byLabel[l]?.id, l in tried, byLabel[l]?.lang ?: "vi") }
 }
 
 /** Check-in bằng quét cách lượt quét tối đa bao lâu thì ghép được với lượt quét đó (ghép tạm A5, khi server chưa trả món). */
@@ -115,7 +115,10 @@ fun buildFootprints(checkins: List<CheckinItem>, zone: TimeZone = TimeZone.getDe
 
 fun Scan.toItem(): ScanItem {
     val top = results.firstOrNull()
-    return ScanItem(id, top?.name.orEmpty(), top?.foodId?.takeIf { it > 0 }, createdAtMillis, top?.confidence ?: 0f, recognized && top != null)
+    return ScanItem(
+        id, top?.name.orEmpty(), top?.foodId?.takeIf { it > 0 }, createdAtMillis, top?.confidence ?: 0f, recognized && top != null,
+        top?.lang ?: "vi",
+    )
 }
 
 /** [myId] = người đang đăng nhập: bài của mình có nút ⋯ Sửa / Xoá (A4). */

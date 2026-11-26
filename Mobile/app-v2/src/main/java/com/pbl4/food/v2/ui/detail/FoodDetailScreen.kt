@@ -150,7 +150,7 @@ fun FoodDetailScreen(
                     // Khối tranh + hàng ngôn ngữ vắt ngang mép dưới (nửa trên nằm trên nền vàng)
                     Box {
                         Column {
-                            Hero(state.name, state.stickerKey, heroH)
+                            Hero(state.name, state.stickerKey, heroH, state.lang.code)
                             Spacer(Modifier.height(ChipsHeight / 2))
                         }
                         LanguageChips(
@@ -198,7 +198,7 @@ fun FoodDetailScreen(
  * sticker món lớn ở giữa. Ảnh K3 chỉ liền mạch theo chiều ngang nên KHÔNG lặp dọc: 1 ô 1024px phóng theo bề ngang là đủ cao.
  */
 @Composable
-private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.ui.unit.Dp) {
+private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.ui.unit.Dp, foodLang: String) {
     val c = BumpTheme.colors
     Box(
         Modifier
@@ -212,7 +212,10 @@ private fun Hero(foodName: String, stickerKey: String, height: androidx.compose.
             androidx.compose.ui.res.painterResource(R.drawable.pattern_herbs), contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
-        FoodSticker(contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f), food = stickerKey)
+        FoodSticker(
+            contentDescription = foodName, size = minOf(com.pbl4.food.v2.ui.components.BumpScale.w().dp * 0.7f, height * 0.95f),
+            food = stickerKey, sourceLanguage = foodLang,
+        )
     }
 }
 

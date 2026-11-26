@@ -1,0 +1,4 @@
+# Dữ liệu train thêm món (AI_DATA_DIR mặc định): version model, ảnh huấn luyện, đặc trưng, lượt train
+data/
+# Lớp cuối tách từ food30.onnx (AI/tools/tach_model.py); backbone.onnx đã bị *.onnx ở .gitignore gốc chặn
+model/*.npz
