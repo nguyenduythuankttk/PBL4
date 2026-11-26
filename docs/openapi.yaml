@@ -12,6 +12,7 @@ tags:
   - name: "Hệ thống"
   - name: "Đăng nhập"
   - name: "Người dùng"
+  - name: "Quản trị: tài khoản admin"
   - name: "Món"
   - name: "Quản trị: món"
   - name: "Quán"
@@ -35,6 +36,77 @@ tags:
   - name: "Quản trị: thống kê"
   - name: "Dịch máy"
 paths:
+  /api/v1/admin/admins:
+    get:
+      tags:
+        - "Quản trị: tài khoản admin"
+      summary: "Danh sách tài khoản quản trị (chỉ superadmin)"
+      description: "Chỉ tài khoản `role: \"superadmin\"` (email `ADMIN_EMAIL` trong .env) gọi được; admin thường nhận 403."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Mọi tài khoản `admin` và `superadmin`."
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/AdminAccount"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+    post:
+      tags:
+        - "Quản trị: tài khoản admin"
+      summary: "Superadmin thêm tài khoản admin"
+      description: "Tạo tài khoản `role: \"admin\"`, email coi như đã xác thực (không qua OTP). Chỉ superadmin gọi được; admin thường nhận 403."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AdminCreate"
+      responses:
+        "201":
+          description: "Tài khoản admin vừa tạo."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminAccount"
+        "400":
+          description: "Sai dữ liệu.\n\n- `password must be at most 72 bytes`\n- Lỗi đọc dữ liệu (`httpx.BindError`): sai luật kiểm thì mỗi trường 1 dòng `Key: '<Trường>' Error:Field validation for '<Trường>' failed on the '<luật>' tag` (web dịch theo mẫu này); JSON hỏng / sai kiểu / thiếu body: `malformed request`."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "password must be at most 72 bytes"
+          x-error-messages:
+            - "password must be at most 72 bytes"
+            - "malformed request"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "409":
+          description: "Email đã thuộc một tài khoản, kể cả tài khoản đã xoá."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error: "email already in use"
+          x-error-messages:
+            - "email already in use"
+            - "email or phone already in use"
+        "500":
+          "$ref": "#/components/responses/InternalError"
   /api/v1/admin/devices:
     get:
       tags:
@@ -10652,6 +10724,49 @@ components:
       required:
         - "name"
       description: "Gửi vị trí thì gửi đủ cả 2."
+    AdminCreate:
+      type: "object"
+      properties:
+        username:
+          type: "string"
+          minLength: 3
+          maxLength: 255
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 255
+        password:
+          type: "string"
+          minLength: 6
+          description: "Tối đa 72 byte (bcrypt)."
+      required:
+        - "username"
+        - "email"
+        - "password"
+    AdminAccount:
+      type: "object"
+      properties:
+        user_id:
+          type: "string"
+          format: "uuid"
+        username:
+          type: "string"
+        email:
+          type: "string"
+        role:
+          type: "string"
+          enum:
+            - "superadmin"
+            - "admin"
+        created_at:
+          type: "string"
+          format: "date-time"
+      required:
+        - "user_id"
+        - "username"
+        - "email"
+        - "role"
+        - "created_at"
     AdminDeviceCreate:
       type: "object"
       properties:
