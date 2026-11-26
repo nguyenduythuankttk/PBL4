@@ -58,6 +58,7 @@ const KNOWN_ERRORS = {
   'food is not sold in this size': 'Món ăn không có kích cỡ này. Hãy chọn kích cỡ khác.',
   'image not found': 'Không tìm thấy ảnh.',
   'label already exists': 'Label đã tồn tại, hãy chọn label khác.',
+  'label must contain latin letters or digits': 'Label phải có chữ cái hoặc chữ số không dấu (a–z, 0–9).',
   'store not found': 'Không tìm thấy quán.',
   'device not found': 'Không tìm thấy thiết bị ESP.',
   'only the device owner can do this': 'Chỉ tài khoản đã đăng ký thiết bị mới làm được thao tác này.',
