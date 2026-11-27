@@ -1,5 +1,5 @@
 // Khung chung của các trang quản trị: kiểm tra đăng nhập, header 3 khối SAN, sidebar, menu tài khoản, trạng thái API
-import { Activity, BrainCircuit, ChartColumn, ChevronDown, Cpu, LayoutDashboard, Lightbulb, LogOut, Menu, QrCode, ScanEye, Soup, Store, UserRound, X } from 'lucide'
+import { Activity, BrainCircuit, ChartColumn, ChevronDown, Cpu, LayoutDashboard, Lightbulb, LogOut, Menu, QrCode, ScanEye, ShieldCheck, Soup, Store, UserRound, X } from 'lucide'
 import { API_ORIGIN, adminClaims, api, isApiError, logout } from './api.js'
 import { avatar, btn, h, icon, render, toast } from './ui.js'
 
@@ -58,7 +58,13 @@ const NAV = [
       { key: 'stats', href: '/stats/', label: 'Thống kê', icon: ChartColumn },
     ],
   },
-  { title: 'Tài khoản', items: [{ key: 'profile', href: '/profile/', label: 'Hồ sơ của tôi', icon: UserRound }] },
+  {
+    title: 'Tài khoản',
+    items: [
+      { key: 'profile', href: '/profile/', label: 'Hồ sơ của tôi', icon: UserRound },
+      { key: 'admins', href: '/admins/', label: 'Quản trị viên', icon: ShieldCheck, role: 'superadmin' }, // role: chỉ role này thấy
+    ],
+  },
 ]
 
 const navLink = ({ key, href, label, icon: ic }, active) => {
@@ -102,14 +108,14 @@ const header = (title) => h`
     <div class="flex min-w-0 items-center justify-center bg-moss px-2">${userMenu()}</div>
   </header>`
 
-const sidebarContent = (active, drawer) => h`
+const sidebarContent = (active, drawer, role) => h`
   <div class="flex h-full flex-col">
     ${drawer && h`<div class="flex h-16 shrink-0 items-center gap-2.5 bg-brick pr-3 pl-5">
       ${logo('size-11')}<span class="font-hand text-[1.75rem] leading-none text-paper">SAN</span>
       <button type="button" class="${btn('ghost', 'icon', 'ml-auto text-paper hover:bg-paper/15')}" data-drawer-close aria-label="Đóng menu">${icon(X, 'size-5')}</button>
     </div>`}
     <nav class="flex-1 space-y-6 overflow-y-auto px-4 py-6" aria-label="Điều hướng chính">
-      ${NAV.map((s) => h`<div><p class="mb-1.5 px-3 text-xs font-semibold text-muted">${s.title}</p><ul class="space-y-1">${s.items.map((i) => navLink(i, active))}</ul></div>`)}
+      ${NAV.map((s) => h`<div><p class="mb-1.5 px-3 text-xs font-semibold text-muted">${s.title}</p><ul class="space-y-1">${s.items.filter((i) => !i.role || i.role === role).map((i) => navLink(i, active))}</ul></div>`)}
     </nav>
     <div class="shrink-0 border-t-2 border-ink px-7 py-4 text-xs text-muted" role="status" data-server-status></div>
   </div>`
@@ -170,12 +176,12 @@ export function initAdmin(active) {
     String(h`
     <a href="#main" class="sr-only z-50 rounded-tile bg-turmeric px-4 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Bỏ qua điều hướng</a>
     ${header(title)}
-    <aside class="fixed top-16 bottom-0 left-0 z-20 hidden w-68 border-r-2 border-ink bg-canvas lg:block">${sidebarContent(active, false)}</aside>
+    <aside class="fixed top-16 bottom-0 left-0 z-20 hidden w-68 border-r-2 border-ink bg-canvas lg:block">${sidebarContent(active, false, claims.role)}</aside>
     <div class="pointer-events-none fixed inset-0 z-40 lg:hidden" data-drawer>
       <div class="absolute inset-0 bg-ink/35 opacity-0 transition-opacity duration-300 ease-soft" data-drawer-backdrop></div>
       <aside inert aria-label="Menu điều hướng" data-drawer-panel
         class="absolute inset-y-0 left-0 w-72 max-w-[85vw] -translate-x-full border-r-2 border-ink bg-canvas shadow-float transition-[transform,opacity] duration-300 ease-soft motion-reduce:translate-x-0 motion-reduce:opacity-0">
-        ${sidebarContent(active, true)}
+        ${sidebarContent(active, true, claims.role)}
       </aside>
     </div>`),
   )

@@ -1,0 +1,211 @@
+package training
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/food"
+	"github.com/nguyenduythuankttk/PBL4/server/pkg/aiclient"
+)
+
+const restartError = "AI khởi động lại giữa lượt, bấm Train lại"
+
+var errBusy = &aiclient.TrainingHTTPError{Status: http.StatusConflict, Message: "training already running"}
+
+type Service struct {
+	repo *Repository
+	ai   *aiclient.Client
+	// Chờ lệnh /train đăng ký với AI trước khi GET hỏi trạng thái của job Pending.
+	jobsMu sync.Mutex
+}
+
+func NewService(repo *Repository, ai *aiclient.Client) *Service {
+	return &Service{repo: repo, ai: ai}
+}
+
+func (s *Service) Models(ctx context.Context) (aiclient.TrainingModels, error) {
+	models, err := s.ai.Models(ctx)
+	if err != nil {
+		return models, err
+	}
+	names, err := loadFoodNames(ctx, s.repo)
+	if err != nil {
+		return models, err
+	}
+	for i := range models.Versions {
+		names.fillScores(models.Versions[i].Foods)
+	}
+	return models, nil
+}
+
+func (s *Service) StartJob(ctx context.Context, startedBy uuid.UUID) (*TrainingJob, error) {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
+	active, err := s.repo.hasActiveJob(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if active {
+		return nil, errBusy
+	}
+	foods, err := s.repo.labeledFoods(ctx)
+	if err != nil {
+		return nil, err
+	}
+	job := &TrainingJob{
+		StartedBy: startedBy,
+		Status:    Pending,
+		Skipped:   []aiclient.TrainingSkippedFood{},
+	}
+	if err := s.repo.createJob(ctx, job); err != nil {
+		return nil, err
+	}
+
+	// Lượt đã được ghi vào DB, nên hoàn tất việc gửi và cập nhật kể cả khi web ngắt kết nối.
+	ctx = context.WithoutCancel(ctx)
+	state, err := s.ai.Train(ctx, job.JobID, foods)
+	if err == nil {
+		err = applyStatus(job, state)
+	}
+	if err != nil {
+		// AI không nhận lượt (tắt, quá giờ, đang bận, lỗi): xoá dòng vừa tạo, lịch sử không thêm lượt "Không đạt" nào.
+		// Xoá lỗi thì dòng còn Pending: GET /training-jobs hỏi AI, AI không có lượt đó -> Failed với restartError.
+		if delErr := s.repo.deleteJob(ctx, job.JobID); delErr != nil {
+			log.Printf("training: xoa luot %d AI khong nhan loi: %v", job.JobID, delErr)
+		}
+		var upstream *aiclient.TrainingHTTPError
+		if errors.As(err, &upstream) && upstream.Status == http.StatusConflict {
+			return nil, errBusy
+		}
+		log.Printf("training: AI khong nhan luot %d: %v", job.JobID, err)
+		return nil, aiclient.ErrTrainingUnavailable
+	}
+	if err := s.repo.updateJob(ctx, job); err != nil {
+		return nil, err
+	}
+	return job, nil
+}
+
+func (s *Service) Jobs(ctx context.Context) ([]TrainingJob, error) {
+	s.jobsMu.Lock()
+	defer s.jobsMu.Unlock()
+
+	jobs, err := s.repo.recentJobs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range jobs {
+		job := &jobs[i]
+		if job.Status != Pending && job.Status != Running {
+			continue
+		}
+		state, err := s.ai.TrainStatus(ctx, job.JobID)
+		var upstream *aiclient.TrainingHTTPError
+		switch {
+		case err == nil:
+			if err := applyStatus(job, state); err != nil {
+				return nil, err
+			}
+		case errors.As(err, &upstream) && upstream.Status == http.StatusNotFound:
+			markFailed(job, restartError)
+		default:
+			return nil, err
+		}
+		if err := s.repo.updateJob(ctx, job); err != nil {
+			return nil, err
+		}
+	}
+	names, err := loadFoodNames(ctx, s.repo)
+	if err != nil {
+		return nil, err
+	}
+	for i := range jobs {
+		job := &jobs[i]
+		if job.Skipped == nil {
+			job.Skipped = []aiclient.TrainingSkippedFood{}
+		}
+		for k := range job.Skipped {
+			skipped := &job.Skipped[k]
+			skipped.Name = names.get(&skipped.FoodID, skipped.Label)
+		}
+		if job.Metrics != nil {
+			names.fillScores(job.Metrics.Foods)
+		}
+	}
+	return jobs, nil
+}
+
+func applyStatus(job *TrainingJob, state aiclient.TrainingStatus) error {
+	status := StatusEnum(state.Status)
+	if state.JobID != job.JobID || (status != Pending && status != Running && status != Done && status != Failed) {
+		return aiclient.ErrTrainingUnavailable
+	}
+	job.Status, job.FinishedAt, job.Version, job.Error = status, state.FinishedAt, state.Version, state.Error
+	job.Skipped, job.Metrics = state.Skipped, state.Metrics
+	if job.Skipped == nil {
+		job.Skipped = []aiclient.TrainingSkippedFood{}
+	}
+	return nil
+}
+
+func markFailed(job *TrainingJob, message string) {
+	now := time.Now().UTC()
+	job.Status, job.FinishedAt, job.Error = Failed, &now, &message
+}
+
+type foodNames struct {
+	byID   map[uint]string
+	byCode map[string]string
+}
+
+// loadFoodNames: tên món theo food_id (mọi món, kể cả lượt cũ gửi dòng nay không còn được chọn) và theo mã chuẩn của
+// label (AI trả mã chuẩn; dòng cũ lưu "Tau_Hu" vẫn khớp "tau_hu"). Theo mã dùng food.FoodsByCode: cùng món scan và
+// lượt train chọn khi 2 dòng cùng mã.
+func loadFoodNames(ctx context.Context, repo *Repository) (foodNames, error) {
+	foods, err := repo.foodNames(ctx)
+	if err != nil {
+		return foodNames{}, err
+	}
+	byCode, err := food.NewRepository(repo.db.WithContext(ctx)).FoodsByCode()
+	if err != nil {
+		return foodNames{}, err
+	}
+	n := foodNames{byID: make(map[uint]string, len(foods)), byCode: make(map[string]string, len(byCode))}
+	for _, dish := range foods {
+		n.byID[dish.FoodID] = dish.Name
+	}
+	for code, dish := range byCode {
+		n.byCode[code] = dish.Name
+	}
+	return n, nil
+}
+
+func (n foodNames) get(id *uint, label string) string {
+	if id != nil {
+		if name := n.byID[*id]; name != "" {
+			return name
+		}
+	} else if name := n.byCode[food.CanonicalLabel(label)]; name != "" {
+		return name
+	}
+	if label != "" {
+		return label
+	}
+	if id != nil {
+		return fmt.Sprintf("Món #%d", *id)
+	}
+	return ""
+}
+
+func (n foodNames) fillScores(scores []aiclient.TrainingFoodScore) {
+	for i := range scores {
+		scores[i].Name = n.get(scores[i].FoodID, scores[i].Label)
+	}
+}

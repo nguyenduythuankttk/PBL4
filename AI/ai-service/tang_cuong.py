@@ -28,7 +28,8 @@ def tang_cuong(bgr, sha1, so_ban, cat_min=0.8, sang=0.2):
         img = cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (w, h), interpolation=cv2.INTER_LINEAR)
         a = rng.uniform(1 - sang, 1 + sang)                # tương phản
         b = rng.uniform(-sang, sang) * 255 * 0.5           # độ sáng (±25 mức trên thang 255)
-        img = cv2.convertScaleAbs(img, alpha=a, beta=b)
+        # tính số thực rồi kẹp [0, 255] (cv2.convertScaleAbs lấy TRỊ TUYỆT ĐỐI: b < 0 thì điểm tối bị "lật" sáng lên)
+        img = np.clip(img.astype(np.float32) * a + b, 0, 255).round().astype(np.uint8)
         out.append(img)
     return out
 

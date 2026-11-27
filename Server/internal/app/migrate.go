@@ -21,6 +21,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/internal/review"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/scan"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/store"
+	"github.com/nguyenduythuankttk/PBL4/server/internal/training"
 	"github.com/nguyenduythuankttk/PBL4/server/internal/user"
 )
 
@@ -65,6 +66,7 @@ func Migrate(ctx context.Context, db *gorm.DB, mdb *mongo.Database, cfg *config.
 		&device.Device{}, &device.DeviceMember{},
 		&scan.Scan{}, &scan.ScanResult{},
 		&checkin.Checkin{},
+		&training.TrainingJob{},
 	); err != nil {
 		return fmt.Errorf("Migrate loi: %w", err)
 	}

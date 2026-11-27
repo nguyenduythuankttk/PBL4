@@ -44,11 +44,13 @@ VI_NAMES = {
     "Goi cuon": "Gỏi cuốn", "Hu tieu": "Hủ tiếu", "Mi quang": "Mì Quảng",
     "Nem chua": "Nem chua", "Pho": "Phở", "Xoi xeo": "Xôi xéo",
 }
+TEN_THEO_MA = {to_dish_code(k): v for k, v in VI_NAMES.items()}  # classifier trả MÃ món ("pho"), không phải tên lớp gốc
 LOST_AFTER_S = 5  # không có khung mới quá 5 giây -> báo mất tín hiệu
 
 
 def dish(label, conf):
-    return {"code": to_dish_code(label), "name": VI_NAMES.get(label, label), "confidence": round(conf, 4)}
+    code = to_dish_code(label)
+    return {"code": code, "name": TEN_THEO_MA.get(code, code), "confidence": round(conf, 4)}  # món mới: hiện mã
 
 
 class DemoApp:
@@ -110,6 +112,10 @@ class DemoApp:
                 continue
             last_infer_id, last_infer = fid, now
             _, frame = self.reader.read()
+            if self.clf.dong_bo():  # admin đổi version trên web (server.py, process khác): đếm chốt lại theo ngưỡng mới
+                self.decider = DecisionMaker(self.clf.threshold, config.CONFIRM_FRAMES, config.RESET_FRAMES)
+                with self.lock:
+                    self.state["threshold"] = self.clf.threshold
             t0 = time.perf_counter()
             top = self.clf.predict(self.prep(frame), topk=TOPK)  # top-5 để gửi Go; web vẫn chỉ hiện top-3
             infer_ms = (time.perf_counter() - t0) * 1000

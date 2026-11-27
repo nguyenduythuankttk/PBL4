@@ -4,8 +4,10 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 	"gorm.io/gorm"
 )
 
@@ -14,7 +16,58 @@ var (
 	ErrImageNotFound = errors.New("image not found")
 	ErrUnknownSize   = errors.New("unknown size")
 	ErrLastImage     = errors.New("cannot delete the last image of a food")
+	// label không còn chữ / số Latin sau khi chuẩn hoá (vd chỉ có dấu câu hoặc chữ Nhật)
+	ErrInvalidLabel = errors.New("label must contain latin letters or digits")
 )
+
+var dStroke = strings.NewReplacer("đ", "d", "Đ", "D")
+
+// CanonicalLabel = AI/ai-service/labels_map.to_dish_code: mã món AI dùng làm tên lớp và trả về khi dự đoán.
+// đ/Đ -> d, bỏ dấu (NFKD), bỏ ký tự ngoài ASCII, viết thường, mỗi đoạn ký tự ngoài [a-z0-9] thành 1 "_", bỏ "_" hai đầu.
+// "Tàu hũ", "Tau-Hu", "Tau_Hu" -> "tau_hu". Khác SuggestionKey: SuggestionKey giữ chữ ngoài ASCII. ĐỔI THÌ SỬA CẢ 2 BÊN.
+func CanonicalLabel(label string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range norm.NFKD.String(dStroke.Replace(label)) {
+		switch {
+		case r > unicode.MaxASCII: // dấu, chữ ngoài ASCII: bỏ hẳn, không tách từ (như encode("ascii", "ignore"))
+			continue
+		case 'A' <= r && r <= 'Z':
+			r += 'a' - 'A'
+		case 'a' <= r && r <= 'z', '0' <= r && r <= '9':
+		default:
+			gap = true
+			continue
+		}
+		if gap && b.Len() > 0 {
+			b.WriteByte('_')
+		}
+		gap = false
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// label: label admin gõ -> mã chuẩn. Kiểm trùng theo mã chuẩn với MỌI món khác (self = món đang sửa, 0 khi tạo mới), kể
+// cả dòng cũ lưu nguyên văn trước khi Go chuẩn hoá ("Tau-Hu"): unique index không bắt được, mà AI gộp 2 món vào 1 lớp.
+// Không dùng FoodsByCode (mỗi mã 1 dòng): 2 dòng cũ đã trùng mã thì sửa dòng nào về mã đó cũng phải 409.
+// Trùng trả gorm.ErrDuplicatedKey như unique index -> 409 "label already exists".
+func (svc *Service) label(raw string, self uint) (string, error) {
+	label := CanonicalLabel(raw)
+	if label == "" {
+		return "", ErrInvalidLabel
+	}
+	var foods []Food
+	if err := svc.repo.db.Select("food_id", "label").Find(&foods).Error; err != nil {
+		return "", err
+	}
+	for _, f := range foods {
+		if f.FoodID != self && CanonicalLabel(f.Label) == label {
+			return "", gorm.ErrDuplicatedKey
+		}
+	}
+	return label, nil
+}
 
 type Service struct {
 	repo *Reponsitory
@@ -111,6 +164,10 @@ func (svc *Service) find(id uint) (*Food, error) {
 }
 
 func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
+	label, err := svc.label(req.Label, 0)
+	if err != nil {
+		return nil, err
+	}
 	images := make([]FoodImage, 0, len(req.ImageURLs))
 	for i, url := range req.ImageURLs {
 		images = append(images, FoodImage{URL: url, IsCover: i == 0, SortOrder: i})
@@ -121,7 +178,7 @@ func (svc *Service) CreateFood(req *CreateRequest) (*Response, error) {
 	}
 	f := &Food{
 		Name:        req.Name,
-		Label:       req.Label,
+		Label:       label,
 		SearchKey:   req.SearchKey,
 		Description: req.Description,
 		Region:      req.Region,
@@ -173,7 +230,9 @@ func (svc *Service) UpdateFood(id uint, req *UpdateRequest) (*Response, error) {
 		f.Name = *req.Name
 	}
 	if req.Label != nil {
-		f.Label = *req.Label
+		if f.Label, err = svc.label(*req.Label, id); err != nil {
+			return nil, err
+		}
 	}
 	if req.SearchKey != nil {
 		f.SearchKey = req.SearchKey

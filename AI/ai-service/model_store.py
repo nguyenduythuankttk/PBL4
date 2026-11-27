@@ -209,7 +209,7 @@ class ModelStore:
         if not (backbone.is_file() and head.is_file()):
             food30 = model_dir / "food30.onnx"
             if not food30.is_file():
-                raise StoreError(f"thiếu {food30} (model không có trên GitHub, lấy từ Releases / Drive)")
+                raise StoreError(f"thiếu {food30} (file model không có trên GitHub, chưa có bản Release: xin người phụ trách AI)")
             try:
                 from model_split import tach
                 tach(food30, model_dir)

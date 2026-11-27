@@ -109,6 +109,10 @@ jobs:
       - run: pip install numpy opencv-python-headless pillow requests
       - run: python test_server.py
       - run: python test_reporter.py
+      - run: python test_model_store.py
+      - run: python test_sample_store.py
+      - run: python test_danh_gia.py
+      - run: python test_jobs.py
 
   web:
     name: Web admin (lint + build)

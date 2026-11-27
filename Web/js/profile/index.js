@@ -5,6 +5,7 @@ import { E164_RE, EMAIL_RE, alertBox, avatar, badge, btn, formValues, h, icon, o
 
 const { me } = initAdmin('profile')
 const content = document.getElementById('content')
+let currentEmail = '' // email đang dùng (drawCard cập nhật sau khi đổi), để báo mã gửi tới đâu
 
 async function load() {
   let profile
@@ -20,12 +21,14 @@ async function load() {
   drawCard(profile)
   wireAvatar()
   wireForm(profile)
+  wirePassword()
 }
 
 function drawCard(p) {
+  currentEmail = p.email
   render('#avatar', avatar(p.avatar_url, 'size-20 ring-2 ring-ink'))
   render('#card-name', p.username)
-  render('#card-role', badge(h`${icon(ShieldCheck, 'size-3.5')} ${p.role === 'admin' ? 'Quản trị viên' : p.role}`, 'primary'))
+  render('#card-role', badge(h`${icon(ShieldCheck, 'size-3.5')} ${{ admin: 'Quản trị viên', superadmin: 'Quản trị viên cấp cao' }[p.role] ?? p.role}`, 'primary'))
   render(
     '#card-contact',
     h`<div class="flex items-center gap-2.5"><dt>${icon(Mail, 'size-4 text-muted')}<span class="sr-only">Email</span></dt><dd class="min-w-0 truncate text-fg">${p.email}</dd></div>
@@ -157,6 +160,37 @@ function wireForm(profile) {
       dirty.update()
     }
     syncReset()
+  })
+}
+
+/** Đổi mật khẩu: POST /users/me/otp gửi mã tới email hiện tại, rồi POST /users/me/password {password, otp} */
+function wirePassword() {
+  const form = document.getElementById('password-form')
+  const save = document.getElementById('password-save')
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const { password, confirm } = form.elements
+    // khớp ChangePasswordRequest (min=6) và hashPassword (tối đa 72 byte) trong Server/internal/auth/password.go;
+    // kiểm tra trước khi xin mã để khỏi phải đợi 1 phút mới xin lại được
+    const ok = showFieldErrors(form, {
+      password:
+        password.value.length < 6 ? 'Mật khẩu tối thiểu 6 ký tự'
+        : new TextEncoder().encode(password.value).length > 72 ? 'Mật khẩu quá dài (tối đa 72 byte)'
+        : null,
+      confirm: confirm.value !== password.value ? 'Hai mật khẩu chưa khớp' : null,
+    })
+    if (!ok) return
+    render('#password-error', '')
+    setBusy(save, true)
+    try {
+      await api('/users/me/otp', { method: 'POST' })
+      await askOtp(currentEmail, (otp) => api('/users/me/password', { method: 'POST', body: { password: password.value, otp } }))
+      form.reset()
+      toast('Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.')
+    } catch (err) {
+      render('#password-error', alertBox(errorMessage(err), 'danger'))
+    }
+    setBusy(save, false)
   })
 }
 

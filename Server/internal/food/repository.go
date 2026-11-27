@@ -203,14 +203,24 @@ func SeedSizes(db *gorm.DB) error {
 	}).Error
 }
 
-// FindByLabels dùng cho module scan: đổi label AI trả về thành món ăn
-func (r *Reponsitory) FindByLabels(labels []string) ([]Food, error) {
+// FoodsByCode: mọi món theo mã chuẩn của label (CanonicalLabel), chỉ có food_id, label, name. AI trả mã chuẩn, nên scan
+// và lượt train so theo mã này: dòng cũ lưu "Tau_Hu" vẫn khớp "tau_hu". Hai dòng cũ cùng mã: giữ dòng lưu đúng mã (món
+// so label cũ khớp), không có thì món food_id nhỏ nhất; scan, lượt train, tên món và import chọn cùng 1 món.
+// Label không còn chữ / số (mã rỗng) bị bỏ.
+// ponytail: đọc cả bảng foods (vài chục món); danh mục lên hàng nghìn món thì lưu mã chuẩn thành cột có index.
+func (r *Reponsitory) FoodsByCode() (map[string]Food, error) {
 	var foods []Food
-	if len(labels) == 0 {
-		return foods, nil
+	if err := r.db.Select("food_id", "label", "name").Order("food_id").Find(&foods).Error; err != nil {
+		return nil, err
 	}
-	err := r.db.Where("label IN ?", labels).Find(&foods).Error
-	return foods, err
+	byCode := make(map[string]Food, len(foods))
+	for _, f := range foods {
+		code := CanonicalLabel(f.Label)
+		if prev, taken := byCode[code]; code != "" && (!taken || (prev.Label != code && f.Label == code)) {
+			byCode[code] = f
+		}
+	}
+	return byCode, nil
 }
 
 // FindByIDs lấy nhiều món kèm bản dịch + dị ứng: 3 query cho mọi số món (module scan cần tên món, đối tượng food)

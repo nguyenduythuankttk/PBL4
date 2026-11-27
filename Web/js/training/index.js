@@ -1,11 +1,13 @@
 // Trang Huấn luyện AI: thu ảnh cho món, duyệt ảnh từ scan, train lại lớp cuối, chọn version model.
-// CHỈ có giao diện: các API /admin/training-*, /admin/models, /admin/devices/:id/collect chưa có ở backend.
+// Kho ảnh, lượt train và version model dùng API Go. Thu ảnh kiosk và duyệt ảnh scan đang chờ nối: ngoài ?demo=1 thì ẩn.
 // Hợp đồng JSON + cách nối: docs/huong-dan-noi-endpoint-retrain.txt. Xem thử với dữ liệu mẫu: /training/?demo=1
-import { Camera, Check, CirclePlay, Film, FolderOpen, ImagePlus, RotateCcw, Trash2, X } from 'lucide'
+import { Camera, Check, CirclePlay, Film, FolderOpen, ImagePlus, Plus, RotateCcw, Trash2, X } from 'lucide'
 import { api as realApi, apiBlob as realBlob, errorMessage, isApiError } from '../shared/api.js'
+import { dishCode } from '../shared/dish-code.js'
 import { initAdmin } from '../shared/layout.js'
-import { alertBox, badge, btn, confirmDialog, emptyState, formatDateTime, h, icon, loadingBlock, render, setBusy, showError, thumb, toast } from '../shared/ui.js'
+import { alertBox, badge, btn, confirmDialog, emptyState, field, formatDateTime, h, icon, imageUploader, loadingBlock, render, setBusy, showError, showFieldErrors, thumb, toast } from '../shared/ui.js'
 import { demoApi, demoBlob } from './demo.js'
+import { describePick, dirOf, droppedPicks } from './pick.js'
 
 initAdmin('training')
 
@@ -20,7 +22,10 @@ const QUALITY = 0.9
 const BATCH = 20
 const VIDEO_FPS = 3
 const VIDEO_MAX_FRAMES = 90
+const VIDEO_WAIT = 8000 // ms chờ video mở / tua tới 1 khung: video hỏng, cắt cụt có thể không bao giờ báo xong
 const GRID_STEP = 40
+// Go chưa có POST/GET /admin/devices/:id/collect: khối "Thu trên kiosk" chỉ hiện với dữ liệu mẫu (nối xong thì bỏ)
+const COLLECT = DEMO
 
 if (DEMO)
   render('#demo-note', alertBox(h`Đang xem bằng dữ liệu mẫu trong trình duyệt, không gọi server. <a href="/training/" class="font-semibold underline">Tắt dữ liệu mẫu</a>`, 'info', 'Chế độ xem thử'))
@@ -55,6 +60,7 @@ function failed(el, err, endpoint, retry) {
   )
 }
 
+const MODEL_SOURCE = { factory: 'Model gốc', kaggle: 'Kaggle (cả model)', system: 'Hệ thống (lớp cuối)' }
 const percent = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`)
 
 // ================= model đang dùng + nút Train lại =================
@@ -71,6 +77,7 @@ const statusBadge = (s) => badge(STATUS[s]?.[0] ?? s, STATUS[s]?.[1] ?? 'neutral
 let models = null
 let jobs = null
 let pollTimer = 0
+let watching = false // đã thấy lượt Pending/Running mà chưa thấy nó xong (giữ qua các lần hỏi bị lỗi)
 
 async function loadModels() {
   try {
@@ -84,7 +91,6 @@ async function loadModels() {
 
 async function loadJobs() {
   clearTimeout(pollTimer)
-  const wasRunning = running()
   try {
     jobs = await api('/admin/training-jobs')
   } catch (err) {
@@ -92,9 +98,20 @@ async function loadJobs() {
   }
   drawTrain()
   drawJobs()
-  // lượt đang chạy: hỏi lại mỗi 3 giây; vừa xong thì tải lại version
-  if (running()) pollTimer = setTimeout(loadJobs, 3000)
-  else if (wasRunning) loadModels()
+  // lượt đang chạy: hỏi lại mỗi 3 giây, kể cả khi 1 lần hỏi lỗi (AI / Go chập chờn); vừa xong (Done / Failed) thì tải lại model
+  if (jobs.error ? watching : running()) {
+    watching = true
+    clearTimeout(pollTimer) // 2 lần tải chồng nhau (vd bấm Thử lại lúc đang hỏi) vẫn chỉ còn 1 hẹn giờ
+    pollTimer = setTimeout(loadJobs, 3000)
+  } else if (watching) {
+    watching = false
+    loadModels()
+  }
+}
+
+const reloadAll = () => {
+  loadJobs()
+  loadModels()
 }
 
 const running = () => (Array.isArray(jobs) ? jobs.find((j) => j.status === 'Pending' || j.status === 'Running') : null)
@@ -108,7 +125,7 @@ function drawTrain() {
     return h`<div class="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
       <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div><dt class="text-xs text-muted">Version</dt><dd class="font-display text-3xl font-black text-fg tabular">v${models.current}</dd></div>
-        <div><dt class="text-xs text-muted">Nguồn</dt><dd class="mt-1.5 text-sm font-semibold text-fg">${cur?.source === 'kaggle' ? 'Kaggle (cả model)' : 'Hệ thống (lớp cuối)'}</dd></div>
+        <div><dt class="text-xs text-muted">Nguồn</dt><dd class="mt-1.5 text-sm font-semibold text-fg">${MODEL_SOURCE[cur?.source] ?? '—'}</dd></div>
         <div><dt class="text-xs text-muted">Top-1 trên 30 món gốc</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${percent(cur?.base_top1)}</dd></div>
         <div><dt class="text-xs text-muted">Món mới đã học</dt><dd class="mt-1.5 text-sm font-semibold text-fg tabular">${cur?.foods.length ?? 0}</dd></div>
       </dl>
@@ -118,7 +135,7 @@ function drawTrain() {
       </div>
     </div>`
   })()
-  section(trainEl, 'Model đang dùng', 'Train lại chỉ học lại lớp cuối (backbone giữ nguyên). Món chưa đủ 30 ảnh / 3 nhóm sẽ bị bỏ qua và ghi vào kết quả.', body)
+  section(trainEl, 'Model đang dùng', 'Train lại chỉ học lại lớp cuối (backbone giữ nguyên). Mục Ảnh huấn luyện hiển thị số ảnh và số nhóm cần có cho món đã chọn.', body)
   if (models?.error) failed(trainEl.querySelector('[data-error]'), models.error, 'GET /admin/models', loadModels)
   trainEl.querySelector('[data-train]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget
@@ -126,10 +143,12 @@ function drawTrain() {
     try {
       const job = await api('/admin/training-jobs', { method: 'POST' })
       toast(`Đã bắt đầu lượt train #${job.job_id}`)
+      watching = true // lần hỏi ngay sau đó có lỗi thì vẫn hỏi tiếp
       loadJobs()
     } catch (err) {
       toast(notWired(err) ? `Backend chưa có POST /admin/training-jobs (xem ${DOC})` : errorMessage(err), 'danger')
       setBusy(b, false)
+      loadJobs() // vd 409 (đã có lượt chạy ở tab khác), 503: bảng lượt train vẫn khớp server
     }
   })
 }
@@ -149,7 +168,7 @@ function drawJobs() {
   if (!jobs) return section(jobsEl, 'Lượt train', '', loadingBlock('Đang tải…', 'py-8'))
   if (jobs.error) {
     section(jobsEl, 'Lượt train', '', '')
-    return failed(jobsEl.querySelector('[data-body]'), jobs.error, 'GET /admin/training-jobs', loadJobs)
+    return failed(jobsEl.querySelector('[data-body]'), jobs.error, 'GET /admin/training-jobs', reloadAll)
   }
   section(
     jobsEl,
@@ -167,7 +186,7 @@ function drawJobs() {
               <td class="px-4 py-3 font-semibold whitespace-nowrap text-fg tabular">#${j.job_id}</td>
               <td class="px-4 py-3 whitespace-nowrap text-muted">${formatDateTime(j.created_at)}</td>
               <td class="px-4 py-3 whitespace-nowrap">${statusBadge(j.status)}</td>
-              <td class="px-4 py-3">${jobResult(j)}${j.skipped?.length > 0 && h`<p class="mt-0.5 text-xs text-muted">Bỏ qua: ${j.skipped.map((s) => `${s.name} (${s.images} ảnh / ${s.groups} nhóm)`).join(', ')}</p>`}</td>
+              <td class="px-4 py-3">${jobResult(j)}${j.skipped?.map((s) => h`<p class="mt-0.5 text-xs text-muted">Bỏ qua: ${s.name} (${s.images} ảnh / ${s.groups} nhóm${s.reason ? ` — ${s.reason}` : ''})</p>`)}</td>
             </tr>`,
           )}</tbody></table></div>`,
   )
@@ -195,7 +214,7 @@ function drawVersions() {
       </tr></thead>
       <tbody class="divide-y divide-line">${models.versions.map(
         (v, i) => h`<tr class="align-top">
-          <td class="px-4 py-3 whitespace-nowrap"><span class="font-semibold text-fg tabular">v${v.version}</span> <span class="text-xs text-muted">${v.source === 'kaggle' ? 'Kaggle' : 'Hệ thống'}</span></td>
+          <td class="px-4 py-3 whitespace-nowrap"><span class="font-semibold text-fg tabular">v${v.version}</span> <span class="text-xs text-muted">${MODEL_SOURCE[v.source] ?? '—'}</span></td>
           <td class="px-4 py-3 whitespace-nowrap text-muted">${formatDateTime(v.created_at)}</td>
           <td class="px-4 py-3 whitespace-nowrap tabular">${percent(v.base_top1)}</td>
           <td class="px-4 py-3">${v.foods.length ? v.foods.map((f) => h`<span class="mr-1 mb-1 inline-block">${badge(`${f.name} ${percent(f.top1)}`, f.top1 >= 0.8 ? 'success' : 'warning')}</span>`) : h`<span class="text-muted">—</span>`}</td>
@@ -227,8 +246,14 @@ function drawVersions() {
 const samplesEl = document.getElementById('samples')
 let foods = []
 let devices = []
+// mã 30 món gốc của model nhà máy (GET /admin/models -> base_labels): AI không train thêm các món này nên ô chọn món chỉ có món mới.
+// null = backend cũ chưa trả danh sách -> hiện mọi món như trước
+let baseCodes = null
+const isBase = (f) => baseCodes?.has(dishCode(f.label)) ?? false
+const pickable = () => foods.filter((f) => !isBase(f))
 let foodId = Number(new URLSearchParams(location.search).get('food')) || 0
 let samples = null
+let samplesReq = 0 // chỉ nhận kết quả của lần tải ảnh mới nhất (đổi món giữa chừng thì bỏ kết quả của món cũ)
 let shown = GRID_STEP
 const thumbUrls = new Map() // sha1 -> object URL (ảnh cần token nên không gắn thẳng vào <img src>)
 
@@ -245,40 +270,125 @@ async function allFoods() {
 async function initSamples() {
   section(samplesEl, 'Ảnh huấn luyện', '', loadingBlock('Đang tải danh sách món…', 'py-8'))
   try {
-    ;[foods, devices] = await Promise.all([
+    let base
+    ;[foods, devices, base] = await Promise.all([
       DEMO ? demoApi('/foods') : allFoods(),
-      api('/admin/devices', { query: { page: 1, size: 30 } }).then((r) => r.items, () => []),
+      COLLECT ? api('/admin/devices', { query: { page: 1, size: 30 } }).then((r) => r.items, () => []) : [],
+      api('/admin/models').then((m) => m.base_labels, () => null),
     ])
+    baseCodes = base?.length ? new Set(base) : null
   } catch (err) {
     return showError(samplesEl.querySelector('[data-body]'), err, initSamples)
   }
-  if (!foods.some((f) => f.food_id === foodId)) foodId = foods[0]?.food_id ?? 0
+  if (!pickable().some((f) => f.food_id === foodId)) foodId = pickable()[0]?.food_id ?? 0
   drawSamplesShell()
   loadSamples()
 }
+
+const rulesBox = () =>
+  h`<dl class="grid gap-4 rounded-tile bg-subtle p-4 text-sm md:grid-cols-3">
+    ${RULES.map(([k, items]) => h`<div><dt class="font-semibold text-fg">${k}</dt><dd class="mt-1"><ul class="space-y-1 leading-relaxed text-muted">${items.map((x) => h`<li class="flex gap-2"><span aria-hidden="true">-</span><span>${x}</span></li>`)}</ul></dd></div>`)}
+  </dl>`
+
+// 1 lần chọn nhiều ảnh mà chỉ thành 1 nhóm: hỏi lại trước khi gửi. 27/11: 372 ảnh gà nướng chọn 1 lần thành 1 nhóm,
+// lượt train bỏ qua món vì cần >= 5 nhóm mà trang không báo gì lúc chọn.
+const MOT_NHOM_NHIEU = 20
+
+/** Trả Promise<true> khi được gửi: lựa chọn có >= 2 nhóm hoặc ít ảnh thì gửi luôn, còn lại hỏi admin */
+function xacNhanNhom(kind, files) {
+  if (kind === 'video') return Promise.resolve(true)
+  const images = files.filter((f) => f.type.startsWith('image/'))
+  const groups = kind === 'folder' ? new Set(images.map(dirOf)).size : 1
+  if (groups > 1 || images.length < MOT_NHOM_NHIEU) return Promise.resolve(true)
+  return new Promise((ok) => {
+    let yes = false
+    const m = confirmDialog({
+      title: `${images.length} ảnh này sẽ là 1 nhóm`,
+      body: h`<p>Hệ thống tính mỗi lần chọn ảnh (hoặc mỗi thư mục) là <strong class="text-fg">1 đợt chụp = 1 nhóm</strong>. Món cần ít nhất 5 nhóm, nên chỉ 1 nhóm thì <strong class="text-fg">chưa train được</strong>.</p>
+        <p>Ảnh chụp ở nhiều nơi hoặc lấy từ nhiều nguồn: bấm Huỷ, chia vào các thư mục con (mỗi nơi / mỗi nguồn 1 thư mục), rồi dùng <strong class="text-fg">Chọn thư mục</strong> chọn thư mục cha.</p>
+        <p>Đúng là cùng 1 đợt chụp thì bấm gửi.</p>`,
+      confirmLabel: 'Vẫn gửi (1 nhóm)',
+      onConfirm: () => {
+        yes = true
+      },
+    })
+    m.dialog.addEventListener('close', () => ok(yes))
+  })
+}
+
+const dropHtml = () =>
+  h`<div class="rounded-tile border-2 border-dashed border-line p-4 text-center text-sm text-muted transition-colors" data-drop>
+    <strong class="text-fg">Kéo thả vào đây</strong> để chọn <strong class="text-fg">nhiều thư mục</strong> cùng lúc (ảnh, video cũng được). Mỗi thư mục là 1 nhóm.
+  </div>`
+
+/** Gắn ô kéo thả: thả xong gọi onPicks([{ kind, files }]) */
+function dropZone(el, onPicks) {
+  const on = (v) => el.classList.toggle('border-primary', v)
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault()
+    on(true)
+  })
+  el.addEventListener('dragleave', () => on(false))
+  el.addEventListener('drop', async (e) => {
+    e.preventDefault()
+    on(false)
+    const entries = [...e.dataTransfer.items].map((it) => it.webkitGetAsEntry?.()).filter(Boolean) // phải lấy trước await
+    try {
+      const picks = await droppedPicks(entries)
+      if (picks.length) onPicks(picks)
+      else toast('Không có ảnh hoặc video nào trong mục vừa thả.', 'danger')
+    } catch (err) {
+      toast(errorMessage(err), 'danger')
+    }
+  })
+}
+
+const RULES = [
+  ['Ảnh', ['Dùng ảnh JPG, PNG hoặc WebP.', 'Ảnh iPhone (HEIC): đổi sang JPG trước khi chọn.', 'Mỗi ảnh chỉ có 1 món, thấy rõ cả bát / đĩa.', 'Mỗi lần bấm "Chọn ảnh" được tính là 1 nhóm.', 'Nên chọn ảnh của cùng 1 lần chụp (cùng chỗ, cùng ánh sáng) trong 1 lần.']],
+  ['Thư mục', ['Mỗi thư mục được tính là 1 nhóm.', 'Thư mục con cũng là 1 nhóm riêng.', 'Chụp ở chỗ khác thì để vào thư mục khác.', 'Ví dụ: tau_hu/quan_a và tau_hu/o_nha là 2 nhóm.', 'Nút "Chọn thư mục" chỉ chọn được 1 thư mục mỗi lần: chọn thư mục cha chứa nhiều thư mục con, bấm nút nhiều lần, hoặc kéo thả nhiều thư mục vào ô viền đứt.']],
+  ['Video', ['Định dạng H.264. iPhone: Cài đặt > Camera > Định dạng > Tương thích nhất.', 'Quay 10–30 giây, đi vòng quanh món.', 'Máy tự lấy 3 ảnh mỗi giây, tối đa 90 ảnh.', 'Mỗi video được tính là 1 nhóm.']],
+]
 
 function drawSamplesShell() {
   section(
     samplesEl,
     'Ảnh huấn luyện',
-    'Ảnh được thu nhỏ trong trình duyệt (cạnh ngắn 320px, JPEG) trước khi gửi. Ảnh trùng hoặc gần trùng bị bỏ. Mỗi ảnh lẻ là 1 nhóm, mỗi video hoặc mỗi lượt thu trên kiosk là 1 nhóm.',
+    h`Chỉ món mới cần ảnh: ${baseCodes ? `${baseCodes.size} món gốc` : '30 món gốc'} đã có trong model gốc nên không có ở đây. Ảnh được thu nhỏ trong trình duyệt (cạnh ngắn 320px, JPEG) trước khi gửi; ảnh trùng hoặc gần trùng bị bỏ.`,
     h`<div class="space-y-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div class="flex min-w-0 flex-col gap-1.5 sm:w-80">
-          <label for="sample-food" class="label">Món</label>
-          <select id="sample-food" class="input">${foods.map((f) => h`<option value="${f.food_id}" ${f.food_id === foodId ? h`selected` : ''}>${f.name} (${f.label})</option>`)}</select>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <input type="file" accept="image/*" multiple hidden data-pick-images>
-          <input type="file" accept="image/*" multiple webkitdirectory hidden data-pick-folder>
-          <input type="file" accept="video/*" multiple hidden data-pick-video>
-          <button type="button" class="${btn()}" data-open="images">${icon(ImagePlus)}Chọn ảnh</button>
-          <button type="button" class="${btn()}" data-open="folder">${icon(FolderOpen)}Chọn thư mục</button>
-          <button type="button" class="${btn()}" data-open="video">${icon(Film)}Chọn video</button>
-        </div>
+        ${
+          pickable().length
+            ? h`<div class="flex min-w-0 flex-col gap-1.5 sm:w-80">
+                <label for="sample-food" class="label">Món</label>
+                <select id="sample-food" class="input">${pickable().map((f) => h`<option value="${f.food_id}" ${f.food_id === foodId ? h`selected` : ''}>${f.name} (${f.label})</option>`)}</select>
+              </div>`
+            : h`<p class="text-sm text-muted sm:self-center">Chưa có món mới nào. Tạo món trước, rồi thêm ảnh cho món đó.</p>`
+        }
+        ${!DEMO && h`<button type="button" class="${btn(pickable().length ? 'secondary' : 'primary')}" data-new-food>${icon(Plus)}Món mới</button>`}
       </div>
-      <div data-progress class="empty:hidden" role="status" aria-live="polite"></div>
-      <div class="rounded-tile border border-line p-4">
+      <div data-new-food-form class="empty:hidden"></div>
+      ${
+        pickable().length > 0 &&
+        h`<div class="space-y-4 rounded-tile border border-line p-4 sm:p-5" data-add-panel>
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <p class="font-semibold text-fg">Thêm ảnh dạy AI cho món <span data-food-name>${pickable().find((f) => f.food_id === foodId)?.name ?? ''}</span></p>
+            <div class="flex flex-wrap gap-2">
+              <input type="file" accept="image/*" multiple hidden data-pick-images>
+              <input type="file" accept="image/*" multiple webkitdirectory hidden data-pick-folder>
+              <input type="file" accept="video/*" multiple hidden data-pick-video>
+              <button type="button" class="${btn()}" data-open="images">${icon(ImagePlus)}Chọn ảnh</button>
+              <button type="button" class="${btn()}" data-open="folder">${icon(FolderOpen)}Chọn thư mục</button>
+              <button type="button" class="${btn()}" data-open="video">${icon(Film)}Chọn video</button>
+            </div>
+          </div>
+          ${dropHtml()}
+          ${rulesBox()}
+          <div data-progress class="empty:hidden" role="status" aria-live="polite"></div>
+        </div>`
+      }
+      ${
+        COLLECT &&
+        h`<div class="rounded-tile border border-line p-4">
         <p class="text-sm font-semibold text-fg">Thu trên kiosk</p>
         <p class="mt-0.5 text-xs text-muted">Bấm Thu rồi bấm "Quét" trên kiosk và xoay đĩa. Ảnh đúng camera, ánh sáng của kiosk thật nên nhận tốt nhất.</p>
         ${
@@ -291,12 +401,15 @@ function drawSamplesShell() {
               </div>`
             : h`<p class="mt-2 text-sm text-muted">Chưa có kiosk nào. Thêm ở trang <a href="/devices/" class="text-primary hover:underline">Thiết bị ESP</a>.</p>`
         }
-      </div>
+      </div>`
+      }
       <div data-grid></div>
     </div>`,
   )
-  samplesEl.querySelector('#sample-food').addEventListener('change', (e) => {
+  samplesEl.querySelector('[data-new-food]')?.addEventListener('click', openNewFood)
+  samplesEl.querySelector('#sample-food')?.addEventListener('change', (e) => {
     foodId = Number(e.target.value)
+    samplesEl.querySelector('[data-food-name]').textContent = foods.find((f) => f.food_id === foodId)?.name ?? ''
     const q = new URLSearchParams(location.search)
     q.set('food', foodId)
     history.replaceState(null, '', `?${q}`)
@@ -305,39 +418,214 @@ function drawSamplesShell() {
   })
   for (const kind of ['images', 'folder', 'video']) {
     const input = samplesEl.querySelector(`[data-pick-${kind}]`)
+    if (!input) break // chưa có món mới: chưa có khối thêm ảnh
     samplesEl.querySelector(`[data-open="${kind}"]`).addEventListener('click', () => input.click())
-    input.addEventListener('change', () => {
+    input.addEventListener('change', async () => {
       const files = [...input.files]
       input.value = ''
-      if (files.length) addFiles(kind, files)
+      if (files.length && (await xacNhanNhom(kind, files))) addFiles(kind, files)
     })
   }
+  const drop = samplesEl.querySelector('[data-add-panel] [data-drop]')
+  if (drop)
+    dropZone(drop, async (picks) => {
+      for (const q of picks) if (await xacNhanNhom(q.kind, q.files)) await addFiles(q.kind, q.files)
+    })
   samplesEl.querySelector('[data-collect]')?.addEventListener('click', collect)
+}
+
+// ---- tạo món mới ngay tại trang: tên tiếng Việt + nhãn chuẩn (giống AI to_dish_code) + kích cỡ + ảnh đại diện ----
+// Các trường khác (mô tả, bản dịch, dị ứng…) bổ sung sau ở trang Món ăn. Khớp binding CreateRequest (Server/internal/food/dto.go).
+
+let sizes = null
+
+async function openNewFood() {
+  const el = samplesEl.querySelector('[data-new-food-form]')
+  if (el.childElementCount) return el.querySelector('input')?.focus()
+  render(
+    el,
+    h`<form novalidate class="space-y-4 rounded-tile border border-line p-4 sm:p-5">
+      <p class="font-semibold text-fg">Tạo món mới để dạy AI</p>
+      <div data-form-error></div>
+      <div class="grid gap-4 md:grid-cols-2">
+        ${field('new-food-name', 'name', 'Tên món (tiếng Việt)', true, h`<input id="new-food-name" name="name" maxlength="255" placeholder="Tàu hũ nước đường" autocomplete="off" class="input">`)}
+        ${field('new-food-label', 'label', 'Nhãn', true, h`<input id="new-food-label" name="label" maxlength="255" placeholder="tau_hu_nuoc_duong" spellcheck="false" autocomplete="off" class="input font-mono">`, 'Tự sinh từ tên: chữ thường không dấu, nối bằng dấu _. Sửa được, khi lưu luôn đổi về dạng này.')}
+      </div>
+      <p class="text-sm empty:hidden" data-label-note role="status"></p>
+      <fieldset class="space-y-2">
+        <legend class="label">Kích cỡ <span class="text-danger">*</span></legend>
+        <div data-sizes>${loadingBlock('Đang tải kích cỡ…', 'py-4')}</div>
+        <p class="field-error" data-error="sizes" role="alert"></p>
+      </fieldset>
+      ${field('new-food-images', 'images', 'Ảnh đại diện', true, h`<div data-images></div>`, 'Chỉ 1 ảnh để hiện món trong app, không phải ảnh dạy AI.')}
+      <fieldset class="space-y-3 border-t border-line pt-4">
+        <legend class="label">Ảnh dạy AI</legend>
+        <p class="hint">Chọn ngay bây giờ (hoặc để sau). Bấm Tạo món xong, ảnh được gửi luôn.</p>
+        <div class="flex flex-wrap gap-2">
+          <input type="file" accept="image/*" multiple hidden data-q-images>
+          <input type="file" accept="image/*" multiple webkitdirectory hidden data-q-folder>
+          <input type="file" accept="video/*" multiple hidden data-q-video>
+          <button type="button" class="${btn()}" data-q-open="images">${icon(ImagePlus)}Chọn ảnh</button>
+          <button type="button" class="${btn()}" data-q-open="folder">${icon(FolderOpen)}Chọn thư mục</button>
+          <button type="button" class="${btn()}" data-q-open="video">${icon(Film)}Chọn video</button>
+        </div>
+        ${dropHtml()}
+        <ul class="space-y-1 text-sm empty:hidden" data-queue></ul>
+        ${rulesBox()}
+      </fieldset>
+      <div class="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+        <button type="button" class="${btn()}" data-cancel>Huỷ</button>
+        <button type="submit" class="${btn('primary')}">${icon(Plus)}Tạo món</button>
+      </div>
+    </form>`,
+  )
+  const form = el.querySelector('form')
+  const nameEl = form.elements.name
+  const labelEl = form.elements.label
+  const note = form.querySelector('[data-label-note]')
+  let labelTouched = false
+  // nhãn trùng (theo mã chuẩn) với món đã có, kể cả 30 món gốc: báo ngay khi gõ, server cũng trả 409
+  const check = () => {
+    const code = dishCode(labelEl.value)
+    const same = code ? foods.find((f) => dishCode(f.label) === code) : null
+    render(
+      note,
+      !code
+        ? ''
+        : same
+          ? h`<span class="text-danger">Nhãn <code class="font-mono">${code}</code> đã có: món #${same.food_id} ${same.name}${isBase(same) ? ' (món gốc của model)' : ''}. Đặt nhãn khác${isBase(same) ? '' : ' hoặc chọn món đó trong danh sách'}.</span>`
+          : h`<span class="text-muted">Nhãn sẽ lưu: <code class="font-mono text-fg">${code}</code></span>`,
+    )
+    return { code, same }
+  }
+  nameEl.addEventListener('input', () => {
+    if (!labelTouched) labelEl.value = dishCode(nameEl.value)
+    check()
+  })
+  labelEl.addEventListener('input', () => {
+    labelTouched = labelEl.value !== ''
+    check()
+  })
+  labelEl.addEventListener('blur', () => {
+    labelEl.value = dishCode(labelEl.value) || labelEl.value
+    check()
+  })
+  form.querySelector('[data-cancel]').addEventListener('click', () => render(el, ''))
+  // ảnh dạy AI chọn trước khi có món: giữ lại, tạo món xong thì gửi lần lượt (mỗi lựa chọn đi theo quy tắc nhóm của addFiles)
+  const queue = []
+  const queueEl = form.querySelector('[data-queue]')
+  const drawQueue = () => {
+    render(
+      queueEl,
+      queue.map(
+        (q, i) => h`<li class="flex items-center gap-2"><span aria-hidden="true">-</span><span class="text-fg">${describePick(q.kind, q.files)}</span><button type="button" class="text-xs text-muted underline hover:text-danger" data-unqueue="${i}">Bỏ</button></li>`,
+      ),
+    )
+    queueEl.querySelectorAll('[data-unqueue]').forEach((b) =>
+      b.addEventListener('click', () => {
+        queue.splice(Number(b.dataset.unqueue), 1)
+        drawQueue()
+      }),
+    )
+  }
+  for (const kind of ['images', 'folder', 'video']) {
+    const input = form.querySelector(`[data-q-${kind}]`)
+    form.querySelector(`[data-q-open="${kind}"]`).addEventListener('click', () => input.click())
+    input.addEventListener('change', async () => {
+      const files = [...input.files]
+      input.value = ''
+      if (files.length && (await xacNhanNhom(kind, files))) queue.push({ kind, files })
+      drawQueue()
+    })
+  }
+  dropZone(form.querySelector('[data-drop]'), async (picks) => {
+    for (const q of picks) if (await xacNhanNhom(q.kind, q.files)) queue.push(q)
+    drawQueue()
+  })
+  const images = imageUploader(form.querySelector('[data-images]'), { id: 'new-food-images', max: 3 })
+  nameEl.focus()
+  const sizesEl = form.querySelector('[data-sizes]')
+  try {
+    sizes ??= await api('/sizes', { auth: false })
+    const preset = sizes.some((x) => x.code === 'M') ? 'M' : sizes[0]?.code
+    render(
+      sizesEl,
+      h`<div class="flex flex-wrap gap-3">${sizes.map(
+        (x) => h`<label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-tile border border-line px-4 py-2"><input type="checkbox" data-size value="${x.code}" ${x.code === preset ? h`checked` : ''}><span>${x.code} – ${x.name}</span></label>`,
+      )}</div>`,
+    )
+  } catch (err) {
+    render(sizesEl, alertBox(errorMessage(err), 'danger'))
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const name = nameEl.value.trim()
+    const { code, same } = check()
+    const chosen = [...form.querySelectorAll('[data-size]:checked')].map((c) => c.value)
+    const ok = showFieldErrors(form, {
+      name: !name ? 'Nhập tên món' : null,
+      label: !code ? 'Nhãn phải có chữ cái hoặc chữ số không dấu (a–z, 0–9)' : same ? 'Nhãn này đã có' : null,
+      sizes: !chosen.length ? 'Chọn ít nhất 1 kích cỡ' : null,
+      images: !images.value.length ? 'Thêm 1 ảnh đại diện cho món' : null,
+    })
+    if (!ok || images.uploading) return
+    const submit = form.querySelector('[type=submit]')
+    setBusy(submit, true)
+    render(form.querySelector('[data-form-error]'), '')
+    try {
+      const food = await api('/admin/foods', {
+        method: 'POST',
+        body: { name, label: code, search_key: [...new Set([name.toLowerCase(), code.replace(/_/g, ' ')])], image_urls: images.value, sizes: chosen },
+      })
+      foods.push({ food_id: food.food_id, name: food.name ?? name, label: food.label ?? code })
+      foodId = food.food_id
+      const q = new URLSearchParams(location.search)
+      q.set('food', foodId)
+      history.replaceState(null, '', `?${q}`)
+      toast(queue.length ? `Đã tạo món “${name}”. Đang gửi ảnh dạy AI…` : `Đã tạo món “${name}”. Giờ thêm ảnh dạy AI cho món này.`)
+      shown = GRID_STEP
+      drawSamplesShell()
+      loadSamples()
+      for (const q of queue) await addFiles(q.kind, q.files)
+    } catch (err) {
+      if (isApiError(err, 409)) showFieldErrors(form, { label: err.message })
+      else render(form.querySelector('[data-form-error]'), alertBox(errorMessage(err), 'danger'))
+      setBusy(submit, false)
+    }
+  })
 }
 
 async function loadSamples() {
   const grid = samplesEl.querySelector('[data-grid]')
-  if (!foodId) return render(grid, emptyState({ art: 'bowl', title: 'Chưa có món nào', description: 'Thêm món ở trang Món ăn trước.' }))
+  const req = ++samplesReq
+  if (!foodId) return render(grid, emptyState({ art: 'bowl', title: 'Chưa có món mới', description: 'Bấm Món mới để tạo món, rồi thêm ảnh cho món đó.' }))
   render(grid, loadingBlock('Đang tải ảnh…', 'py-8'))
-  const id = foodId
+  let r
   try {
-    samples = await api(`/admin/foods/${id}/training-samples`)
+    r = await api(`/admin/foods/${foodId}/training-samples`)
   } catch (err) {
-    return failed(grid, err, 'GET /admin/foods/:id/training-samples', loadSamples)
+    if (req === samplesReq) failed(grid, err, 'GET /admin/foods/:id/training-samples', loadSamples)
+    return
   }
-  if (id === foodId) drawGrid()
+  if (req !== samplesReq) return
+  samples = r
+  drawGrid()
 }
 
 function drawGrid() {
   const grid = samplesEl.querySelector('[data-grid]')
   const s = samples
-  const enough = s.count >= s.min_images && s.groups >= s.min_groups
+  // ready / reason do AI tính bằng đúng phép kiểm của lượt train (cả tập val / test / train); AI cũ không có thì xét số ảnh, số nhóm
+  const ready = s.ready ?? (s.count >= s.min_images && s.groups >= s.min_groups)
   render(
     grid,
     h`<div class="flex flex-wrap items-center gap-2 text-sm">
       <span class="font-semibold text-fg tabular">${s.count} ảnh · ${s.groups} nhóm</span>
-      ${enough ? badge('Đủ để train', 'success') : badge(`Cần ≥ ${s.min_images} ảnh và ≥ ${s.min_groups} nhóm`, 'warning')}
+      ${ready ? badge('Đủ để train', 'success') : badge(s.reason ? 'Chưa đủ để train' : `Cần ≥ ${s.min_images} ảnh và ≥ ${s.min_groups} nhóm`, 'warning')}
+      ${!ready && s.reason && h`<span class="text-muted">${s.reason}</span>`}
     </div>
+    <p class="mt-1 text-xs text-muted">Đủ để train: ≥ ${s.min_images} ảnh sau khi bỏ trùng, ≥ ${s.min_groups} nhóm khác chỗ / ánh sáng / bát đĩa (nên có 1 nhóm quay bằng camera kiosk), tập kiểm tra đủ ảnh.</p>
     ${
       !s.samples.length
         ? h`<p class="mt-3 text-sm text-muted">Món này chưa có ảnh huấn luyện.</p>`
@@ -367,14 +655,15 @@ function drawGrid() {
       }
     }),
   )
-  fillThumbs(grid)
+  fillThumbs(grid, s)
 }
 
-/** Ảnh nhỏ tải lần lượt bằng phiên admin (GET .../training-samples/:sha1.jpg) */
-async function fillThumbs(grid) {
+/** Ảnh nhỏ tải lần lượt bằng phiên admin (GET .../training-samples/:sha1.jpg). s: kết quả đã vẽ lưới, dừng khi đã có kết quả khác */
+async function fillThumbs(grid, s) {
   const id = foodId
   for (const el of grid.querySelectorAll('[data-thumb]')) {
-    const x = samples.samples[Number(el.dataset.thumb)]
+    if (s !== samples || !el.isConnected) return
+    const x = s.samples[Number(el.dataset.thumb)]
     if (!thumbUrls.has(x.sha1)) {
       try {
         thumbUrls.set(x.sha1, URL.createObjectURL(await apiBlob(`/admin/foods/${id}/training-samples/${x.sha1}.jpg`)))
@@ -382,7 +671,7 @@ async function fillThumbs(grid) {
         continue
       }
     }
-    if (id !== foodId || !el.isConnected) return
+    if (s !== samples || !el.isConnected) return
     render(el, thumb(thumbUrls.get(x.sha1), `Ảnh huấn luyện, nhóm ${x.group}`, 'size-full'))
   }
 }
@@ -407,6 +696,21 @@ async function shrinkImage(file) {
   }
 }
 
+/** Đợi sự kiện `name` của video; video báo lỗi hoặc quá VIDEO_WAIT thì ném Error(message) */
+function videoEvent(video, name, message) {
+  const stop = new AbortController()
+  let timer
+  return new Promise((ok, fail) => {
+    const bad = () => fail(new Error(message))
+    video.addEventListener(name, ok, { signal: stop.signal })
+    video.addEventListener('error', bad, { signal: stop.signal })
+    timer = setTimeout(bad, VIDEO_WAIT)
+  }).finally(() => {
+    clearTimeout(timer)
+    stop.abort()
+  })
+}
+
 /** Khung đều nhau trên cả video: 3 khung/giây, tối đa 90 khung */
 async function videoFrames(file, onFrame) {
   const video = document.createElement('video')
@@ -414,16 +718,13 @@ async function videoFrames(file, onFrame) {
   video.preload = 'auto'
   video.src = URL.createObjectURL(file)
   try {
-    await new Promise((ok, fail) => {
-      video.onloadeddata = ok
-      video.onerror = () => fail(new Error(`Trình duyệt không đọc được “${file.name}”. Video iPhone (HEVC) hãy quay ở chế độ Tương thích nhất (H.264).`))
-    })
+    await videoEvent(video, 'loadeddata', `Trình duyệt không đọc được “${file.name}”. Video iPhone (HEVC) hãy quay ở chế độ Tương thích nhất (H.264).`)
     if (!Number.isFinite(video.duration) || !video.videoWidth) throw new Error(`Không đọc được độ dài video “${file.name}”.`)
     const n = Math.max(1, Math.min(VIDEO_MAX_FRAMES, Math.floor(video.duration * VIDEO_FPS)))
     const out = []
     for (let i = 0; i < n; i++) {
       video.currentTime = ((i + 0.5) * video.duration) / n
-      await new Promise((ok) => video.addEventListener('seeked', ok, { once: true }))
+      await videoEvent(video, 'seeked', `Video “${file.name}” bị hỏng hoặc thiếu đoạn: không đọc được khung ${i + 1}/${n}. Hãy xuất lại video rồi chọn lại.`)
       out.push(await shrink(video, video.videoWidth, video.videoHeight))
       onFrame(i + 1, n)
     }
@@ -445,6 +746,13 @@ const showProgress = (text, done = 0, total = 0) =>
 
 let busy = false
 
+/** Giờ máy dạng 20261127-013512: tên nhóm cho 1 lần chọn ảnh */
+const stamp = () => {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+}
+
 async function addFiles(kind, files) {
   if (busy) return toast('Đang gửi ảnh, đợi lượt trước xong.', 'danger')
   busy = true
@@ -454,26 +762,41 @@ async function addFiles(kind, files) {
   buttons.forEach((b) => (b.disabled = true))
   const sum = { added: 0, duplicate: 0, near_duplicate: 0, failed: 0 }
   try {
-    // mỗi phần = 1 lượt gửi: ảnh lẻ không có group (mỗi ảnh 1 nhóm), mỗi video 1 group
+    // mỗi phần = 1 nhóm: 1 lần chọn ảnh, 1 thư mục (kể cả thư mục con) hoặc 1 video. Ảnh cùng đợt chụp phải chung 1 nhóm,
+    // không thì ảnh gần giống nhau rơi cả vào train lẫn test (điểm test cao giả) và luật "≥ 5 nhóm" qua mà không có 5 bối cảnh
     const parts = []
     if (kind === 'video') {
       for (const [vi, f] of files.entries()) {
         const blobs = await videoFrames(f, (i, n) => showProgress(`Đang tách khung video ${vi + 1}/${files.length}: ${i}/${n}`, i, n))
-        parts.push({ blobs, group: `video-${Date.now()}-${vi}` })
+        // group cố định theo file (tên + dung lượng + lúc sửa): gửi lại đúng video này (vd sau khi lỗi giữa chừng) vẫn là 1 nhóm,
+        // khung đã lưu thì AI báo trùng
+        parts.push({ blobs, group: `video-${f.lastModified}-${f.size}-${dishCode(f.name).slice(0, 40)}` })
       }
     } else {
       const images = files.filter((f) => f.type.startsWith('image/'))
       if (!images.length) throw new Error('Không có file ảnh nào trong lựa chọn.')
-      const blobs = []
-      for (const [i, f] of images.entries()) {
-        showProgress(`Đang thu nhỏ ảnh ${i + 1}/${images.length}`, i + 1, images.length)
-        try {
-          blobs.push(await shrinkImage(f))
-        } catch {
-          sum.failed++ // vd HEIC: Chrome không giải mã được
-        }
+      const byGroup = new Map()
+      const pick = `anh-${stamp()}`
+      for (const f of images) {
+        // thư mục: tên nhóm cố định theo đường dẫn thư mục chứa ảnh, gửi lại cùng thư mục vẫn vào đúng nhóm cũ
+        const g = kind === 'folder' ? `thu-muc-${dishCode(dirOf(f)).slice(0, 60) || 'goc'}` : pick
+        if (!byGroup.has(g)) byGroup.set(g, [])
+        byGroup.get(g).push(f)
       }
-      parts.push({ blobs, group: undefined })
+      let done = 0
+      for (const [group, list] of byGroup) {
+        const blobs = []
+        for (const f of list) {
+          done++
+          showProgress(`Đang thu nhỏ ảnh ${done}/${images.length}`, done, images.length)
+          try {
+            blobs.push(await shrinkImage(f))
+          } catch {
+            sum.failed++ // vd HEIC: Chrome không giải mã được
+          }
+        }
+        parts.push({ blobs, group })
+      }
     }
     const total = parts.reduce((n, p) => n + p.blobs.length, 0)
     let sent = 0
@@ -482,6 +805,7 @@ async function addFiles(kind, files) {
         const form = new FormData()
         p.blobs.slice(i, i + BATCH).forEach((b, j) => form.append('image', b, `${i + j}.jpg`))
         const r = await api(`/admin/foods/${id}/training-samples`, { method: 'POST', body: form, query: { group: p.group } })
+        sum.failed += r.invalid ?? 0
         sum.added += r.added
         sum.duplicate += r.duplicate
         sum.near_duplicate += r.near_duplicate
@@ -490,14 +814,17 @@ async function addFiles(kind, files) {
       }
     }
     showProgress(
-      `Xong cho “${food?.name}”: thêm ${sum.added} ảnh, bỏ ${sum.duplicate} trùng, ${sum.near_duplicate} gần trùng${sum.failed ? `, ${sum.failed} không đọc được` : ''}.`,
+      `Xong cho “${food?.name}” (${parts.length} nhóm): thêm ${sum.added} ảnh, bỏ ${sum.duplicate} trùng, ${sum.near_duplicate} gần trùng${sum.failed ? `, ${sum.failed} không đọc được` : ''}.`,
     )
-    if (id === foodId) loadSamples()
   } catch (err) {
-    render(progressEl(), alertBox(notWired(err) ? `Backend chưa có POST /admin/foods/:id/training-samples (xem ${DOC}).` : errorMessage(err), 'danger'))
+    // các đợt gửi trước lỗi đã được lưu: báo số ảnh đó, gửi lại cùng file thì phần đã lưu thành "trùng"
+    const saved = sum.added ? `Đã lưu ${sum.added} ảnh trước khi lỗi, chọn lại đúng các file đó để gửi tiếp. ` : ''
+    render(progressEl(), alertBox(saved + (notWired(err) ? `Backend chưa có POST /admin/foods/:id/training-samples (xem ${DOC}).` : errorMessage(err)), 'danger'))
+  } finally {
+    buttons.forEach((b) => (b.disabled = false))
+    busy = false
   }
-  buttons.forEach((b) => (b.disabled = false))
-  busy = false
+  if (id === foodId) loadSamples() // cả khi lỗi giữa chừng: các đợt đã lưu hiện ngay trên lưới
 }
 
 // ---- thu trên kiosk ----
@@ -539,6 +866,7 @@ async function loadCandidates(more = false) {
     const r = await api('/admin/training-candidates', { query: { page: cand.page + 1, size: CAND_SIZE } })
     cand = { items: [...cand.items, ...r.items], total: r.total, page: cand.page + 1 }
   } catch (err) {
+    if (!DEMO && notWired(err)) return (candEl.hidden = true) // Go chưa có API này: ẩn cả thẻ thay vì khung vàng (?demo=1 vẫn hiện)
     return failed(candEl.querySelector('[data-body]'), err, 'GET /admin/training-candidates', () => loadCandidates())
   }
   drawCandidates()

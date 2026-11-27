@@ -20,6 +20,7 @@ const models = {
     { version: 2, created_at: ago(60 * 26), source: 'system', job_id: 4, base_top1: 0.8692, foods: [{ food_id: 31, label: 'bun_cha', name: 'Bún chả', top1: 0.84, test_images: 25 }] },
     { version: 1, created_at: ago(60 * 24 * 9), source: 'kaggle', job_id: null, base_top1: 0.8728, foods: [] },
   ],
+  base_labels: ['bun_bo_hue', 'pho'], // món gốc (food_id 1, 2): trang chỉ cho thêm ảnh món mới
 }
 const jobs = [
   { job_id: 4, status: 'Done', created_at: ago(60 * 26), finished_at: ago(60 * 26 - 1), version: 2, error: null, skipped: [], metrics: { base_top1: 0.8692, foods: [{ food_id: 31, name: 'Bún chả', top1: 0.84 }] } },
@@ -33,7 +34,11 @@ let collecting = null
 
 const summary = (id) => {
   const s = samples[id] ?? []
-  return { count: s.length, groups: new Set(s.map((x) => x.group)).size }
+  const count = s.length
+  const groups = new Set(s.map((x) => x.group)).size
+  // ready / reason như AI (bản mẫu chỉ xét số ảnh, số nhóm)
+  const reason = [count < 30 && `có ${count} ảnh (cần ≥ 30)`, groups < 3 && `có ${groups} nhóm ảnh (cần ≥ 3)`].filter(Boolean).join('; ') || null
+  return { count, groups, ready: !reason, reason }
 }
 const wait = (ms = 250) => new Promise((ok) => setTimeout(ok, ms))
 const fail = (status, error) => Object.assign(new Error(error), { status, code: error })

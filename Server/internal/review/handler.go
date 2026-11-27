@@ -156,7 +156,9 @@ func (h *Handler) Delete(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	if err := h.svc.Delete(c.Request.Context(), id, reviewID, userID); err != nil {
+	// admin xoá được đánh giá của bất kỳ ai (kiểm duyệt, như bài đăng); sửa vẫn chỉ người viết
+	admin := middleware.IsAdminRole(c.GetString(middleware.ContextRole))
+	if err := h.svc.Delete(c.Request.Context(), id, reviewID, userID, admin); err != nil {
 		respondError(c, err)
 		return
 	}

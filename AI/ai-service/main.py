@@ -73,12 +73,14 @@ def run_live(source, prep, clf):
             # Chỉ đoán trên khung MỚI: camera chậm thì không đếm 1 khung nhiều lần vào logic chốt
             if frame_id != last_id and now - last_infer >= interval:
                 last_id, last_infer = frame_id, now
+                if clf.dong_bo():  # admin đổi version trên web (server.py, process khác): đếm chốt lại theo ngưỡng mới
+                    decider = DecisionMaker(clf.threshold, config.CONFIRM_FRAMES, config.RESET_FRAMES)
                 top = clf.predict(prep(frame), topk=TOPK)  # top-5 để gửi Go; cửa sổ chỉ hiện món đứng đầu
                 d = decider.update(top)
                 if d.just_confirmed:
                     print(f"[CHỐT] {d.confirmed} -> {to_dish_code(d.confirmed)} ({top[0][1]:.1%})")
-                    # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi kèm kết quả ở luồng nền
-                    reporter.report(frame, top, d.streak)
+                    # nén ảnh ngay (trước khi draw vẽ chữ lên), gửi kèm kết quả + ngưỡng / version đã chốt ở luồng nền
+                    reporter.report(frame, top, d.streak, threshold=decider.threshold, model_version=clf.version)
             draw(frame, top, d, decider.threshold)
             cv2.imshow(WINDOW, frame)
             key = cv2.waitKey(15) & 0xFF

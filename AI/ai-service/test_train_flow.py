@@ -3,6 +3,9 @@
 - Thứ tự lỗi: chưa món nào đủ ảnh -> báo thiếu ảnh (kể cả khi thiếu base_features); có món đủ ảnh mà thiếu
   base_features.npz -> câu lỗi tiếng Việt cho admin (thiếu đặc trưng 30 món gốc).
 - K3 (giao việc phần 2): thêm 1 món mới bằng dữ liệu giả -> v2; activate v1 -> chỉ còn món gốc, model_version = 1.
+- Món mới 0 ảnh được nêu tên trong câu lỗi + skipped; đổi mã món đã train -> đổi tên lớp tại chỗ (không thành 2 lớp);
+  món đã train dưới MIN_ANH vẫn train, không nêu trong skipped; hết ảnh -> bỏ lớp + nêu lý do; không món nào đủ -> không
+  ra version.
 - Đọc / ghi file đồng thời nhiều luồng trên Windows không lỗi (lỗi test_jobs lúc đạt lúc trượt 26/11).
 """
 import json
@@ -52,11 +55,15 @@ def featurize(bgrs):
                      for b in bgrs], np.float32)
 
 
-def anh(rng, k):
+def anh(rng, k, ban_co=False):
     """Ảnh món mới: kênh xanh lá là 4×4 ô màu ngẫu nhiên phóng to (mỗi ảnh khác hẳn nhau, không gần trùng);
-    đặc trưng trải đều 16 số, khác các cụm món gốc (mỗi cụm chỉ sáng 5 số)."""
+    đặc trưng trải đều 16 số, khác các cụm món gốc (mỗi cụm chỉ sáng 5 số).
+    ban_co=True: món mới thứ 2, chỉ các ô kiểu bàn cờ sáng (8 số, 8 số còn lại = 0) -> khác món thứ nhất."""
+    o = rng.integers(60, 255, (4, 4), dtype=np.uint8)
+    if ban_co:
+        o = o * (np.indices((4, 4)).sum(0) % 2 == 0).astype(np.uint8)
     img = np.zeros((64, 64, 3), np.uint8)
-    img[:, :, 1] = cv2.resize(rng.integers(60, 255, (4, 4), dtype=np.uint8), (64, 64), interpolation=cv2.INTER_NEAREST)
+    img[:, :, 1] = cv2.resize(o, (64, 64), interpolation=cv2.INTER_NEAREST)
     return cv2.imencode(".png", img)[1].tobytes()
 
 
@@ -103,12 +110,20 @@ if __name__ == "__main__":
 
         foods = [{"food_id": 31, "label": "tau_hu"}]
 
-        # 1) chưa có ảnh nào, cũng chưa có base_features -> báo thiếu ẢNH (không phải thiếu base)
+        # 1) chưa có ảnh nào, cũng chưa có base_features -> báo thiếu ẢNH (không phải thiếu base), nêu tên món mới
+        #    (Go gửi cả món gốc "Pho": món gốc không có ảnh thêm thì không nêu)
         try:
-            chay(1, foods)
+            chay(1, [{"food_id": 3, "label": "Pho"}] + foods)
             raise AssertionError("phải lỗi")
         except JobFailed as e:
-            assert str(e).startswith("Không có món nào đủ ảnh để train"), e
+            assert str(e) == "Không có món nào đủ ảnh để train (tau_hu: có 0 ảnh (cần ≥ 20)).", e
+            assert e.skipped == [{"food_id": 31, "label": "tau_hu", "images": 0, "groups": 0,
+                                  "reason": "có 0 ảnh (cần ≥ 20)"}], e.skipped
+        try:
+            chay(1, [{"food_id": 31, "label": "tau_hu", "name": "Tàu hũ"}])
+            raise AssertionError("phải lỗi")
+        except JobFailed as e:
+            assert "(Tàu hũ: có 0 ảnh (cần ≥ 20))" in str(e), e
 
         # 2) có ảnh nhưng chưa đủ (5 ảnh, 1 nhóm), thiếu base -> vẫn báo thiếu ảnh, kèm skipped
         samples.add(31, [anh(rng, i) for i in range(5)], group="video-0", source="video", label="tau_hu")
@@ -160,9 +175,80 @@ if __name__ == "__main__":
         assert clf.version == 1 and clf.threshold == 0.6 and "tau_hu" not in clf.labels
         assert clf.predict(x_moi, 1)[0][0] in ("banh_beo", "bun_bo_hue", "pho")
         activate(2, "bật lại")
+        # GET /models trả mã 30 món gốc (ở đây 3 món gốc giả) để web chỉ cho thêm ảnh món mới; món mới không nằm trong đó
+        from train_api import TrainAPI
+        m = TrainAPI(clf, samples, None, activate).models()
+        assert m["base_labels"] == ["banh_beo", "bun_bo_hue", "pho"] and m["current"] == 2, m
         assert clf.version == 2
 
-        # 6) đọc / ghi cùng 1 file JSON từ nhiều luồng (Windows: os.replace đè lúc luồng khác đang mở đọc)
+        def lop(v):
+            return [(x["label"], x["food_id"]) for x in sorted(models.info(v)["labels"], key=lambda x: x["index"])]
+        goc3 = [("banh_beo", None), ("bun_bo_hue", None), ("pho", None)]
+
+        # 6) admin đổi mã món đã train (tau_hu -> "Dau hu"): đổi tên lớp TẠI CHỖ, 1 food_id chỉ 1 lớp, cổng không báo
+        #    "2 món quá giống nhau"; món đổi tên là món cũ (G2), không phải món mới (G3)
+        out = chay(6, [{"food_id": 31, "label": "Dau hu", "name": "Đậu hũ"}])
+        assert out["version"] == 3 and out["skipped"] == [], out
+        # món học lại (không phải món mới) vẫn có điểm trên ảnh kiểm tra (trước đây bảng version hiện "–")
+        assert [(f["label"], f["food_id"]) for f in out["metrics"]["foods"]] == [("dau_hu", 31)] and out["metrics"]["foods"][0]["top1"] is not None, out
+        assert lop(3) == goc3 + [("dau_hu", 31)] and clf.labels[-1] == "dau_hu", lop(3)
+        assert clf.predict(x_moi, 1)[0][0] == "dau_hu"
+        assert "dau_hu" in [r["label"] for r in models.info(3)["metrics"]["old_foods"]]
+
+        # 7) món đã train tụt dưới MIN_ANH (còn ảnh train + val) + 1 món mới đủ ảnh: món cũ vẫn train, KHÔNG nêu trong skipped
+        train_groups = sorted({r["group"] for r in samples.index(31) if r["split"] == "train"})
+        for r in [r for r in samples.index(31) if r["group"] in train_groups[:2]]:
+            samples.delete(31, r["sha1"])
+        assert not samples.ready(31)[0] and samples.summary(31)["count"] < Cfg.MIN_ANH
+        for g in range(5):
+            samples.add(32, [anh(rng, 0, ban_co=True) for _ in range(6)], group=f"flan-{g}", source="video", label="banh_flan")
+        assert samples.ready(32)[0], samples.ready(32)
+        foods2 = [{"food_id": 31, "label": "dau_hu", "name": "Đậu hũ"}, {"food_id": 32, "label": "banh_flan", "name": "Bánh flan"}]
+        out = chay(7, foods2)
+        assert out["version"] == 4 and out["skipped"] == [], out
+        assert lop(4) == goc3 + [("dau_hu", 31), ("banh_flan", 32)], lop(4)
+        assert [f["label"] for f in out["metrics"]["foods"]] == ["banh_flan", "dau_hu"], out  # món mới trước, món học lại sau
+        assert set(models.info(4)["manifest"]["samples"]) == {"31", "32"}  # ảnh món 31 được dùng để train thật
+
+        # 8) không món Go gửi nào đủ ảnh (món đã train cũng không) -> lỗi, nêu từng món, KHÔNG ra version mới
+        for r in samples.index(32):
+            samples.delete(32, r["sha1"])
+        try:
+            chay(8, foods2)
+            raise AssertionError("phải lỗi")
+        except JobFailed as e:
+            assert str(e).startswith("Không có món nào đủ ảnh để train (Đậu hũ: có 17 ảnh") and \
+                "Bánh flan: có 0 ảnh (cần ≥ 20))." in str(e), e
+            assert [s["food_id"] for s in e.skipped] == [31, 32], e.skipped
+        assert models.version_numbers() == [1, 2, 3, 4] and clf.version == 4
+
+        # 9) món đã train bị xoá hết ảnh: bỏ lớp khỏi version mới (W, b, labels khớp nhau) + nêu lý do trong skipped
+        for g in range(2):
+            samples.add(31, [anh(rng, 0) for _ in range(6)], group=f"them-{g}", source="video")
+        assert samples.ready(31)[0], samples.ready(31)
+        out = chay(9, foods2)
+        assert out["version"] == 5 and lop(5) == goc3 + [("dau_hu", 31)], lop(5)
+        assert out["skipped"] == [{"food_id": 32, "label": "banh_flan", "images": 0, "groups": 0,
+                                   "reason": "không còn ảnh huấn luyện, bỏ khỏi version mới"}], out["skipped"]
+        assert clf.labels == ["banh_beo", "bun_bo_hue", "pho", "dau_hu"] and clf.predict(x_moi, 1)[0][0] == "dau_hu"
+
+        # 9b) không có gì mới (cùng ảnh, cùng mã món) + món mới yêu cầu bị bỏ qua vì 1 nhóm (Gà nướng 27/11):
+        #     KHÔNG ra version thừa, câu báo nêu món bị bỏ qua và lý do
+        samples.add(33, [anh(rng, 7 * i) for i in range(25)], group="anh-1-lan-chon", source="folder", label="ga_nuong")
+        foods3 = foods2 + [{"food_id": 33, "label": "ga_nuong", "name": "Gà nướng"}]
+        try:
+            chay(10, foods3)
+            raise AssertionError("phải lỗi")
+        except JobFailed as e:
+            assert str(e).startswith("Không có món mới hay ảnh mới nào để train nên không tạo version (vẫn dùng v5). Bỏ qua: ")                 and "Gà nướng: có 1 nhóm ảnh" in str(e), e
+            assert 33 in [x["food_id"] for x in e.skipped], e.skipped
+        assert models.version_numbers() == [1, 2, 3, 4, 5] and clf.version == 5
+        # thêm ảnh cho món đã train -> có thay đổi -> ra version mới
+        samples.add(31, [anh(rng, 3) for _ in range(6)], group="them-2", source="video")
+        out = chay(11, foods2)
+        assert out["version"] == 6, out
+
+        # 10) đọc / ghi cùng 1 file JSON từ nhiều luồng (Windows: os.replace đè lúc luồng khác đang mở đọc)
         p = Path(tmp) / "data" / "tranh_chap.json"
         write_json(p, {"n": 0})
         loi = []
@@ -188,4 +274,4 @@ if __name__ == "__main__":
             t.join()
         assert not loi, loi[:3]
         assert not list(p.parent.glob(".tranh_chap*")), "còn file tạm sót lại"
-    print("test_train_flow: đạt (thứ tự lỗi, thiếu base_features, K3 rollback, đọc / ghi đồng thời)")
+    print("test_train_flow: đạt (thứ tự lỗi, thiếu base_features, K3 rollback, đổi mã món, giữ / bỏ lớp cũ, đọc / ghi đồng thời)")

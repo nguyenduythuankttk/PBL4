@@ -12,7 +12,8 @@ import (
 	"gorm.io/gorm"
 )
 
-func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader) {
+// newAIClient: client gọi AI service với hạn trong .env. Register tạo 1 cái cho cả scan và training.
+func newAIClient(cfg *config.Config) *aiclient.Client {
 	ai := aiclient.New(cfg.AIURL)
 	if cfg.AITimeoutPredict > 0 { // test dựng Config tay thì giữ hạn mặc định của aiclient
 		ai.PredictTimeout = cfg.AITimeoutPredict
@@ -20,6 +21,10 @@ func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, 
 	if cfg.AITimeoutFrames > 0 {
 		ai.FrameTimeout = cfg.AITimeoutFrames
 	}
+	return ai
+}
+
+func registerScan(api, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config, images *upload.Uploader, ai *aiclient.Client) {
 	svc := scan.NewService(scan.NewRepository(db), food.NewRepository(db), ai, cfg.AIMinConfidence)
 	h := scan.NewHandler(svc, images)
 

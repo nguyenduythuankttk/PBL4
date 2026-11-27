@@ -4,7 +4,7 @@ import "time"
 
 type CreateRequest struct {
 	Name        string   `json:"name" binding:"required,max=255"`
-	Label       string   `json:"label" binding:"required,max=255"`
+	Label       string   `json:"label" binding:"required,max=255"` // lưu mã chuẩn CanonicalLabel: "Tàu hũ" -> "tau_hu"
 	SearchKey   []string `json:"search_key" binding:"required,max=255"`
 	Description *string  `json:"description"`
 	ImageURLs   []string `json:"image_urls" binding:"required,min=1,dive,url"`
@@ -15,7 +15,7 @@ type CreateRequest struct {
 
 type UpdateRequest struct {
 	Name        *string  `json:"name" binding:"omitempty,min=1,max=255"`
-	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"`
+	Label       *string  `json:"label" binding:"omitempty,min=1,max=255"` // như CreateRequest.Label
 	SearchKey   []string `json:"search_key"`
 	Description *string  `json:"description"`
 	// "" = xoá về chưa rõ (null); omitempty chỉ bỏ qua con trỏ nil nên oneof phải nhận cả ''

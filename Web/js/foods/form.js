@@ -1,6 +1,7 @@
 // Form món ăn dùng cho trang thêm món và chế độ sửa ở trang chi tiết
 import { Save } from 'lucide'
 import { api, errorMessage, isApiError } from '../shared/api.js'
+import { dishCode, labelField } from '../shared/dish-code.js'
 import { alertBox, btn, field, formValues, h, icon, imageUploader, loadingBlock, render, setBusy, showError, showFieldErrors, tagInput, trackDirty } from '../shared/ui.js'
 
 /**
@@ -17,7 +18,7 @@ export function foodForm(container, { food, initial, submitLabel, onSubmit, onCa
       <div data-form-error></div>
       <div class="grid gap-5 md:grid-cols-2">
         ${field('food-name', 'name', 'Tên món', true, h`<input id="food-name" name="name" maxlength="255" placeholder="Phở bò" class="input">`)}
-        ${field('food-label', 'label', 'Label', true, h`<input id="food-label" name="label" maxlength="255" placeholder="pho_bo" spellcheck="false" class="input font-mono">`, 'Mã nhãn duy nhất, trùng với nhãn mô hình nhận diện trả về (vd: pho_bo).')}
+        ${field('food-label', 'label', 'Label', true, h`<input id="food-label" name="label" maxlength="255" placeholder="pho_bo" spellcheck="false" class="input font-mono">`, 'Mã nhãn duy nhất, trùng với nhãn mô hình nhận diện trả về. Tự đổi về chữ thường không dấu, nối bằng dấu _ (vd: Phở bò → pho_bo).')}
       </div>
       ${field('food-search-key', 'search_key', 'Từ khoá tìm kiếm', true, h`<div data-tags></div>`, 'Nhấn Enter hoặc dấu phẩy để thêm. Dùng cho tìm kiếm món trong ứng dụng.')}
       ${field('food-description', 'description', 'Mô tả', false, h`<textarea id="food-description" name="description" rows="4" placeholder="Giới thiệu ngắn về món ăn" class="input"></textarea>`)}
@@ -46,6 +47,14 @@ export function foodForm(container, { food, initial, submitLabel, onSubmit, onCa
     onChange: () => dirty?.update(),
   })
   form.querySelector('[data-cancel]').addEventListener('click', onCancel)
+  // server lưu label ở dạng mã chuẩn của AI ("Bún chả" -> "bun_cha"): đổi ngay trong ô để admin thấy đúng giá trị sẽ lưu.
+  // Label cũ đang lưu (vd "Tau-Hu") mà admin không sửa thì để nguyên: sửa mô tả không kéo theo PATCH label (có thể 409)
+  const labelEl = form.elements.label
+  const normalizeLabel = () => {
+    labelEl.value = labelField(labelEl.value, food?.label)
+    dirty?.update()
+  }
+  labelEl.addEventListener('blur', normalizeLabel)
 
   let dirty
   let images
@@ -76,6 +85,7 @@ export function foodForm(container, { food, initial, submitLabel, onSubmit, onCa
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
+    normalizeLabel() // Enter trong ô label gửi form mà không blur
     const v = formValues(form)
     const values = {
       name: v.name,
@@ -88,7 +98,7 @@ export function foodForm(container, { food, initial, submitLabel, onSubmit, onCa
     // Khớp binding của CreateRequest / UpdateRequest trong Server/internal/food/dto.go
     const ok = showFieldErrors(form, {
       name: !values.name ? 'Nhập tên món' : null,
-      label: !values.label ? 'Nhập label' : null,
+      label: !values.label ? 'Nhập label' : labelEl.value !== food?.label && !dishCode(values.label) ? 'Label phải có chữ cái hoặc chữ số không dấu (a–z, 0–9)' : null,
       search_key: !values.search_key.length ? 'Thêm ít nhất 1 từ khoá tìm kiếm' : null,
       // cột TEXT của MySQL giới hạn 65.535 byte
       description: values.description.length > 20000 ? 'Mô tả tối đa 20.000 ký tự' : null,

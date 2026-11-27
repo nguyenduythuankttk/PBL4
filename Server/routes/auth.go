@@ -11,7 +11,7 @@ import (
 	"github.com/nguyenduythuankttk/PBL4/server/pkg/oauth"
 )
 
-func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
+func registerAuth(rg, admin *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	var providers []oauth.Provider
 	if g := cfg.OAuth.Google; g.ClientID != "" {
 		providers = append(providers, oauth.NewGoogle(g.ClientID, g.ClientSecret, g.RedirectURL))
@@ -51,4 +51,9 @@ func registerAuth(rg *gin.RouterGroup, db *gorm.DB, cfg *config.Config) {
 	me.POST("/otp/verify", h.VerifyAccountOTP)
 	me.POST("/phone", h.ChangePhone)
 	me.POST("/password", h.ChangePassword)
+
+	// tài khoản quản trị: chỉ superadmin (tài khoản ADMIN_EMAIL trong .env) xem và thêm admin (internal/auth/admins.go)
+	admins := admin.Group("/admins", middleware.RequireRole("superadmin"))
+	admins.GET("", h.ListAdmins)
+	admins.POST("", h.CreateAdmin)
 }

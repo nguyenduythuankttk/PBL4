@@ -38,7 +38,10 @@ MIN_NHOM_TRAIN = 3
 
 # Cổng kiểm định (danh_gia.py)
 G1_GIAM_TOI_DA = 1.5    # điểm %: top-1 val 30 món gốc giảm tối đa so với version đang chạy
-G2_GIAM_TOI_DA = 5.0    # điểm %: top-1 val TỪNG món cũ giảm tối đa
+# điểm %: top-1 val TỪNG món cũ giảm tối đa. Nới 5 -> 10 (Wang chốt 27/11): cách A không học lại "mắt nhìn", món mới giống
+# 1 món cũ (tàu hũ / bánh đúc: lượt 27/11 bánh đúc 70% -> 61%) thì món cũ đó tụt vài ảnh; chưa kịp làm cách B / C.
+# Đổi lại món cũ giống món mới có thể bị nhận nhầm nhiều hơn; G1 (30 món gốc tổng) vẫn chặn ở 1,5 điểm.
+G2_GIAM_TOI_DA = 10.0
 G3_TOP1_TOI_THIEU = 0.80  # top-1 val từng món mới, trên >= MIN_VAL ảnh
 G4_ACC_KEPT_TOI_THIEU = 0.93
 G4_COVERAGE_TOI_THIEU = 0.75

@@ -29,7 +29,7 @@ func respondError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrUnknownSize), errors.Is(err, ErrLastImage),
 		errors.Is(err, ErrUnsupportedLang), errors.Is(err, ErrInvalidAllergen), errors.Is(err, ErrNameRequired),
-		errors.Is(err, ErrSuggestionName):
+		errors.Is(err, ErrSuggestionName), errors.Is(err, ErrInvalidLabel):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrFoodExists):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
