@@ -191,7 +191,7 @@ fun BumpAppRoot() {
                 onBack = ::pop,
                 onDetails = { scan.results.firstOrNull()?.let { push(Route.Detail(it.foodId)) } },
                 onShowStores = { scan.results.firstOrNull()?.let { push(Route.Stores(it.foodId, it.name, it.lang)) } },
-                onNotifications = {},
+                onNotifications = { onTab(BumpTab.Notifications) },
                 onSelectTab = onTab,
                 onWrongDish = { fixVm.open(scan); asking = true },
                 coverUrl = coverUrl,
